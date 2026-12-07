@@ -1,0 +1,98 @@
+/**
+ * Hardwarebibliotheek voor onderdelen: welke aansluitingen ze hebben en hoe stroom erdoorheen mag.
+ * Elektrisch gedrag is bewust simpel (aan/uit): we bepalen alleen óf er stroom loopt, niet hoeveel.
+ */
+import type { Aansluitpunt, Onderdeel } from '../model/types'
+import { CHIP_PINNEN, chipGaatjes } from './chips'
+
+export interface Aansluiting {
+  /** `led1.anode`, `r1.a`, `d2.van` */
+  sleutel: string
+  onderdeel: Onderdeel
+  naam: string
+  punt: Aansluitpunt
+}
+
+/** Alle aansluitingen (pootjes / draadeinden) van een onderdeel. */
+export function aansluitingenVan(o: Onderdeel): Aansluiting[] {
+  const maak = (naam: string, punt: Aansluitpunt): Aansluiting => ({ sleutel: `${o.id}.${naam}`, onderdeel: o, naam, punt })
+  switch (o.type) {
+    case 'led':
+      return [maak('anode', o.pootjes.anode), maak('kathode', o.pootjes.kathode)]
+    case 'weerstand':
+      return [maak('a', o.pootjes.a), maak('b', o.pootjes.b)]
+    case 'draad':
+      return [maak('van', o.van), maak('naar', o.naar)]
+    case 'knop':
+      return [maak('a1', o.pootjes.a1), maak('a2', o.pootjes.a2), maak('b1', o.pootjes.b1), maak('b2', o.pootjes.b2)]
+    case 'chip': {
+      // Staat de chip niet over het kanaal, dan wijzen de pinnen naar pin 1; de analyse meldt de fout.
+      const gaten = chipGaatjes(o)
+      return CHIP_PINNEN[o.model].map((p) => maak(p.naam, gaten?.get(p.nr) ?? o.pin1))
+    }
+  }
+}
+
+/** Aansluitingen die binnenin een onderdeel altijd met elkaar verbonden zijn (zelfde net). */
+export function interneVerbindingen(o: Onderdeel): [string, string][] {
+  switch (o.type) {
+    case 'draad': return [[`${o.id}.van`, `${o.id}.naar`]]
+    case 'knop': return [[`${o.id}.a1`, `${o.id}.a2`], [`${o.id}.b1`, `${o.id}.b2`]]
+    default: return []
+  }
+}
+
+/**
+ * Een onderdeel als "brug" tussen twee aansluitingen in de stroomkring.
+ * `richting: 'een'` betekent alleen van `van` naar `naar` (diode).
+ * Draden zijn geen brug: hun twee einden horen bij hetzelfde net.
+ */
+export interface Brug {
+  onderdeel: Onderdeel
+  van: string
+  naar: string
+  richting: 'een' | 'beide'
+}
+
+export function brugVan(o: Onderdeel, ingedrukt = true): Brug | null {
+  switch (o.type) {
+    case 'led':
+      return { onderdeel: o, van: `${o.id}.anode`, naar: `${o.id}.kathode`, richting: 'een' }
+    case 'weerstand':
+      return { onderdeel: o, van: `${o.id}.a`, naar: `${o.id}.b`, richting: 'beide' }
+    case 'knop':
+      return ingedrukt ? { onderdeel: o, van: `${o.id}.a1`, naar: `${o.id}.b1`, richting: 'beide' } : null
+    case 'draad':
+    case 'chip':
+      // Een chip is geen brug: zijn uitgangen zijn zelf een bron (zie netten.ts).
+      return null
+  }
+}
+
+export const ONDERDEEL_NAAM: Record<Onderdeel['type'], string> = {
+  led: 'LED',
+  weerstand: 'Weerstand',
+  draad: 'Draad',
+  knop: 'Drukknop',
+  chip: 'Chip',
+}
+
+/** Kleurcode met 5 ringen (zoals de weerstanden in de kit): 3 cijfers, vermenigvuldiger, tolerantie. */
+const RING_KLEUREN = ['zwart', 'bruin', 'rood', 'oranje', 'geel', 'groen', 'blauw', 'paars', 'grijs', 'wit'] as const
+export type RingKleur = (typeof RING_KLEUREN)[number] | 'goud' | 'zilver'
+
+export function kleurcode(ohm: number): RingKleur[] {
+  let exp = 0
+  let n = ohm
+  while (n >= 1000) { n /= 10; exp++ }
+  while (n < 100 && exp > -2) { n *= 10; exp-- }
+  const cijfers = String(Math.round(n)).padStart(3, '0').split('').map(Number)
+  const mult: RingKleur = exp === -1 ? 'goud' : exp === -2 ? 'zilver' : RING_KLEUREN[exp]
+  return [RING_KLEUREN[cijfers[0]], RING_KLEUREN[cijfers[1]], RING_KLEUREN[cijfers[2]], mult, 'bruin']
+}
+
+export function formatOhm(ohm: number): string {
+  if (ohm >= 1_000_000) return `${+(ohm / 1_000_000).toFixed(2)} MΩ`
+  if (ohm >= 1000) return `${+(ohm / 1000).toFixed(2)} kΩ`
+  return `${ohm} Ω`
+}

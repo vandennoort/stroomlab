@@ -1,0 +1,225 @@
+# Ontwerpronde 1 — Het bouwbestand
+
+*Concept v0.1 · 7 december 2026*
+
+## Waarom een bouwbestand
+
+In de handleiding staan schema en bedrading alleen als plaatje. Voor alles wat we willen
+(levend schema, 3D-bouwtafel, stap-voor-stap bouwen, codelab, probleemoplossing) hebben we een
+beschrijving nodig die de computer kan lezen. Het bouwbestand is die ene bron van waarheid per les.
+
+## Kernidee: je beschrijft alleen wat je fysiek doet
+
+We leggen vast **waar elk pootje en elke draad in het breadboard zit**. Al het andere wordt daaruit
+*berekend*:
+
+```
+plaatsing op breadboard  ──►  verbindingen (netten)  ──►  stroompad  ──►  levend schema / animatie
+                         └──►  3D-scène + bouwstappen
+                         └──►  controle: "zit alles goed?"
+```
+
+Omdat het breadboard vaste regels heeft (de 5 gaatjes a–e van één kolom zijn verbonden, f–j ook,
+de stroomrails over de hele lengte), weten we na de plaatsing precies welke pootjes met elkaar
+verbonden zijn. Het schema hoeven we dus niet apart te tekenen of bij te houden; het kan nooit
+afwijken van de bedrading.
+
+## Drie lagen
+
+| Laag | Wat | Hoe vaak |
+|---|---|---|
+| **Bibliotheek: hardware** | Breadboard (gaatjes, rails), ESP32 + uitbreidingsbord (headers, pinnamen), per onderdeel de pootjes, 3D-model, elektrisch gedrag | Eén keer, groeit mee |
+| **Bibliotheek: onderdelenkaarten** | Uitleg per onderdeel in twee dieptes, interactieve demo, "verzameld"-status | Eén per onderdeel (31) |
+| **Les** | Meta, gebruikte onderdelen, plaatsing, draden, bouwstappen, code met annotaties, verwachting, probleemoplossing, uitdagingen | Eén per les (34) |
+
+## Uitleg in twee dieptes
+
+Omdat het platform voor volwassenen én kinderen is, heeft elke uitleg (in onderdelen, stappen en
+coderegels) twee niveaus:
+
+- **simpel** — de beeldspraak, kort, zonder vakjargon ("de weerstand is een smalle kraan")
+- **verdieping** — wat er technisch gebeurt, met de echte termen ("beperkt de stroom tot ± 6 mA")
+
+De interface toont standaard *simpel* met een "Vertel me meer"-uitklap; de gebruiker kan ook een
+voorkeur instellen.
+
+## Breadboard-coördinaten
+
+- Kolommen 1–63, rijen `a–e` (bovenste helft) en `f–j` (onderste helft): gaatje `f26`.
+- Rails: `top-` / `top+` / `bottom-` / `bottom+`, met kolom: `bottom-:21`.
+- Bord-pinnen via de header van het uitbreidingsbord: `esp32:IO26`, `esp32:GND`, `esp32:3V3`.
+
+## Voorbeeld: les 2.1 "Hallo, LED!"
+
+Afgeleid van `_images/2.1_hello_led_bb.png` en de MicroPython-code uit de handleiding.
+
+```yaml
+id: 2.1-hallo-led
+titel: Hallo, LED!
+hoofdstuk: licht
+volgorde: 1
+duur_min: 15
+leerdoelen:
+  - Een stroomkring sluiten: van pin, via weerstand en LED, naar GND
+  - Waarom een LED een weerstand nodig heeft
+  - Een pin aan- en uitzetten vanuit code
+
+missie:
+  simpel: >
+    Je eerste lampje laten knipperen. Klinkt klein, maar hiermee doe je precies
+    wat elk elektronisch apparaat doet: de computer zet stroom aan en uit.
+  verdieping: >
+    Het "Hello, world" van hardware: een GPIO-pin als digitale uitgang
+    schakelen tussen 3,3 V (HIGH) en 0 V (LOW).
+
+onderdelen:               # verwijst naar de hardwarebibliotheek
+  - id: led1
+    type: led
+    eigenschappen: { kleur: rood }
+  - id: r1
+    type: weerstand
+    eigenschappen: { waarde: 220Ω }   # kleurcode rood-rood-zwart-zwart-bruin
+  - id: d1
+    type: draad
+    eigenschappen: { kleur: zwart }
+  - id: d2
+    type: draad
+    eigenschappen: { kleur: blauw }
+  - id: d3
+    type: draad
+    eigenschappen: { kleur: zwart }
+
+plaatsing:                # pootje → gaatje
+  led1.kathode: f25       # kort pootje (−)
+  led1.anode:   f26       # lang pootje (+)
+  r1.1:         h26
+  r1.2:         h30
+  d1: [j25, bottom-:25]
+  d2: [j30, esp32:IO26]
+  d3: [bottom-:21, esp32:GND]
+
+# NIET handmatig: het systeem berekent hieruit de netten:
+#   net A: esp32:IO26 · d2 · r1.2
+#   net B: r1.1 · led1.anode
+#   net C: led1.kathode · d1 · rail bottom- · d3 · esp32:GND
+# en het stroompad: IO26 → r1 → led1 → GND
+
+bouwstappen:
+  - doel: [led1]
+    titel: Zet de LED in het breadboard
+    simpel: Lange poot rechts in f26, korte poot links in f25.
+    verdieping: De LED is een diode; stroom gaat alleen van anode (+) naar kathode (−).
+    valkuil: Verkeerd om? Dan blijft hij gewoon uit — er gaat niets stuk.
+  - doel: [r1]
+    titel: Plaats de weerstand
+    simpel: Van h26 naar h30. Richting maakt niet uit.
+    verdieping: 220 Ω beperkt de stroom tot ongeveer (3,3 − 2,0) / 220 ≈ 6 mA.
+  - doel: [d2]
+    titel: Signaaldraad naar IO26
+    simpel: Blauwe draad van j30 naar IO26 op het bord.
+  - doel: [d1, d3]
+    titel: De weg terug (GND)
+    simpel: Zwarte draad van j25 naar de min-rail, en van de min-rail naar GND.
+    verdieping: Zonder retourpad is de kring niet gesloten en loopt er geen stroom.
+
+code:
+  bestand: 2.1_hello_led.py
+  bron: |
+    import machine
+    import time
+
+    led = machine.Pin(26, machine.Pin.OUT)
+
+    while True:
+        led.value(1)
+        time.sleep(1)
+        led.value(0)
+        time.sleep(0.5)
+  annotaties:             # gekoppeld aan regelnummers
+    - regels: [1, 2]
+      simpel: We pakken twee gereedschapskisten: één voor de pinnen, één voor tijd.
+    - regels: [4]
+      simpel: Pin 26 wordt een uitgang — wij bepalen of er stroom uitkomt.
+      verdieping: machine.Pin(26, machine.Pin.OUT) configureert GPIO26 als push-pull output.
+      koppeling: [esp32:IO26]          # licht op in schema en 3D
+    - regels: [6]
+      simpel: Alles hieronder blijft zich herhalen, voor altijd.
+    - regels: [7]
+      simpel: Stroom aan → lampje aan.
+      koppeling: [stroompad]           # animatie: stroom gaat lopen
+    - regels: [9]
+      simpel: Stroom uit → lampje uit.
+  speelknoppen:           # waarden die je in de interface kunt verschuiven
+    - regel: 8
+      waarde: 1
+      label: Hoe lang aan (seconden)
+      bereik: [0.05, 3]
+    - regel: 10
+      waarde: 0.5
+      label: Hoe lang uit (seconden)
+      bereik: [0.05, 3]
+
+verwachting:
+  simpel: De LED knippert — 1 seconde aan, een halve seconde uit.
+
+probleemoplossing:
+  - symptoom: LED blijft uit
+    controleer:
+      - De LED zit verkeerd om → draai hem.
+      - Blauwe draad zit niet in IO26 → vergelijk met stap 3.
+      - De zwarte draad naar GND ontbreekt → de kring is niet gesloten.
+  - symptoom: Thonny ziet het bordje niet
+    controleer:
+      - Rechtsonder "MicroPython (ESP32)" gekozen?
+      - USB-kabel die ook data doet (niet alleen opladen)?
+
+uitdagingen:
+  - titel: SOS
+    opdracht: Laat de LED SOS seinen in morse (··· ––– ···).
+  - titel: Andere pin
+    opdracht: Verplaats de blauwe draad naar IO25 en pas de code aan.
+    toegestane_pinnen: [IO13, IO12, IO14, IO27, IO25, IO33, IO32]
+  - titel: Wat als…
+    opdracht: Voorspel wat er gebeurt zonder weerstand. (Niet doen — beantwoord de vraag!)
+```
+
+## Besluiten
+
+- **Opslagformaat: TypeScript** met typecontrole, zodat een niet-bestaand gaatje of onderdeel meteen
+  een fout geeft. (Het YAML-voorbeeld hierboven is alleen voor de leesbaarheid.)
+  In de TypeScript-versie staat de plaatsing bij het onderdeel zelf
+  (`{ id: 'led1', type: 'led', pootjes: { anode: 'f26', kathode: 'f25' } }`), zodat de pootjesnamen
+  per type gecontroleerd worden. Zie `app/src/lessen/2.1-hallo-led.ts`.
+- **Elektrisch gedrag: eerst alleen aan/uit.** Het stroompad loopt wel of niet; echte simulatie later.
+
+- **Invoeren: Claude leest af, mens controleert.** Claude zet per les een concept-bouwbestand klaar
+  op basis van de bedradingstekening en de tekst. Een controleweergave tekent het bouwbestand als
+  breadboard naast het originele plaatje, zodat afwijkingen in één oogopslag zichtbaar zijn. De
+  typecontrole vangt structurele fouten af. Die controleweergave is de eerste, platte versie van
+  de bouwtafel. Een klik-editor kan later, voor eigen experimenten.
+
+## Open vragen voor de volgende ronde
+
+4. **Lessen met modules** (ultrasoon, DHT11, LCD) worden vaak direct met draadjes op het bord
+   aangesloten in plaats van in het breadboard. Het model ondersteunt dat via `esp32:` en
+   `module:` aansluitpunten, maar dat moeten we bij les 5.12 of 2.6 nog toetsen.
+
+## Uitbreiding (7 december): knop, chip en toestand
+
+Getest met de bouwbestanden van **5.1 Knop lezen** en **2.4 Lichtslinger met een 74HC595**.
+
+- **Drukknop** (`type: 'knop'`): vier pootjes `a1 a2 b1 b2`. a1–a2 en b1–b2 zijn binnenin altijd één
+  net; indrukken legt een brug van a naar b.
+- **Chip** (`type: 'chip'`, `model: '74hc595'`): alleen `pin1`. De andere 15 gaatjes volgen eruit, want
+  een chip staat altijd over het middenkanaal (pin 1 in rij f = inkeping links). De analyse controleert
+  VCC, GND, OE en MR, en meldt welke er niet goed zit.
+- **Toestand**: het bouwbestand zegt hoe alles vastzit; de toestand zegt wat er nú aan is (hoge
+  uitgangen, ingedrukte knoppen, de waarde van elke chip). Stroompaden hangen van de toestand af,
+  netten niet. Het schema gebruikt de toestand "alles aan", zodat er niets verspringt.
+- **Bronnen**: een hoge ESP32-uitgang, de 3,3 V-pin (altijd), en elke chipuitgang die aan staat.
+- **Ingangen**: een ingang leest 1 als zijn net boven de halve voedingsspanning zit. Heeft een ingang
+  geen weerstand naar GND of 3,3 V, dan waarschuwt de analyse dat hij zweeft.
+- **Gedrag** per les, voor "Zoals de code": `knipper` (2.1), `volg` (5.1: LED volgt knop) en
+  `patroon` (2.4: de reeks getallen uit de code, elke 200 ms).
+- `bordKolom`: onder welke breadboardkolom het uitbreidingsbord staat, zodat de draden lopen zoals in
+  de brontekening.

@@ -1,0 +1,347 @@
+import { useMemo } from 'react'
+import { KOLOMMEN, RAILS, RIJEN_BOVEN, RIJEN_ONDER, railGatBestaat, stripVan } from '../hardware/breadboard'
+import { HEADER_J3, HEADER_J6, type Esp32Pin } from '../hardware/esp32'
+import { aansluitingenVan, kleurcode } from '../hardware/onderdelen'
+import { RING_HEX } from './kleuren'
+import type { Analyse, Net } from '../model/netten'
+import { CHIP_NAAM, chipGaatjes } from '../hardware/chips'
+import type { Aansluitpunt, Chip, Draad, Knop, Led, Les, Onderdeel, Weerstand } from '../model/types'
+import {
+  BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, HEADER_START_KOLOM, J3_Y, J6_Y, KANAAL_Y, P,
+  headerPositie, positie, railY, rijY,
+} from './geometrie'
+
+const DRAAD_KLEUR: Record<Draad['kleur'], string> = {
+  rood: '#e5484d', zwart: '#2b2b30', blauw: '#3e82f7', geel: '#f5c518', groen: '#30a46c',
+  oranje: '#f76b15', paars: '#8e4ec6', wit: '#e8e8ec', bruin: '#8a5a33', cyaan: '#1fc7d4', goud: '#b38a1e',
+}
+const LED_KLEUR: Record<Led['kleur'], string> = {
+  rood: '#ff3b3b', geel: '#ffd60a', groen: '#2fd27a', blauw: '#3d8bff', wit: '#f4f4f8',
+}
+
+export interface Markering {
+  /** Net dat oplicht (hover op net, gaatje of onderdeel). */
+  netten: Set<number>
+  onderdeel: string | null
+}
+
+interface Props {
+  les: Les
+  analyse: Analyse
+  /** Onderdelen die in deze bouwstap net zijn geplaatst. */
+  nieuw: Set<string>
+  stroom: boolean
+  markering: Markering
+  onMarkeer: (m: Markering) => void
+  /** Knoppen die nu ingedrukt zijn, en wat er gebeurt als je er een indrukt of loslaat. */
+  ingedrukt?: Set<string>
+  onDruk?: (id: string, aan: boolean) => void
+}
+
+export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkeer, ingedrukt = new Set(), onDruk }: Props) {
+  const bk = les.bordKolom ?? HEADER_START_KOLOM
+  const pos = (p: Aansluitpunt) => positie(p, bk)
+  // Welk deel van het breadboard tonen we? Alles wat gebruikt wordt plus de header, met wat marge.
+  const [kMin, kMax] = useMemo(() => {
+    const ks = les.onderdelen.flatMap(aansluitingenVan).map((a) => positie(a.punt, bk)?.kolom ?? bk)
+    ks.push(bk, bk + HEADER_J3.length - 1)
+    return [Math.max(1, Math.min(...ks) - 5), Math.min(KOLOMMEN, Math.max(...ks) + 5)]
+  }, [les, bk])
+
+  const x = (kolom: number) => (kolom - kMin + 1.8) * P
+  const y = (v: number) => (v + 1.2) * P
+  const breedte = (kMax - kMin + 3.2) * P
+  const hoogte = y(BORD_Y + BORD_HOOGTE) + P * 0.6
+  // LEDs bovenin (poot in de bovenste rail) steken boven het breadboard uit: daar ruimte voor maken.
+  const top = Math.min(0, ...les.onderdelen.flatMap((o) => {
+    if (o.type !== 'led') return []
+    const ys = [pos(o.pootjes.anode), pos(o.pootjes.kathode)].map((q) => (q ? y(q.y) : Infinity))
+    return [Math.min(...ys) - P * 2.9]
+  }))
+
+  const bezet = useMemo(() => new Set(les.onderdelen.flatMap(aansluitingenVan).map((a) => a.punt)), [les])
+  const stroomNetten = useMemo(
+    () => new Set(stroom ? analyse.stroompaden.flatMap((p) => p.stappen.filter((s) => s.soort === 'net').map((s) => s.net.id)) : []),
+    [analyse, stroom],
+  )
+  const stroomOnderdelen = useMemo(
+    () => new Set(stroom ? analyse.stroompaden.flatMap((p) => p.stappen.filter((s) => s.soort === 'onderdeel').map((s) => s.onderdeel.id)) : []),
+    [analyse, stroom],
+  )
+  const draadRichting = useMemo(() => berekenDraadRichting(analyse), [analyse])
+
+  const netVanStrip = (strip: string): Net | undefined => analyse.netten.find((n) => n.strips.has(strip))
+  const markeerPunt = (punt: Aansluitpunt) => {
+    const net = netVanStrip(stripVan(punt))
+    onMarkeer({ netten: new Set(net ? [net.id] : []), onderdeel: null })
+  }
+  const markeerOnderdeel = (o: Onderdeel) =>
+    onMarkeer({ netten: new Set((analyse.nettenVanOnderdeel.get(o.id) ?? []).map((n) => n.id)), onderdeel: o.id })
+  const wis = () => onMarkeer({ netten: new Set(), onderdeel: null })
+
+  const gatKlasse = (punt: Aansluitpunt) => {
+    const net = bezet.has(punt) || markering.netten.size ? netVanStrip(stripVan(punt)) : undefined
+    const k = ['gat']
+    if (bezet.has(punt)) k.push('gat--bezet')
+    if (net && markering.netten.has(net.id)) k.push('gat--actief')
+    return k.join(' ')
+  }
+
+  const kolommen = Array.from({ length: kMax - kMin + 1 }, (_, i) => kMin + i)
+  const isGedimd = (o: Onderdeel) => markering.onderdeel !== null && markering.onderdeel !== o.id
+
+  return (
+    <svg className="bb" viewBox={`0 ${top} ${breedte} ${hoogte - top}`} role="img" aria-label={`Breadboard voor les ${les.nummer}`} onMouseLeave={wis}>
+      <defs>
+        <filter id="gloed" x="-100%" y="-100%" width="300%" height="300%">
+          <feGaussianBlur stdDeviation="6" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+        <linearGradient id="led-glans" x1="0" x2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.55" />
+          <stop offset="0.35" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
+      {/* ── Breadboard ── */}
+      <rect className="bb-plaat" x={P * 0.3} y={y(-0.6)} width={breedte - P * 0.6} height={BREADBOARD_HOOGTE * P + P * 0.4} rx={P * 0.5} />
+      <rect className="bb-kanaal" x={P * 0.3} y={y(KANAAL_Y) - P * 0.35} width={breedte - P * 0.6} height={P * 0.7} />
+      {(['boven', 'onder'] as const).map((kant) => (
+        <g key={kant}>
+          <line className="rail-lijn rail-lijn--min" x1={P} x2={breedte - P} y1={y(railY(`${kant}-`)) - P * 0.55} y2={y(railY(`${kant}-`)) - P * 0.55} />
+          <line className="rail-lijn rail-lijn--plus" x1={P} x2={breedte - P} y1={y(railY(`${kant}+`)) + P * 0.55} y2={y(railY(`${kant}+`)) + P * 0.55} />
+        </g>
+      ))}
+
+      {kolommen.map((k) => (
+        <g key={k}>
+          {k % 5 === 0 && (
+            <>
+              <text className="bb-label" x={x(k)} y={y(rijY('a') - 1.05)}>{k}</text>
+              <text className="bb-label" x={x(k)} y={y(rijY('j') + 1.35)}>{k}</text>
+            </>
+          )}
+          {[...RIJEN_BOVEN, ...RIJEN_ONDER].map((r) => {
+            const punt = `${r}${k}` as Aansluitpunt
+            return <rect key={r} className={gatKlasse(punt)} x={x(k) - P * 0.17} y={y(rijY(r)) - P * 0.17} width={P * 0.34} height={P * 0.34} rx={P * 0.06} onMouseEnter={() => markeerPunt(punt)} />
+          })}
+          {railGatBestaat(k) &&
+            RAILS.map((rail) => {
+              const punt = `${rail}:${k}` as Aansluitpunt
+              return <rect key={rail} className={gatKlasse(punt)} x={x(k) - P * 0.17} y={y(railY(rail)) - P * 0.17} width={P * 0.34} height={P * 0.34} rx={P * 0.06} onMouseEnter={() => markeerPunt(punt)} />
+            })}
+        </g>
+      ))}
+      {RIJEN_BOVEN.concat(RIJEN_ONDER).map((r) => (
+        <text key={r} className="bb-label bb-label--rij" x={x(kMin) - P * 0.75} y={y(rijY(r)) + P * 0.18}>{r}</text>
+      ))}
+
+      {/* ── Uitbreidingsbord ── */}
+      <rect className="bord" x={x(bk) - P * 2.2} y={y(BORD_Y)} width={P * (HEADER_J3.length + 3.4)} height={BORD_HOOGTE * P} rx={P * 0.6} />
+      <text className="bord-naam" x={x(bk + 6.5)} y={y(BORD_Y + BORD_HOOGTE / 2) + P * 0.25}>ESP32 · uitbreidingsbord</text>
+      {([[HEADER_J3, J3_Y, -1], [HEADER_J6, J6_Y, 1]] as const).map(([header, hy, labelKant]) =>
+        header.map((pin, i) => {
+          const actief = analyse.netten.some((n) => n.bordPinnen.includes(pin as Esp32Pin) && markering.netten.has(n.id))
+          // Een pin als GND staat op beide headers; "bezet" alleen waar de draad echt zit.
+          const gebruikt = bezet.has(`esp32:${pin}` as Aansluitpunt) && headerPositie(pin as Esp32Pin, bk).y === hy
+          return (
+            <g key={`${hy}-${pin}`} onMouseEnter={() => markeerPunt(`esp32:${pin}` as Aansluitpunt)}>
+              <rect className={`header-pin${gebruikt ? ' header-pin--bezet' : ''}${actief ? ' header-pin--actief' : ''}`} x={x(bk + i) - P * 0.3} y={y(hy) - P * 0.3} width={P * 0.6} height={P * 0.6} rx={P * 0.1} />
+              <text className={`header-label${actief || gebruikt ? ' header-label--nadruk' : ''}`} transform={`translate(${x(bk + i) + P * 0.15}, ${y(hy) + labelKant * P * 0.6}) rotate(-90)`} textAnchor={labelKant < 0 ? 'start' : 'end'}>{pin}</text>
+            </g>
+          )
+        }),
+      )}
+
+      {/* ── Onderdelen: eerst draden, dan componenten erbovenop ── */}
+      {[...les.onderdelen].sort((a, b) => (a.type === 'draad' ? 0 : 1) - (b.type === 'draad' ? 0 : 1)).map((o) => {
+        const klasse = ['onderdeel', nieuw.has(o.id) && 'onderdeel--nieuw', isGedimd(o) && 'onderdeel--gedimd', stroomOnderdelen.has(o.id) && 'onderdeel--stroom'].filter(Boolean).join(' ')
+        const props = { className: klasse, onMouseEnter: () => markeerOnderdeel(o), pos }
+        switch (o.type) {
+          case 'draad': {
+            const inStroom = stroomNetten.has(analyse.netVan.get(`${o.id}.van`)?.id ?? -1)
+            return <DraadVorm key={o.id} d={o} x={x} y={y} stroom={inStroom} omgekeerd={draadRichting.get(o.id) === 'terug'} {...props} />
+          }
+          case 'weerstand':
+            return <WeerstandVorm key={o.id} w={o} x={x} y={y} {...props} />
+          case 'led':
+            return <LedVorm key={o.id} led={o} x={x} y={y} aan={stroomOnderdelen.has(o.id)} {...props} />
+          case 'knop':
+            return <KnopVorm key={o.id} knop={o} x={x} y={y} ingedrukt={ingedrukt.has(o.id)} onDruk={onDruk} {...props} />
+          case 'chip':
+            return <ChipVorm key={o.id} chip={o} x={x} y={y} {...props} />
+        }
+      })}
+    </svg>
+  )
+}
+
+// ── Vormen ────────────────────────────────────────────────────────────────────
+
+type Schaal = (v: number) => number
+interface VormProps { x: Schaal; y: Schaal; className: string; onMouseEnter: () => void; pos: (p: Aansluitpunt) => { kolom: number; y: number } | null }
+
+function DraadVorm({ d, x, y, pos, stroom, omgekeerd, ...g }: VormProps & { d: Draad; stroom: boolean; omgekeerd: boolean }) {
+  const a = pos(d.van), b = pos(d.naar)
+  if (!a || !b) return null
+  const [x1, y1, x2, y2] = [x(a.kolom), y(a.y), x(b.kolom), y(b.y)]
+  const naarBord = d.van.startsWith('esp32:') || d.naar.startsWith('esp32:')
+  const pad = naarBord
+    ? `M${x1},${y1} C${x1},${y1 + (y2 - y1) * 0.55} ${x2},${y2 - (y2 - y1) * 0.55} ${x2},${y2}`
+    : (() => {
+        // Recht omhoog of omlaag (naar een rail): een rechte draad.
+        if (Math.abs(x2 - x1) < P * 0.5) return `M${x1},${y1} L${x2},${y2}`
+        // Lange draden in de onderste helft lopen in een boog onder het bord door, zoals in de bron;
+        // hoe langer, hoe dieper, zodat ze niet over elkaar heen vallen.
+        const lengte = Math.hypot(x2 - x1, y2 - y1)
+        const onder = Math.min(y1, y2) > y(KANAAL_Y) && lengte > P * 6
+        const boog = onder ? Math.min(lengte * 0.28, P * 9) : Math.min(lengte * 0.3, P * 1.6)
+        const cy = onder ? Math.max(y1, y2) + boog : Math.min(y1, y2) - boog
+        return `M${x1},${y1} Q${(x1 + x2) / 2},${cy} ${x2},${y2}`
+      })()
+  const kleur = DRAAD_KLEUR[d.kleur]
+  return (
+    <g {...g} data-onderdeel={d.id}>
+      <path d={pad} className="draad-rand" strokeWidth={P * 0.42} />
+      <path d={pad} className="draad" stroke={kleur} strokeWidth={P * 0.3} />
+      {stroom && <path d={pad} className={`draad-stroom${omgekeerd ? ' draad-stroom--terug' : ''}`} strokeWidth={P * 0.14} />}
+      <circle cx={x1} cy={y1} r={P * 0.2} className="draad-eind" fill={kleur} />
+      <circle cx={x2} cy={y2} r={P * 0.2} className="draad-eind" fill={kleur} />
+      <path d={pad} className="raakvlak" strokeWidth={P * 0.9} />
+    </g>
+  )
+}
+
+function WeerstandVorm({ w, x, y, pos, ...g }: VormProps & { w: Weerstand }) {
+  const a = pos(w.pootjes.a), b = pos(w.pootjes.b)
+  if (!a || !b) return null
+  const [x1, y1, x2, y2] = [x(a.kolom), y(a.y), x(b.kolom), y(b.y)]
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2
+  const hoek = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI
+  const lengte = Math.min(Math.hypot(x2 - x1, y2 - y1) * 0.62, P * 3.2)
+  const h = P * 0.62
+  const ringen = kleurcode(w.ohm)
+  return (
+    <g {...g} data-onderdeel={w.id}>
+      <line x1={x1} y1={y1} x2={x2} y2={y2} className="poot" strokeWidth={P * 0.12} />
+      <g transform={`translate(${mx},${my}) rotate(${hoek})`}>
+        <rect x={-lengte / 2} y={-h / 2} width={lengte} height={h} rx={h / 2} className="weerstand-lijf" />
+        {ringen.map((r, i) => {
+          const pos = i < 4 ? -lengte * 0.3 + i * lengte * 0.13 : lengte * 0.3
+          return <rect key={i} x={pos - P * 0.07} y={-h / 2} width={P * 0.14} height={h} fill={RING_HEX[r]} />
+        })}
+      </g>
+      <circle cx={x1} cy={y1} r={P * 0.12} className="poot-eind" />
+      <circle cx={x2} cy={y2} r={P * 0.12} className="poot-eind" />
+      <rect x={Math.min(x1, x2) - P * 0.3} y={Math.min(y1, y2) - P * 0.5} width={Math.abs(x2 - x1) + P * 0.6} height={Math.abs(y2 - y1) + P} className="raakvlak" />
+    </g>
+  )
+}
+
+function LedVorm({ led, x, y, pos, aan, ...g }: VormProps & { led: Led; aan: boolean }) {
+  const a = pos(led.pootjes.anode), k = pos(led.pootjes.kathode)
+  if (!a || !k) return null
+  const [ax, ay, kx, ky] = [x(a.kolom), y(a.y), x(k.kolom), y(k.y)]
+  const cx = (ax + kx) / 2
+  const voetY = Math.min(ay, ky) - P * 1.3
+  const r = P * 0.62
+  const kleur = LED_KLEUR[led.kleur]
+  const kop = `M${cx - r},${voetY} L${cx - r},${voetY - r * 1.1} A${r},${r} 0 0 1 ${cx + r},${voetY - r * 1.1} L${cx + r},${voetY} Z`
+  // Lange poot (anode) loopt met een knikje, zoals bij een echte LED.
+  return (
+    <g {...g} data-onderdeel={led.id}>
+      <path d={`M${kx},${ky} L${kx},${voetY + P * 0.4} L${cx - r * 0.45},${voetY}`} className="poot" strokeWidth={P * 0.1} fill="none" />
+      <path d={`M${ax},${ay} L${ax},${voetY + P * 0.6} L${ax - P * 0.15},${voetY + P * 0.35} L${cx + r * 0.45},${voetY}`} className="poot" strokeWidth={P * 0.1} fill="none" />
+      {aan && <circle cx={cx} cy={voetY - r * 0.9} r={r * 1.9} fill={kleur} className="led-schijn" filter="url(#gloed)" />}
+      <rect x={cx - r * 1.15} y={voetY - P * 0.05} width={r * 2.3} height={P * 0.22} rx={P * 0.05} fill={kleur} opacity={0.9} />
+      <path d={kop} fill={kleur} className={`led-kop${aan ? ' led-kop--aan' : ''}`} />
+      <path d={kop} fill="url(#led-glans)" pointerEvents="none" />
+      <text className="led-plus" x={ax + P * 0.35} y={ay - P * 0.6}>+</text>
+      <circle cx={ax} cy={ay} r={P * 0.12} className="poot-eind" />
+      <circle cx={kx} cy={ky} r={P * 0.12} className="poot-eind" />
+      <rect x={cx - r * 1.3} y={voetY - r * 2.4} width={r * 2.6} height={Math.max(ay, ky) - voetY + r * 2.6} className="raakvlak" />
+    </g>
+  )
+}
+
+function KnopVorm({ knop, x, y, pos, ingedrukt, onDruk, ...g }: VormProps & { knop: Knop; ingedrukt: boolean; onDruk?: (id: string, aan: boolean) => void }) {
+  const punten = Object.values(knop.pootjes).map(pos)
+  if (punten.some((q) => !q)) return null
+  const xs = punten.map((q) => x(q!.kolom)), ys = punten.map((q) => y(q!.y))
+  const [x1, x2, y1, y2] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2
+  const z = Math.max(x2 - x1, y2 - y1) / 2 + P * 0.45
+  const los = () => onDruk?.(knop.id, false)
+  return (
+    <g {...g} data-onderdeel={knop.id} className={`${g.className} knop${ingedrukt ? ' knop--in' : ''}${onDruk ? ' knop--drukbaar' : ''}`}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); onDruk?.(knop.id, true) }} onPointerUp={los} onPointerCancel={los}
+      role={onDruk ? 'button' : undefined} aria-pressed={onDruk ? ingedrukt : undefined} aria-label={onDruk ? 'Drukknop: houd ingedrukt' : undefined}>
+      {xs.map((px, i) => <circle key={i} cx={px} cy={ys[i]} r={P * 0.12} className="poot-eind" />)}
+      <rect x={cx - z} y={cy - z} width={z * 2} height={z * 2} rx={P * 0.18} className="knop-lijf" />
+      {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dy], i) => <circle key={i} cx={cx + dx * z * 0.68} cy={cy + dy * z * 0.68} r={P * 0.14} className="knop-schroef" />)}
+      <circle cx={cx} cy={cy} r={z * 0.52} className="knop-dop" />
+    </g>
+  )
+}
+
+function ChipVorm({ chip, x, y, pos, ...g }: VormProps & { chip: Chip }) {
+  const gaten = chipGaatjes(chip)
+  if (!gaten) return null
+  const punten = [...gaten.values()].map(pos)
+  if (punten.some((q) => !q)) return null
+  const xs = punten.map((q) => x(q!.kolom))
+  const [x1, x2] = [Math.min(...xs) - P * 0.55, Math.max(...xs) + P * 0.55]
+  const [y1, y2] = [y(rijY('e')) - P * 0.05, y(rijY('f')) + P * 0.05]
+  const links = pos(chip.pin1)!.y === rijY('f')
+  const ky = (y1 + y2) / 2
+  const kx = links ? x1 : x2
+  return (
+    <g {...g} data-onderdeel={chip.id}>
+      {punten.map((q, i) => <rect key={i} x={x(q!.kolom) - P * 0.16} y={y(q!.y) - P * 0.2} width={P * 0.32} height={P * 0.4} rx={P * 0.04} className="chip-poot" />)}
+      <rect x={x1} y={y1 + P * 0.12} width={x2 - x1} height={y2 - y1 - P * 0.24} rx={P * 0.12} className="chip-blok" />
+      <path d={`M${kx},${ky - P * 0.32} A${P * 0.32},${P * 0.32} 0 0 ${links ? 1 : 0} ${kx},${ky + P * 0.32}`} className="chip-inkeping-bb" />
+      <circle cx={links ? x1 + P * 0.42 : x2 - P * 0.42} cy={links ? y2 - P * 0.42 : y1 + P * 0.42} r={P * 0.09} className="chip-stip-bb" />
+      <text x={(x1 + x2) / 2} y={ky + P * 0.2} className="chip-tekst-bb">{CHIP_NAAM[chip.model]}</text>
+    </g>
+  )
+}
+
+/**
+ * Welke kant stroomt het door een draad? Binnen een net loopt de stroom van het punt waar hij
+ * binnenkomt (bronpin of uitgang van het vorige onderdeel) naar de andere kant.
+ * We meten de afstand (in draden) vanaf dat ingangspunt; de stroom gaat van dichtbij naar ver.
+ */
+function berekenDraadRichting(analyse: Analyse): Map<string, 'heen' | 'terug'> {
+  const richting = new Map<string, 'heen' | 'terug'>()
+  for (const pad of analyse.stroompaden) {
+    pad.stappen.forEach((stap, i) => {
+      if (stap.soort !== 'net') return
+      const vorige = pad.stappen[i - 1]
+      let ingang: string
+      if (!vorige) {
+        const b = pad.bron
+        ingang = b.soort === 'pin' ? `bord:${b.pin}` : stripVan(stap.net.aansluitingen.find((a) => a.sleutel === b.aansluiting)!.punt)
+      }
+      else if (vorige.soort === 'onderdeel') {
+        const uit = aansluitingenVan(vorige.onderdeel).find((a) => analyse.netVan.get(a.sleutel) === stap.net)
+        ingang = uit ? stripVan(uit.punt) : ''
+      } else return
+      const draden = stap.net.aansluitingen.filter((a) => a.onderdeel.type === 'draad' && a.naam === 'van').map((a) => a.onderdeel as Draad)
+      const afstand = new Map<string, number>([[ingang, 0]])
+      let veranderd = true
+      while (veranderd) {
+        veranderd = false
+        for (const d of draden) {
+          const [s1, s2] = [stripVan(d.van), stripVan(d.naar)]
+          for (const [p, q] of [[s1, s2], [s2, s1]]) {
+            if (afstand.has(p) && !afstand.has(q)) { afstand.set(q, afstand.get(p)! + 1); veranderd = true }
+          }
+        }
+      }
+      for (const d of draden) {
+        richting.set(d.id, (afstand.get(stripVan(d.van)) ?? 0) <= (afstand.get(stripVan(d.naar)) ?? 0) ? 'heen' : 'terug')
+      }
+    })
+  }
+  return richting
+}

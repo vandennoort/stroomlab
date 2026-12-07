@@ -290,7 +290,7 @@ export function maakLed(led: Led, bordKolom: number): OnderdeelModel {
 
   const huls = new MeshStandardMaterial({
     color: kleur.clone().lerp(new Color('#ffffff'), 0.15), roughness: 0.12, metalness: 0,
-    transparent: true, opacity: 0.82, emissive: kleur, emissiveIntensity: 0,
+    transparent: true, opacity: 0.82, emissive: kleur, emissiveIntensity: 0, depthWrite: false,
   })
   const kraag = new Mesh(new CylinderGeometry(1.08, 1.08, 0.22, 32), huls)
   kraag.position.set(m.x, voet + 0.11, m.z)
@@ -308,6 +308,7 @@ export function maakLed(led: Led, bordKolom: number): OnderdeelModel {
   const gloei = new Mesh(new SphereGeometry(0.55, 20, 12), gloeiMat)
   gloei.position.set(m.x, voet + 1.35, m.z)
   gloei.userData.geenSchaduw = true
+  gloei.renderOrder = 5 // na de huls tekenen, anders dekt die de gloed af
   groep.add(kraag, lijf, kop, chipje, gloei)
   const licht = new PointLight(kleur, 0, 9, 1.8)
   licht.position.set(m.x, voet + 2.4, m.z)

@@ -1,0 +1,591 @@
+/**
+ * De 3D-scène van de bouwtafel: licht, camera, onderdelen, aanwijzen en klikken, animaties en
+ * stroomdeeltjes. React (Bouwtafel.tsx) bepaalt wát er te zien is; deze klasse hoe het eruitziet.
+ */
+import {
+  ACESFilmicToneMapping, AdditiveBlending, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog,
+  Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
+  PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, RepeatWrapping, RingGeometry,
+  Scene, SphereGeometry, SRGBColorSpace, Timer, TorusGeometry, Vector2, Vector3, WebGLRenderer, type Material,
+} from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import type { Aansluitpunt, Les } from '../model/types'
+import { HEADER_START_KOLOM } from '../weergave/geometrie'
+import { maakBord, maakBreadboard, maakOnderdeel, type BordModel, type BreadboardModel, type OnderdeelModel } from './modellen'
+import { HEADER_TOP, punt3d, zoekPunt } from './ruimte'
+import { Spoor, type StroomLijn } from './stroomlijnen'
+
+export interface TafelGebeurtenissen {
+  /** Aanwijzer boven een gaatje/headerpin of onderdeel (schermcoördinaten binnen het canvas). */
+  wijs(doel: { soort: 'punt'; punt: Aansluitpunt } | { soort: 'onderdeel'; id: string } | null, x: number, y: number): void
+  klikPunt(punt: Aansluitpunt): void
+  druk(id: string, ingedrukt: boolean): void
+  /** De gebruiker draait zelf aan de camera (dan stoppen we met automatisch volgen). */
+  zelfGedraaid?(): void
+}
+
+export type Aanzicht = 'schuin' | 'boven' | 'dichtbij' | 'stap'
+
+const ACCENT = new Color('#2dd4bf')
+const GOED = new Color('#4ade80')
+const FOUT = new Color('#ff5a5f')
+const STROOM = new Color(3.2, 1.9, 0.55) // HDR: gloeit door de bloom
+
+const verminderd = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+interface Tween { duur: number; t: number; stap(u: number): void; klaar?(): void }
+
+export class Tafel {
+  private renderer: WebGLRenderer
+  private composer: EffectComposer
+  private bloom: UnrealBloomPass
+  private scene = new Scene()
+  private camera = new PerspectiveCamera(30, 1, 0.5, 600)
+  private controls: OrbitControls
+  private klok = new Timer()
+  private raycaster = new Raycaster()
+  private tweens: Tween[] = []
+  private frame = 0
+  private ro: ResizeObserver
+
+  private bb: BreadboardModel
+  private bord: BordModel | null = null
+  private bordKolom = HEADER_START_KOLOM
+  private onderdelen = new Map<string, OnderdeelModel>()
+  private laag = new Group()
+
+  // Overlays
+  private gloed: InstancedMesh
+  private cursor: Mesh
+  private doelen = new Group()
+  private spook: Group | null = null
+  private deeltjes: InstancedMesh
+  private sporen: { spoor: Spoor; snelheid: number }[] = []
+  private stroomTijd = 0
+  private gedrukt: string | null = null
+  private neer: { x: number; y: number } | null = null
+  private huidigWijs = ''
+
+  private canvas: HTMLCanvasElement
+  private op: TafelGebeurtenissen
+
+  constructor(canvas: HTMLCanvasElement, op: TafelGebeurtenissen) {
+    this.canvas = canvas
+    this.op = op
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+    this.renderer.outputColorSpace = SRGBColorSpace
+    this.renderer.toneMapping = ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.05
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = PCFShadowMap
+
+    const achtergrond = new Color('#101216')
+    this.scene.background = achtergrond
+    this.scene.fog = new Fog(achtergrond, 110, 230)
+    const pmrem = new PMREMGenerator(this.renderer)
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    this.scene.environmentIntensity = 0.55
+
+    // Licht: een warme lamp schuin boven de tafel, koel tegenlicht.
+    const zon = new DirectionalLight('#fff4e6', 1.45)
+    zon.position.set(-26, 60, 34)
+    zon.castShadow = true
+    zon.shadow.mapSize.set(2048, 2048)
+    Object.assign(zon.shadow.camera, { left: -50, right: 50, top: 32, bottom: -32, near: 10, far: 160 })
+    zon.shadow.radius = 4
+    zon.shadow.bias = -0.0004
+    this.scene.add(zon, new HemisphereLight('#bcd4ff', '#1a1410', 0.55))
+    const tegen = new DirectionalLight('#7fb6ff', 0.7)
+    tegen.position.set(30, 20, -50)
+    this.scene.add(tegen)
+
+    this.scene.add(this.maakTafelblad())
+    this.bb = maakBreadboard()
+    this.scene.add(this.bb.groep, this.laag)
+
+    // Gloeiende vierkantjes op gaatjes (verbonden net, gevonden, fout).
+    this.gloed = new InstancedMesh(
+      new PlaneGeometry(0.78, 0.78).rotateX(-Math.PI / 2),
+      new MeshBasicMaterial({ transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
+      600,
+    )
+    this.gloed.count = 0
+    this.gloed.renderOrder = 2
+    this.scene.add(this.gloed)
+
+    this.cursor = new Mesh(
+      new RingGeometry(0.42, 0.56, 4, 1).rotateZ(Math.PI / 4).rotateX(-Math.PI / 2),
+      new MeshBasicMaterial({ color: ACCENT, transparent: true, depthWrite: false, toneMapped: false, side: DoubleSide }),
+    )
+    this.cursor.visible = false
+    this.cursor.renderOrder = 3
+    this.scene.add(this.cursor, this.doelen)
+
+    this.deeltjes = new InstancedMesh(
+      new SphereGeometry(0.17, 10, 8),
+      new MeshBasicMaterial({ color: STROOM, toneMapped: false }),
+      2400,
+    )
+    this.deeltjes.count = 0
+    this.deeltjes.frustumCulled = false
+    this.scene.add(this.deeltjes)
+
+    this.controls = new OrbitControls(this.camera, canvas)
+    this.controls.enableDamping = true
+    this.controls.dampingFactor = 0.08
+    this.controls.minDistance = 10
+    this.controls.maxDistance = 140
+    this.controls.maxPolarAngle = Math.PI * 0.46
+    this.controls.addEventListener('start', () => { this.tweens = this.tweens.filter((t) => !(t as { camera?: boolean }).camera); this.op.zelfGedraaid?.() })
+
+    this.composer = new EffectComposer(this.renderer)
+    this.composer.addPass(new RenderPass(this.scene, this.camera))
+    this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.55, 0.45, 1.6)
+    this.composer.addPass(this.bloom)
+    this.composer.addPass(new OutputPass())
+
+    this.camera.position.set(-70, 46, 92)
+    this.controls.target.set(0, -2, 6)
+
+    canvas.addEventListener('pointermove', this.bijBeweeg)
+    canvas.addEventListener('pointerdown', this.bijNeer)
+    canvas.addEventListener('pointerup', this.bijOp)
+    canvas.addEventListener('pointerleave', this.bijWeg)
+    this.ro = new ResizeObserver(() => this.pasGrootteAan())
+    this.ro.observe(canvas)
+    this.pasGrootteAan()
+    this.lus()
+  }
+
+  // ── Opbouw ──────────────────────────────────────────────────────────────────
+
+  private maakTafelblad() {
+    // Snijmat: donker, met een fijn raster op gaatjesmaat.
+    const c = document.createElement('canvas')
+    c.width = c.height = 256
+    const g = c.getContext('2d')!
+    g.fillStyle = '#1a1d22'
+    g.fillRect(0, 0, 256, 256)
+    g.strokeStyle = 'rgba(255,255,255,0.035)'
+    g.lineWidth = 2
+    for (let i = 0; i <= 256; i += 51.2) {
+      g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke()
+      g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke()
+    }
+    const t = new CanvasTexture(c)
+    t.wrapS = t.wrapT = RepeatWrapping
+    t.repeat.set(80, 80)
+    t.colorSpace = SRGBColorSpace
+    t.anisotropy = 8
+    const blad = new Mesh(new PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new MeshStandardMaterial({ map: t, roughness: 0.9 }))
+    blad.position.y = -3.32
+    blad.receiveShadow = true
+    return blad
+  }
+
+  /** Bouw de scène voor een les. Alle onderdelen worden gemaakt maar staan nog onzichtbaar. */
+  zetLes(les: Les) {
+    for (const m of this.onderdelen.values()) this.laag.remove(m.groep)
+    this.onderdelen.clear()
+    if (this.bord) this.scene.remove(this.bord.groep)
+    this.bordKolom = les.bordKolom ?? HEADER_START_KOLOM
+    this.bord = maakBord(this.bordKolom)
+    this.scene.add(this.bord.groep)
+    for (const o of les.onderdelen) {
+      const m = maakOnderdeel(o, this.bordKolom)
+      m.groep.visible = false
+      this.onderdelen.set(o.id, m)
+      this.laag.add(m.groep)
+    }
+    this.zetSpook(null)
+    this.zetDoelen([], false)
+    this.zetGloed([])
+    this.zetStroom([], new Map(), false)
+  }
+
+  model(id: string) { return this.onderdelen.get(id) }
+
+  /** Zet direct (zonder animatie) welke onderdelen er staan. */
+  zetGeplaatst(ids: Set<string>) {
+    for (const [id, m] of this.onderdelen) {
+      m.groep.visible = ids.has(id)
+      m.groep.position.set(0, 0, 0)
+      m.groep.scale.set(1, 1, 1)
+    }
+  }
+
+  /** Laat onderdelen één voor één op het breadboard vallen. */
+  laatVallen(ids: string[], bijLanding?: (id: string, i: number) => void, klaar?: () => void) {
+    const tussen = ids.length > 4 ? 0.07 : 0.14
+    ids.forEach((id, i) => {
+      const m = this.onderdelen.get(id)
+      if (!m) return
+      if (verminderd) {
+        m.groep.visible = true
+        bijLanding?.(id, i)
+        if (i === ids.length - 1) klaar?.()
+        return
+      }
+      m.groep.visible = false
+      const start = 9
+      let geland = false
+      this.tween({
+        duur: 0.62 + i * tussen, t: 0,
+        stap: (u) => {
+          const begin = (i * tussen) / (0.62 + i * tussen)
+          const v = Math.max(0, (u - begin) / (1 - begin))
+          m.groep.visible = v > 0 || u >= 1
+          const val = Math.min(1, v / 0.62)
+          const y = start * (1 - val * val)
+          const stuit = v > 0.62 ? Math.sin(((v - 0.62) / 0.38) * Math.PI) * 0.35 * (1 - (v - 0.62) / 0.38) : 0
+          m.groep.position.y = y + stuit
+          const plet = v > 0.62 ? 1 - Math.sin(((v - 0.62) / 0.38) * Math.PI) * 0.06 : 1
+          m.groep.scale.set(1, plet, 1)
+          if (!geland && val >= 1) {
+            geland = true
+            m.gaatjes.forEach((p) => this.rimpel(p, ACCENT))
+            bijLanding?.(id, i)
+          }
+        },
+        klaar: () => {
+          m.groep.position.y = 0
+          m.groep.scale.set(1, 1, 1)
+          if (i === ids.length - 1) klaar?.()
+        },
+      })
+    })
+  }
+
+  /** Een doorzichtig "hologram" van een onderdeel boven zijn plek. */
+  zetSpook(id: string | null) {
+    if (this.spook) this.scene.remove(this.spook)
+    this.spook = null
+    const m = id ? this.onderdelen.get(id) : null
+    if (!m) return
+    const kopie = m.groep.clone(true)
+    const mat = new MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false })
+    kopie.traverse((o) => {
+      if ((o as Mesh).isMesh) { (o as Mesh).material = mat; o.castShadow = false; o.userData = {} }
+      if ((o as { isLight?: boolean }).isLight) o.visible = false
+    })
+    kopie.visible = true
+    kopie.position.set(0, 0, 0)
+    kopie.scale.set(1, 1, 1)
+    this.spook = kopie
+    this.scene.add(kopie)
+  }
+
+  /** Pulserende ringen op de gaatjes die je moet zoeken (alleen als `toon`). */
+  zetDoelen(punten: Aansluitpunt[], toon: boolean) {
+    this.doelen.clear()
+    if (!toon) return
+    for (const p of punten) {
+      const v = punt3d(p, this.bordKolom)
+      const ring = new Mesh(
+        new TorusGeometry(0.62, 0.07, 8, 32).rotateX(Math.PI / 2),
+        new MeshBasicMaterial({ color: new Color(1.4, 3.2, 2.9), transparent: true, toneMapped: false }),
+      )
+      ring.position.set(v.x, v.y + 0.08, v.z)
+      this.doelen.add(ring)
+    }
+  }
+
+  /** Laat gaatjes oplichten. */
+  zetGloed(lijst: { punt: Aansluitpunt; kleur: 'accent' | 'goed' | 'fout' }[]) {
+    const m = new Object3D()
+    const kleuren = { accent: ACCENT, goed: GOED, fout: FOUT }
+    this.gloed.count = Math.min(lijst.length, 600)
+    lijst.slice(0, 600).forEach((g, i) => {
+      const v = punt3d(g.punt, this.bordKolom)
+      m.position.set(v.x, v.y + 0.03, v.z)
+      m.updateMatrix()
+      this.gloed.setMatrixAt(i, m.matrix)
+      this.gloed.setColorAt(i, kleuren[g.kleur])
+    })
+    this.gloed.instanceMatrix.needsUpdate = true
+    if (this.gloed.instanceColor) this.gloed.instanceColor.needsUpdate = true
+  }
+
+  /** Stroomdeeltjes, LED-helderheid, ingedrukte knoppen en het aan-lampje van het bord. */
+  zetStroom(lijnen: StroomLijn[], helder: Map<string, number>, bordAan: boolean, ingedrukt: Set<string> = new Set()) {
+    this.sporen = lijnen.filter((l) => l.punten.length > 1).map((l) => ({
+      spoor: new Spoor(l.punten),
+      snelheid: Number.isFinite(l.mA) ? Math.min(11, 2.2 + Math.sqrt(Math.max(l.mA, 0.05)) * 2.2) : 14,
+    }))
+    for (const [id, m] of this.onderdelen) {
+      m.helderheid?.(helder.get(id) ?? 0)
+      m.indrukken?.(ingedrukt.has(id))
+    }
+    if (this.bord) this.bord.aanLampje.emissiveIntensity = bordAan ? 4 : 0
+  }
+
+  rontgen(aan: boolean) {
+    this.bb.strips.visible = aan
+    const [lichaam, boven] = this.bb.huid
+    lichaam.opacity = aan ? 0.08 : 1
+    boven.opacity = aan ? 0.22 : 1
+    lichaam.depthWrite = boven.depthWrite = !aan
+  }
+
+  /** Een korte gekleurde flits op een gaatje (goed of fout geklikt). */
+  flits(punt: Aansluitpunt, soort: 'goed' | 'fout') {
+    this.rimpel(punt3d(punt, this.bordKolom), soort === 'goed' ? GOED : FOUT)
+  }
+
+  private rimpel(p: Vector3, kleur: Color) {
+    if (verminderd) return
+    const mat = new MeshBasicMaterial({ color: kleur.clone().multiplyScalar(2.2), transparent: true, depthWrite: false, toneMapped: false, side: DoubleSide })
+    const ring = new Mesh(new RingGeometry(0.4, 0.55, 32).rotateX(-Math.PI / 2), mat)
+    ring.position.set(p.x, p.y + 0.06, p.z)
+    this.scene.add(ring)
+    this.tween({
+      duur: 0.7, t: 0,
+      stap: (u) => {
+        const e = 1 - (1 - u) ** 3
+        ring.scale.setScalar(1 + e * 2.6)
+        mat.opacity = 1 - u
+      },
+      klaar: () => { this.scene.remove(ring); ring.geometry.dispose(); mat.dispose() },
+    })
+  }
+
+  // ── Camera ──────────────────────────────────────────────────────────────────
+
+  aanzicht(naam: Aanzicht, rond?: Vector3, duur = 1.1) {
+    const doel = rond?.clone() ?? new Vector3(0, -1, 1.5)
+    const richting =
+      naam === 'boven' ? new Vector3(0, 1, 0.02) :
+      naam === 'dichtbij' ? this.camera.position.clone().sub(this.controls.target).normalize() :
+      new Vector3(-0.08, 0.78, 0.62)
+    if (naam === 'dichtbij' && richting.y < 0.45) richting.set(-0.08, 0.78, 0.62)
+    const afstand = naam === 'dichtbij' ? 34 : naam === 'stap' ? 50 : this.passendeAfstand(naam === 'boven' ? 70 : 74)
+    this.vlieg(doel.clone().add(richting.normalize().multiplyScalar(afstand)), doel, duur)
+  }
+
+  /** Afstand waarop een breedte (in gaatjes) precies in beeld past. */
+  private passendeAfstand(breedte: number) {
+    const hfov = 2 * Math.atan(Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect)
+    const vfov = (this.camera.fov * Math.PI) / 180
+    const opBreedte = breedte / 2 / Math.tan(hfov / 2)
+    const opHoogte = 38 / 2 / Math.tan(vfov / 2)
+    return Math.max(opBreedte, opHoogte) * 1.02
+  }
+
+  /** De openingsvlucht: van ver weg naar het overzicht. */
+  intro() {
+    if (verminderd) { this.aanzicht('schuin', undefined, 0); return }
+    this.camera.position.set(-78, 40, 96)
+    this.controls.target.set(0, -2, 6)
+    this.aanzicht('schuin', undefined, 2.2)
+  }
+
+  /** Schuin overzicht dat precies om deze onderdelen past. */
+  passend(ids: string[], duur = 1.4) {
+    const ms = ids.flatMap((id) => this.onderdelen.get(id)?.gaatjes ?? [])
+    if (!ms.length) return this.aanzicht('schuin', undefined, duur)
+    const xs = ms.map((v) => v.x)
+    const zs = ms.map((v) => v.z)
+    const midden = new Vector3((Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...zs) + Math.max(...zs)) / 2 + 1.5)
+    const breedte = Math.max(36, Math.max(...xs) - Math.min(...xs) + 14)
+    const afstand = Math.min(this.passendeAfstand(74), this.passendeAfstand(breedte))
+    this.vlieg(midden.clone().add(new Vector3(-0.08, 0.78, 0.62).normalize().multiplyScalar(afstand)), midden, duur)
+  }
+
+  /** Het midden van een paar onderdelen (voor 'dichtbij'). */
+  middenVan(ids: string[]) {
+    const ms = ids.map((id) => this.onderdelen.get(id)?.midden).filter((v): v is Vector3 => !!v)
+    if (!ms.length) return undefined
+    const m = new Vector3()
+    ms.forEach((v) => m.add(v))
+    return m.divideScalar(ms.length).setY(0)
+  }
+
+  private vlieg(naarPos: Vector3, naarDoel: Vector3, duur: number) {
+    this.tweens = this.tweens.filter((t) => !(t as { camera?: boolean }).camera)
+    if (duur <= 0 || verminderd) {
+      this.camera.position.copy(naarPos)
+      this.controls.target.copy(naarDoel)
+      return
+    }
+    const vanPos = this.camera.position.clone()
+    const vanDoel = this.controls.target.clone()
+    const t: Tween & { camera: boolean } = {
+      camera: true, duur, t: 0,
+      stap: (u) => {
+        const e = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2
+        this.camera.position.lerpVectors(vanPos, naarPos, e)
+        this.controls.target.lerpVectors(vanDoel, naarDoel, e)
+      },
+    }
+    this.tween(t)
+  }
+
+  // ── Aanwijzen en klikken ────────────────────────────────────────────────────
+
+  private straal(e: PointerEvent) {
+    const r = this.canvas.getBoundingClientRect()
+    const ndc = new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
+    this.raycaster.setFromCamera(ndc, this.camera)
+    return { x: e.clientX - r.left, y: e.clientY - r.top }
+  }
+
+  /** Wat zit er onder de aanwijzer: eerst onderdelen, dan headerpinnen, dan gaatjes. */
+  private raak(): { soort: 'punt'; punt: Aansluitpunt } | { soort: 'onderdeel'; id: string } | null {
+    const zichtbaar = [...this.onderdelen.values()].filter((m) => m.groep.visible).map((m) => m.groep)
+    const hit = this.raycaster.intersectObjects(zichtbaar, true)[0]
+    if (hit?.object.userData.onderdeel) return { soort: 'onderdeel', id: hit.object.userData.onderdeel }
+    const ray = this.raycaster.ray
+    for (const [hoogte, isBord] of [[HEADER_TOP, true], [0, false]] as const) {
+      if (Math.abs(ray.direction.y) < 1e-4) continue
+      const t = (hoogte - ray.origin.y) / ray.direction.y
+      if (t < 0) continue
+      const p = ray.origin.clone().addScaledVector(ray.direction, t)
+      const punt = zoekPunt(p.x, p.z, this.bordKolom, (q) => q.startsWith('esp32:') === isBord, isBord ? 0.62 : 0.55)
+      if (punt) return { soort: 'punt', punt }
+    }
+    return null
+  }
+
+  private bijBeweeg = (e: PointerEvent) => {
+    const { x, y } = this.straal(e)
+    const doel = this.raak()
+    if (doel?.soort === 'punt') {
+      const v = punt3d(doel.punt, this.bordKolom)
+      this.cursor.position.set(v.x, v.y + 0.05, v.z)
+      this.cursor.visible = true
+    } else this.cursor.visible = false
+    this.canvas.style.cursor = doel ? 'pointer' : 'grab'
+    const sleutel = doel ? (doel.soort === 'punt' ? doel.punt : `o:${doel.id}`) : ''
+    if (sleutel !== this.huidigWijs || doel) this.op.wijs(doel, x, y)
+    this.huidigWijs = sleutel
+  }
+
+  private bijNeer = (e: PointerEvent) => {
+    this.neer = { x: e.clientX, y: e.clientY }
+    this.straal(e)
+    const doel = this.raak()
+    if (doel?.soort === 'onderdeel' && this.onderdelen.get(doel.id)?.onderdeel.type === 'knop') {
+      this.gedrukt = doel.id
+      this.controls.enabled = false
+      this.op.druk(doel.id, true)
+    }
+  }
+
+  private bijOp = (e: PointerEvent) => {
+    if (this.gedrukt) {
+      this.op.druk(this.gedrukt, false)
+      this.gedrukt = null
+      this.controls.enabled = true
+      return
+    }
+    const n = this.neer
+    this.neer = null
+    if (!n || Math.hypot(e.clientX - n.x, e.clientY - n.y) > 6) return
+    this.straal(e)
+    const doel = this.raak()
+    if (doel?.soort === 'punt') this.op.klikPunt(doel.punt)
+  }
+
+  private bijWeg = () => {
+    this.cursor.visible = false
+    this.huidigWijs = ''
+    this.op.wijs(null, 0, 0)
+    if (this.gedrukt) { this.op.druk(this.gedrukt, false); this.gedrukt = null; this.controls.enabled = true }
+  }
+
+  /** Waar een aansluitpunt nu op het scherm staat (voor tests en uitleg-overlays). */
+  schermPositie(punt: Aansluitpunt) {
+    const v = punt3d(punt, this.bordKolom).project(this.camera)
+    const r = this.canvas.getBoundingClientRect()
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }
+  }
+
+  // ── Lus ─────────────────────────────────────────────────────────────────────
+
+  private tween(t: Tween) { this.tweens.push(t) }
+
+  private pasGrootteAan() {
+    const b = this.canvas.clientWidth
+    const h = this.canvas.clientHeight
+    if (!b || !h) return
+    this.renderer.setSize(b, h, false)
+    this.composer.setSize(b, h)
+    this.bloom.resolution.set(b / 2, h / 2)
+    this.camera.aspect = b / h
+    this.camera.updateProjectionMatrix()
+  }
+
+  private lus = (nu?: number) => {
+    this.frame = requestAnimationFrame(this.lus)
+    this.klok.update(nu)
+    const dt = Math.min(0.05, this.klok.getDelta())
+    const tijd = this.klok.getElapsed()
+
+    const tweenDt = Math.min(0.25, this.klok.getDelta())
+    for (const t of [...this.tweens]) {
+      t.t = Math.min(t.duur, t.t + tweenDt)
+      t.stap(t.duur ? t.t / t.duur : 1)
+      if (t.t >= t.duur) {
+        this.tweens.splice(this.tweens.indexOf(t), 1)
+        t.klaar?.()
+      }
+    }
+    for (const m of this.onderdelen.values()) m.tik?.(dt)
+
+    // Pulserende doelringen en zwevend hologram.
+    const puls = 0.5 + 0.5 * Math.sin(tijd * 5)
+    this.doelen.children.forEach((r) => {
+      r.scale.setScalar(1 + puls * 0.35)
+      ;((r as Mesh).material as MeshBasicMaterial).opacity = 0.55 + puls * 0.45
+    })
+    if (this.spook) this.spook.position.y = 2.2 + Math.sin(tijd * 2.2) * 0.35
+    ;(this.cursor.material as MeshBasicMaterial).opacity = 0.65 + puls * 0.35
+
+    // Stroomdeeltjes: kraaltjes met vaste tussenruimte, snelheid volgens de stroom.
+    this.stroomTijd += dt
+    const m = new Object3D()
+    const v = new Vector3()
+    let n = 0
+    for (const { spoor, snelheid } of this.sporen) {
+      const tussen = 1.25
+      const aantal = Math.floor(spoor.lengte / tussen)
+      for (let i = 0; i < aantal && n < 2400; i++) {
+        spoor.punt(i * tussen + this.stroomTijd * snelheid, v)
+        m.position.copy(v)
+        m.updateMatrix()
+        this.deeltjes.setMatrixAt(n++, m.matrix)
+      }
+    }
+    this.deeltjes.count = n
+    this.deeltjes.instanceMatrix.needsUpdate = true
+
+    this.controls.update()
+    this.composer.render()
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.frame)
+    this.ro.disconnect()
+    this.canvas.removeEventListener('pointermove', this.bijBeweeg)
+    this.canvas.removeEventListener('pointerdown', this.bijNeer)
+    this.canvas.removeEventListener('pointerup', this.bijOp)
+    this.canvas.removeEventListener('pointerleave', this.bijWeg)
+    this.controls.dispose()
+    this.scene.traverse((o) => {
+      const mesh = o as Mesh
+      if (mesh.isMesh) {
+        mesh.geometry.dispose()
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        mats.forEach((mat: Material) => mat.dispose())
+      }
+    })
+    this.composer.dispose()
+    this.renderer.dispose()
+  }
+}

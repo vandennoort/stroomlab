@@ -1,3 +1,4 @@
+import { DRAAD_KLEUR } from './kleuren'
 import { useMemo } from 'react'
 import { KOLOMMEN, RAILS, RIJEN_BOVEN, RIJEN_ONDER, railGatBestaat, stripVan } from '../hardware/breadboard'
 import { HEADER_J3, HEADER_J6, type Esp32Pin } from '../hardware/esp32'
@@ -11,10 +12,6 @@ import {
   headerPositie, positie, railY, rijY,
 } from './geometrie'
 
-const DRAAD_KLEUR: Record<Draad['kleur'], string> = {
-  rood: '#e5484d', zwart: '#2b2b30', blauw: '#3e82f7', geel: '#f5c518', groen: '#30a46c',
-  oranje: '#f76b15', paars: '#8e4ec6', wit: '#e8e8ec', bruin: '#8a5a33', cyaan: '#1fc7d4', goud: '#b38a1e',
-}
 const LED_KLEUR: Record<Led['kleur'], string> = {
   rood: '#ff3b3b', geel: '#ffd60a', groen: '#2fd27a', blauw: '#3d8bff', wit: '#f4f4f8',
 }

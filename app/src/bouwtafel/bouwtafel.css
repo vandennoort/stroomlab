@@ -126,7 +126,7 @@
 .steeklijst li:nth-child(3) { animation-delay: 80ms; }
 .steeklijst li:nth-child(n + 4) { animation-delay: 120ms; }
 .steeklijst--check li { background: rgb(74 222 128 / 0.07); border-color: rgb(74 222 128 / 0.22); }
-.steek-naam { font-size: 13px; color: #cfd2d9; }
+.steek-naam { font-size: 13px; color: #cfd2d9; white-space: nowrap; }
 .steek-gaten { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .steek-gat {
   display: inline-flex; align-items: center; gap: 4px;

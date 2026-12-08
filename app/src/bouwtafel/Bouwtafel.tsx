@@ -17,8 +17,8 @@ import './bouwtafel.css'
 /**
  * De bouwtafel ondersteunt het échte bouwen. Per stap:
  *  - tonen:    hologrammen laten zien waar het hoort; jij steekt het in het echt.
- *  - vallen:   "Zit erin": de onderdelen vallen op hun plek.
- *  - controle: lijkt jouw breadboard hierop? Dan door naar de volgende stap.
+ *  - vallen:   "Zit erin": de onderdelen vallen op hun plek en je gaat meteen door naar de volgende stap.
+ *              Geen aparte check: je ziet het bord naast je eigen bouwsel, dat is de check.
  * Daarna: zo hoort het te werken, en zet de code op het echte bordje.
  */
 type Gloed = { punt: Aansluitpunt; kleur: 'accent' | 'goed' | 'fout' }
@@ -45,7 +45,6 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
   const tafelRef = useRef<Tafel | null>(null)
 
   const aantal = les.bouwstappen.length
-  const [twijfel, setTwijfel] = useState(false)
   const [melding, setMelding] = useState<string | null>(null)
   const [rontgen, setRontgen] = useState(false)
   const [geluidAan, setGeluidAan] = useState(true)
@@ -170,22 +169,32 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
   }, [stap, volgen, heel, les])
 
   // ── Acties ───────────────────────────────────────────────────────────────────
+  const volgendeStap = useCallback(() => {
+    if (stap + 1 >= aantal) {
+      staat.zetBouw(aantal, 'controle')
+      onGebouwd(les.id)
+      tafelRef.current?.passend(les.onderdelen.map((o) => o.id), 1.6)
+      staat.zetModus('code')
+      return
+    }
+    staat.zetBouw(stap + 1, 'tonen')
+  }, [stap, aantal, les, onGebouwd, staat])
+
+  /** Erin gestoken: de onderdelen vallen op hun plek en je gaat meteen door naar de volgende stap. */
   const zitErin = useCallback(() => {
     const tafel = tafelRef.current
     if (!tafel || klaar || fase !== 'tonen') return
     const ids = les.bouwstappen[stap].plaats
     staat.zetBouw(stap, 'vallen')
-    setTwijfel(false)
     tafel.zetGeplaatst(geplaatstTot(les, stap, false))
-    tafel.laatVallen(ids, (_, i) => geluid.klik(i % 5), () => { staat.zetBouw(stap, 'controle'); geluid.goed() })
-  }, [les, stap, klaar, fase, staat])
+    tafel.laatVallen(ids, (_, i) => geluid.klik(i % 5), () => { geluid.goed(); setTimeout(volgendeStap, 450) })
+  }, [les, stap, klaar, fase, staat, volgendeStap])
 
   const naarStap = useCallback((i: number) => {
     const tafel = tafelRef.current
     if (!tafel) return
     const doel = Math.max(0, Math.min(aantal, i))
     staat.zetBouw(doel, 'tonen')
-    setTwijfel(false)
     setVolgen(true)
     setVooruitblik(false)
     if (doel >= aantal) {
@@ -193,13 +202,6 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
       tafel.passend(les.onderdelen.map((o) => o.id))
     } else tafel.zetGeplaatst(geplaatstTot(les, doel, false))
   }, [aantal, les, staat])
-
-  /** Terug naar "tonen" van deze stap: de onderdelen gaan er weer uit. */
-  const nogNiet = useCallback(() => {
-    tafelRef.current?.zetGeplaatst(geplaatstTot(les, stap, false))
-    staat.zetBouw(stap, 'tonen')
-    setTwijfel(true)
-  }, [les, stap, staat])
 
   /** Hele bord aan/uit. Je stap en wat er al staat blijven bewaard. */
   const wisselVooruitblik = useCallback(() => {
@@ -218,18 +220,6 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
       setVolgen(true)
     }
   }, [les, stap, fase, klaar, vooruitblik])
-
-  const volgendeStap = useCallback(() => {
-    setTwijfel(false)
-    if (stap + 1 >= aantal) {
-      staat.zetBouw(aantal, 'controle')
-      onGebouwd(les.id)
-      tafelRef.current?.passend(les.onderdelen.map((o) => o.id), 1.6)
-      staat.zetModus('code')
-      return
-    }
-    staat.zetBouw(stap + 1, 'tonen')
-  }, [stap, aantal, les, onGebouwd, staat])
 
   const wijs: typeof handlers.current.wijs = (d, x, y) => {
     const el = wijzerRef.current
@@ -276,14 +266,13 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
       }
       if (e.key === 'ArrowRight' || e.key === 'Enter') {
         if (fase === 'tonen' && !klaar) { e.preventDefault(); zitErin() }
-        else if (fase === 'controle' && !klaar) { e.preventDefault(); volgendeStap() }
       }
       if (e.key === 'ArrowLeft' && stap > 0) naarStap(stap - 1)
       if (e.key === 'r') setRontgen((r) => !r)
     }
     addEventListener('keydown', op)
     return () => removeEventListener('keydown', op)
-  }, [fase, klaar, stap, zitErin, volgendeStap, naarStap, vooruitblik, wisselVooruitblik])
+  }, [fase, klaar, stap, zitErin, naarStap, vooruitblik, wisselVooruitblik])
 
   const camera = (a: Aanzicht) => {
     setVolgen(false)
@@ -400,34 +389,10 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
             {steeklijst}
             <p className="bouwkaart-tekst">{uitleg}</p>
             {bouwstap.valkuil && <p className="bouwkaart-valkuil"><b>Let op</b> {bouwstap.valkuil}</p>}
-            {twijfel && (
-              <p className="bouwkaart-hulp">
-                Vergelijk gaatje voor gaatje: wijs een gaatje of het hologram aan om te zien wat erin hoort.
-                Kijk met <b>Zoals de tekening</b> recht van boven, net als in de handleiding.
-              </p>
-            )}
             <div className="bouwkaart-knoppen">
               {stap > 0 && <button className="knop-zacht" onClick={() => naarStap(stap - 1)}>← Vorige</button>}
               <button className="knop-vol" onClick={zitErin} disabled={fase === 'vallen'}>
                 {fase === 'vallen' ? 'Even kijken…' : veel ? `Ze zitten erin (${stapDelen.length})` : 'Zit erin'} <span aria-hidden>✓</span>
-              </button>
-            </div>
-          </>
-        )}
-
-        {!heel && fase === 'controle' && (
-          <>
-            <p className="bouwkaart-boven">Stap {stap + 1} van {aantal} · check</p>
-            <h2>Lijkt jouw breadboard hierop?</h2>
-            {steeklijst}
-            <p className="bouwkaart-tekst">
-              Leg je bouwsel naast het scherm en loop de gaatjes hierboven langs.
-              {bouwstap.valkuil ? ` ${bouwstap.valkuil}` : ''}
-            </p>
-            <div className="bouwkaart-knoppen">
-              <button className="knop-zacht" onClick={nogNiet}>Nee, nog niet</button>
-              <button className="knop-vol" onClick={volgendeStap} autoFocus>
-                {stap + 1 >= aantal ? 'Ja, alles zit erin' : 'Ja, volgende stap'} <span aria-hidden>→</span>
               </button>
             </div>
           </>

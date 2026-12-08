@@ -55,8 +55,7 @@ niet als puzzel op het scherm. Deze bijsturing is doorgevoerd in v0.2.
 |---|---|
 | **Binnenkomen** | De camera vliegt van ver naar het overzicht en zoomt daarna in op de plek van stap 1. |
 | **Bouw mee** | De onderdelen van deze stap staan als ademend hologram op hun echte plek, in hun echte kleur, met ringen om de gaatjes. De bouwkaart geeft per onderdeel de gaatjes in grote letters (`+ f26` `− f25`), met de uitleg en de valkuil. Wijs je een gaatje of hologram aan, dan zie je wat erin hoort. Jij steekt het in het echt in je breadboard. |
-| **Zit erin** | Je drukt op "Zit erin": de onderdelen vallen met een klikje op hun plek. Bij 8 weerstanden vallen ze als cascade. |
-| **Check** | "Lijkt jouw breadboard hierop?" met dezelfde gaatjeslijst en de valkuil. *Ja* gaat door. *Nee, nog niet* haalt de onderdelen er weer uit en geeft tips om te vergelijken (aanwijzen, *Zoals de tekening* voor het bovenaanzicht). |
+| **Zit erin** | Je drukt op "Zit erin": de onderdelen vallen met een klikje op hun plek (bij 8 weerstanden als cascade) en je gaat meteen door naar de volgende stap. Er is geen aparte check: je ziet het bord naast je eigen bouwsel, dus vergelijken doe je al tijdens het bouwen. Klopt iets niet, dan ga je met *← Vorige* terug. |
 | **Kring dicht** | Zodra er een gesloten kring is (ook halverwege), komt er een melding met een akkoordje: "hier gaat straks stroom lopen". Het aan-lampje op het bord gaat branden en er lopen kraaltjes. |
 | **Klaar: nu het echte werk** | De camera zoomt uit naar de hele schakeling en de simulatie laat zien hoe het hoort te werken (knipperen, looplicht, knop). De kaart zegt: USB-kabel erin, Thonny openen, het codebestand van de les openen (bijvoorbeeld `2.1_hello_led.py`) en Run. Daaronder staat *Werkt het niet?* met de probleemoplossing uit het bouwbestand. In de lessenkiezer krijgt de les een ✓. |
 
@@ -93,7 +92,7 @@ speeltuinen.
 | **Donker podium**, ook in licht thema | Gloeiende LEDs en kraaltjes komen alleen tot hun recht op donker. De rest van de app blijft licht. |
 | **Bloom alleen op wat écht licht geeft** | De drempel staat zo dat het witte breadboard niet gloeit; LEDs, kraaltjes en doelringen wel (HDR-kleuren). |
 | **Gedempt licht tijdens de simulatie** | Kraaltjes en LEDs gloeien zacht, niet fel. Je moet tijdens het stromen nog kunnen zien welke draad waar heen gaat. |
-| **Tonen → Zit erin → Check** | Dat is het ritme van echt bouwen: kijken, steken, vergelijken. Het scherm wacht op jou, niet andersom. |
+| **Tonen → Zit erin** | Het ritme van echt bouwen: kijken, steken, door. Het scherm wacht op jou, niet andersom. Een aparte check-stap ("Lijkt jouw breadboard hierop?") is na testen geschrapt: overbodige extra klik, want je ziet het al. |
 | **Hologram in echte kleur, op zijn plek** | Je ziet hoe het eruit moet zien (een rode LED, een blauwe draad), niet een abstracte markering. Het ademt zacht, zodat je het verschil met wat er al staat ziet. |
 | **Hele stap in één lijst** | Bij 8 weerstanden zie je alle 16 gaatjes onder elkaar (scrollbaar). Dan kun je ze in het echt één voor één afwerken. |
 | **"Nee, nog niet" is gewoon** | Geen fout of straf: de stap gaat terug naar tonen, met tips om te vergelijken. |
@@ -106,8 +105,6 @@ speeltuinen.
 
 - **Afvinken per gaatje.** De gaatjeslijst is nu één blok per stap. Bij grote stappen (8 weerstanden)
   zou afvinken per onderdeel helpen om bij te houden waar je bent.
-- **Camera voor de check.** Bij "Lijkt jouw breadboard hierop?" zou een vast aanzicht dat lijkt op hoe
-  je zelf naar je breadboard kijkt het vergelijken makkelijker maken.
 - **Foto-check.** Een foto van je echte breadboard laten vergelijken met het bouwbestand. Interessant,
   maar een flinke stap.
 - **Code naast de tafel.** De code en de koppeling regel ↔ 3D (de `koppeling` uit het bouwbestand)

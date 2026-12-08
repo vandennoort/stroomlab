@@ -1,5 +1,5 @@
 /**
- * De delen van een les, gedeeld door beide opzetten van de lespagina (Werkbank en Route).
+ * De delen van een les, zoals de Werkbank ze toont.
  * Elk deel kan ruim (een eigen scherm) of compact (een paneel naast de bouwtafel).
  */
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -380,7 +380,7 @@ export function OpHetBordje({ les, verdieping }: { les: Les; verdieping: boolean
 
 export function CodeDeel({ staat, verdieping, compact, naast, actie }: {
   staat: LesStaat; verdieping: boolean; compact?: boolean
-  /** Iets om naast de code te zetten (Route: het levende schema). */
+  /** Iets om naast de code te zetten (bv. het levende schema). */
   naast?: ReactNode
   actie?: ReactNode
 }) {

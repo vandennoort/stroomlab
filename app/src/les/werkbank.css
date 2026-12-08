@@ -1,0 +1,148 @@
+/* ── Opzet A · Werkbank: tafel vult het scherm, delen schuiven er als paneel naast ── */
+.wb {
+  --wb-paneel: clamp(380px, 40%, 520px);
+  height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr);
+  background: var(--bg); color: var(--tekst); overflow: hidden;
+}
+
+/* Kopbalk */
+.wb-kop {
+  display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 6px 14px 6px 8px;
+  border-bottom: 1px solid var(--rand); background: var(--vlak);
+}
+.wb-terug {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 12px;
+  border: 0; background: transparent; color: var(--tekst-2); font: inherit; font-weight: 600; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.wb-terug:hover { background: var(--vlak-2); color: var(--tekst); }
+.wb-titel { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 1; }
+.wb-nummer { font: 600 13px 'JetBrains Mono', ui-monospace, monospace; color: var(--accent); flex: none; }
+.wb-naam { font-weight: 650; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-kop-rechts { display: flex; align-items: center; gap: 12px; flex: none; }
+.wb-diepte {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px 0 10px; border-radius: 12px;
+  border: 1px solid var(--rand); background: var(--vlak); color: var(--tekst-2); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.wb-diepte.aan { color: var(--tekst); border-color: color-mix(in oklab, var(--accent) 50%, var(--rand)); }
+.wb-schakel { position: relative; width: 34px; height: 20px; border-radius: 99px; background: var(--rand); transition: background 0.2s; }
+.wb-schakel::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 0.25s var(--veer);
+}
+.wb-diepte.aan .wb-schakel { background: var(--accent); }
+.wb-diepte.aan .wb-schakel::after { transform: translateX(14px); }
+/* De A/B-wissel is voor de vergelijking, niet voor het kind: klein en stil. */
+.wb-wissel { opacity: 0.7; transition: opacity 0.2s; }
+.wb-wissel:hover, .wb-wissel:focus-within { opacity: 1; }
+.wb-wissel .segment button { padding: 4px 9px; font-size: 12px; min-height: 30px; }
+
+/* Romp: rail | tafel | paneel */
+.wb-romp { display: flex; min-height: 0; }
+
+.wb-rail {
+  flex: none; width: 88px; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px;
+  border-right: 1px solid var(--rand); background: var(--vlak); overflow-y: auto;
+}
+.wb-rail-knop {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 64px; padding: 8px 2px; border-radius: 14px; border: 0; background: transparent; color: var(--tekst-3);
+  font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background 0.2s, color 0.2s;
+}
+.wb-rail-knop .deel-icoon { width: 24px; height: 24px; }
+.wb-rail-knop:hover { color: var(--tekst); background: var(--vlak-2); }
+.wb-rail-knop:active { transform: scale(0.96); }
+.wb-rail-knop.bezocht { color: var(--tekst-2); }
+.wb-rail-knop.bezocht::after {
+  content: ''; position: absolute; top: 10px; right: 14px; width: 6px; height: 6px; border-radius: 50%;
+  background: color-mix(in oklab, var(--accent) 60%, transparent);
+}
+.wb-rail-knop.actief { color: var(--accent); background: var(--accent-zacht); }
+.wb-rail-knop.actief::before {
+  content: ''; position: absolute; left: -8px; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent);
+}
+.wb-rail-naam { line-height: 1.1; }
+.wb-rail-badge {
+  font: 600 10.5px 'JetBrains Mono', ui-monospace, monospace; padding: 1px 6px; border-radius: 99px;
+  background: var(--vlak-2); color: var(--tekst-3);
+}
+.wb-rail-badge.klaar { background: color-mix(in oklab, var(--ok) 16%, transparent); color: var(--ok); }
+
+/* Tafel */
+.wb-tafelvak { position: relative; flex: 1; min-width: 0; min-height: 0; background: #101216; }
+.wb .wb-tafelvak .tafel { height: 100%; border-radius: 0; box-shadow: none; }
+.wb-laden { height: 100%; display: grid; place-items: center; color: #8c909a; font-size: 15px; animation: opkomen 0.4s var(--zacht) both; }
+/* Met een paneel open staat de uitleg in het paneel; de bouwkaart van de tafel wijkt voor een pilletje terug. */
+.wb--paneel .wb-tafelvak .bouwkaart { display: none; }
+.wb-bouwpil {
+  position: absolute; left: 16px; bottom: 16px; z-index: 4; display: inline-flex; align-items: center; gap: 10px;
+  min-height: 48px; padding: 0 18px 0 14px; border-radius: 99px; border: 1px solid rgb(255 255 255 / 0.12);
+  background: rgb(22 24 29 / 0.78); backdrop-filter: blur(14px); color: #eceef2; font: inherit; font-size: 14.5px; font-weight: 600;
+  cursor: pointer; animation: opkomen 0.35s var(--zacht) both; -webkit-tap-highlight-color: transparent;
+}
+.wb-bouwpil .deel-icoon { color: #2dd4bf; }
+.wb-bouwpil:active { transform: scale(0.97); }
+
+/* Paneel */
+.wb-paneel {
+  flex: none; width: 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column;
+  background: var(--bg); border-left: 1px solid transparent;
+  transition: width 0.42s var(--zacht), border-color 0.42s;
+}
+.wb--paneel .wb-paneel { width: var(--wb-paneel); border-left-color: var(--rand); }
+.wb-paneel-kop, .wb-paneel-inhoud { width: var(--wb-paneel); min-width: 0; }
+.wb-paneel-kop {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 10px 6px 22px;
+}
+.wb-paneel-naam { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tekst-3); }
+.wb-paneel-naam .deel-icoon { width: 18px; height: 18px; color: var(--accent); }
+.wb-sluit {
+  width: 48px; height: 48px; border-radius: 14px; border: 0; background: transparent; color: var(--tekst-2);
+  display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.wb-sluit:hover { background: var(--vlak-2); color: var(--tekst); }
+.wb-sluit svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.wb-paneel-inhoud { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 22px 28px; scrollbar-width: thin; }
+.wb-paneel-inhoud .ld-titel { margin-top: -4px; }
+.wb-paneel-inhoud .ld-actie { position: sticky; bottom: -28px; padding: 14px 0 20px; margin-bottom: -20px;
+  background: linear-gradient(to bottom, transparent, var(--bg) 35%); }
+
+/* ── iPad staand en smaller: tafel boven, paneel als onderblad, tabbalk onderaan ── */
+@media (max-width: 899px) {
+  .wb { --wb-paneel: 100%; }
+  .wb-kop { gap: 8px; padding-right: 10px; }
+  .wb-terug { padding: 0 10px; }
+  .wb-naam { font-size: 16px; }
+  .wb-romp { flex-direction: column; }
+  .wb-rail {
+    order: 3; width: auto; flex-direction: row; justify-content: space-around; gap: 2px;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--rand); overflow: visible;
+  }
+  .wb-rail-knop { flex: 1; min-height: 58px; max-width: 120px; }
+  .wb-rail-knop.actief::before { left: 22%; right: 22%; top: -5px; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
+  .wb-rail-badge { position: absolute; top: 4px; right: calc(50% - 30px); }
+  .wb-paneel {
+    order: 2; width: 100%; height: 0; border-left: 0; border-top: 1px solid transparent;
+    border-radius: 20px 20px 0 0; margin-top: 0; transition: height 0.42s var(--zacht), border-color 0.42s;
+  }
+  .wb--paneel .wb-paneel { width: 100%; height: 56%; border-top-color: var(--rand); box-shadow: 0 -12px 30px -18px rgb(0 0 0 / 0.35); }
+  .wb-paneel { position: relative; z-index: 5; }
+  .wb-paneel-kop, .wb-paneel-inhoud { width: 100%; }
+  .wb-paneel-kop { padding: 6px 8px 0 18px; }
+  .wb-paneel-inhoud { padding: 2px 18px 24px; }
+  .wb-wissel .segment button { padding: 4px 7px; }
+}
+@media (max-width: 620px) {
+  .wb-diepte { padding: 0 10px; font-size: 0; gap: 0; }
+  .wb-terug { font-size: 0; gap: 0; }
+  .wb-terug span { font-size: 20px; }
+  .wb-rail-naam { font-size: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-paneel, .wb-schakel::after { transition: none; }
+  .wb-bouwpil, .wb-laden { animation: none; }
+}

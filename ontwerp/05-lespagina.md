@@ -55,4 +55,20 @@ voelen.
 
 ## Wat (nog) niet
 
-*Wordt aangevuld na het bouwen.*
+Beide opzetten zijn gebouwd en te wisselen met de A/B-knop rechtsboven in de les (de keuze wordt onthouden).
+
+**Keuzes die onderweg gemaakt zijn**
+- Gedeelde staat (stroom, bouwstap, speelknoppen, uitgelichte pinnen) in `useLesStaat`: wisselen tussen A en B of tussen delen kost niets, je bouwstap blijft staan.
+- Elk deel heeft een eigen URL (`#/les/2.1-hallo-led/code`), maar deelwissels vervangen de geschiedenis: "terug" in de browser gaat naar het overzicht, niet zes delen terug.
+- Geen blokkades: elk deel is altijd met één tik bereikbaar. De volgorde wordt *gesuggereerd* (knop "Volgende: …"), niet afgedwongen.
+- Tikdoelen minstens 48 px; vegen alleen in B, met strenge drempels en nooit op de tafel, code, schuifjes of schema.
+- A · Werkbank: rail links (tabbalk onderin bij staand), paneel rechts naast de tafel, toetsen 1–6 en Esc.
+- B · Route: haltebalk boven, onderbalk met vorige/volgende, elk deel zijn eigen indeling.
+
+**Nog niet / bekende zwakke plekken**
+- A staand: met open onderblad blijft weinig tafel over; de camera past zich nog niet aan het kleinere vak aan.
+- Bij lange code (2.4) zit "Zet hem op je ESP32" ver naar beneden, in beide opzetten.
+- Het schema laat de complete kring zien ("Kring gesloten"), ook als het bord nog niet af is; de tafel zegt dan "Kring nog open".
+- B · Bouwen heeft geen onderbalk; verder via de haltebalk of de klaar-kaart.
+- Lessenoverzicht: rustige lijst per hoofdstuk; een wereldkaart kan later.
+- Na de vergelijking kiezen we één opzet (of een mix) en ruimen de andere op.

@@ -114,6 +114,7 @@
 /* Het bovenschrift herhaalt de paneelkop; alleen bij Missie zegt het iets extra's (thema, tijd). */
 .wb-paneel-inhoud .ld-boven { display: none; }
 .wb--missie .wb-paneel-inhoud .ld-boven { display: block; }
+.wb--missie .wb-paneel-inhoud .ld-titel { margin-top: -8px; }
 .wb-paneel-inhoud .ld-actie { position: sticky; bottom: 0; z-index: 1; padding: 18px 0 14px; margin-bottom: -14px;
   background: linear-gradient(to bottom, transparent, var(--bg) 45%); }
 
@@ -130,7 +131,7 @@
   }
   .wb-rail-knop { flex: 1; min-height: 58px; max-width: 120px; }
   .wb-rail-knop.actief::before { left: 30%; right: 30%; top: -4px; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
-  .wb-rail-badge { position: absolute; top: 3px; left: calc(50% + 14px); }
+  .wb-rail-badge { position: absolute; top: 3px; left: calc(50% + 17px); }
   .wb-paneel {
     order: 2; width: 100%; height: 0; border-left: 0; border-top: 1px solid transparent;
     border-radius: 20px 20px 0 0; margin-top: 0; transition: height 0.42s var(--zacht), border-color 0.42s;
@@ -138,6 +139,7 @@
   .wb--paneel .wb-paneel { width: 100%; height: 56%; border-top-color: var(--rand); box-shadow: 0 -12px 30px -18px rgb(0 0 0 / 0.35); }
   .wb-paneel { position: relative; z-index: 5; }
   .wb-paneel-kop, .wb-paneel-inhoud { width: 100%; }
+  .wb .wb-tafelvak .tafel-kop { display: none; }
   .wb-paneel-kop { padding: 6px 8px 0 18px; }
   .wb-paneel-inhoud { padding: 2px 18px 14px; }
   .wb-wissel .segment button { padding: 4px 7px; }

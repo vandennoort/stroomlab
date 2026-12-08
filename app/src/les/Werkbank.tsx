@@ -3,6 +3,7 @@
  * als paneel naast (niet eroverheen), zodat je bij de uitleg, het schema en de code altijd ziet wat
  * er in de schakeling gebeurt. Bouwen heeft geen paneel: dan is de tafel met zijn bouwkaart alles.
  */
+import { bordje, useBordje } from '../bordje/bordje'
 import { Suspense, useEffect, useRef } from 'react'
 import { ga } from '../route'
 import { CodeDeel, DELEN, DeelIcoon, MissieDeel, OnderdelenDeel, SnappenDeel, VerderDeel, type DeelId } from './delen'
@@ -68,6 +69,7 @@ export function Werkbank(p: OpzetProps) {
           <span className="wb-naam">{les.titel}</span>
         </div>
         <div className="wb-kop-rechts">
+          <EspKnop code={staat.les.code.bron} />
           <button className={`wb-diepte${verdieping ? ' aan' : ''}`} aria-pressed={verdieping} onClick={() => p.zetVerdieping(!verdieping)}>
             <span className="wb-schakel" aria-hidden /> Verdieping
           </button>
@@ -116,4 +118,15 @@ export function Werkbank(p: OpzetProps) {
       </div>
     </div>
   )
+}
+
+/** In de kopbalk: verbinden, en daarna vanuit elk deel de code starten of stoppen. */
+function EspKnop({ code }: { code: string }) {
+  const b = useBordje()
+  if (b.status === 'niet-ondersteund') return null
+  if (b.status === 'los' || b.status === 'verbinden')
+    return <button className="wb-esp" onClick={() => void bordje.verbind()} disabled={b.status === 'verbinden'}><i aria-hidden /> Verbind ESP32</button>
+  if (b.status === 'draait')
+    return <button className="wb-esp wb-esp--draait" onClick={() => void bordje.stop()} title="Stop de code op je ESP32"><i aria-hidden /> ■ Stop</button>
+  return <button className="wb-esp wb-esp--aan" onClick={() => void bordje.run(code)} disabled={b.status === 'bezig'} title="Zet deze code op je ESP32 en start hem"><i aria-hidden /> ▶ Run op ESP32</button>
 }

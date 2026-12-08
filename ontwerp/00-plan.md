@@ -28,9 +28,9 @@ van lessen, geen scherm voor de gebruiker.
 ## Volgorde vanaf nu
 
 1. **Lespagina** die alles samenvoegt: missie, onderdelen, bouwen, snappen (schema), code en verder
-   (uitdagingen). Eén les, één plek. Zie [ontwerpronde 5](05-lespagina.md). *Nu.*
+   (uitdagingen). Eén les, één plek. Zie [ontwerpronde 5](05-lespagina.md). *Klaar: opzet Werkbank.*
 2. **Lessenoverzicht** als startscherm: alle 34 lessen per hoofdstuk, met voortgang. Een rustige
-   eerste vorm van de spellaag; een wereldkaart kan daar later op voortbouwen. *Nu, eerste opzet.*
+   eerste vorm van de spellaag; een wereldkaart kan daar later op voortbouwen. *Eerste opzet klaar.*
 3. **Lessen bijvullen, in blokken.** Pas als de lespagina staat, zodat we niet 31 lessen op een vorm
    bouwen die nog verandert. Eerst lessen met bekende onderdelen (2.2, 2.3, 3.1, sensoren in 5.x),
    daarna lessen met losse modules (LCD, ultrasoon, DHT11): die toetsen de open vraag uit ronde 1.
@@ -39,6 +39,8 @@ van lessen, geen scherm voor de gebruiker.
    bouwbestand als context krijgt ([ideeen.md](ideeen.md)). Vraagt eerst een besluit over model,
    kosten en privacy.
 5. **Code naar het bordje vanuit de browser** (Web Serial), zodat Thonny niet meer nodig is.
+   *Naar voren gehaald en gebouwd voor de laptop (USB), zie [ontwerpronde 6](06-esp32-koppelen.md).
+   Wifi voor de iPad is geparkeerd.*
 
 ## Vaste besluiten
 
@@ -49,7 +51,8 @@ van lessen, geen scherm voor de gebruiker.
 - Schema in baanvorm, zoals de handleiding.
 - De bouwtafel ondersteunt het echte bouwen en vervangt het niet. Geen digitaal bouwspel.
 - Hoofdapparaat: **iPad liggend naast het breadboard**, bediend door volwassene en kind samen.
-  Laptop en iPad staand moeten ook goed werken.
+  De laptop moet ook goed werken; iPad staand is geen eis.
+- Code naar het bordje: via USB vanaf de laptop (Chrome, Edge of Brave). Wifi voor de iPad later.
 
 ## Open vragen
 

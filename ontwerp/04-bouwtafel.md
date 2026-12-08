@@ -6,7 +6,7 @@
 
 De bouwtafel is de plek waar je een les echt **bouwt**, stap voor stap, alsof het breadboard voor je
 op tafel ligt. De handleiding geeft één bedradingstekening voor alles tegelijk. Hier zie je per
-stap wat erbij komt en waar het precies in moet. Na elke stap check je je echte bouwsel, en aan het
+stap wat erbij komt en waar het precies in moet. Je bouwt mee naast het scherm, en aan het
 eind zie je hoe de stroom door de schakeling hoort te lopen.
 
 ## Koers (bijgesteld 8 december 2026)

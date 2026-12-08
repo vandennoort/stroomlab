@@ -9,9 +9,11 @@ const SLEUTEL = 'stroomlab.voortgang.v1'
 export interface Voortgang {
   begrepen: string[]
   verdieping: boolean
+  /** Lessen die op de bouwtafel helemaal gebouwd zijn. */
+  gebouwd: string[]
 }
 
-const LEEG: Voortgang = { begrepen: [], verdieping: false }
+const LEEG: Voortgang = { begrepen: [], verdieping: false, gebouwd: [] }
 
 function lees(): Voortgang {
   try {

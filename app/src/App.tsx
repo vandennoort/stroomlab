@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { Suspense, lazy, useCallback, useState } from 'react'
 import { KAARTEN, gebruiktIn } from './kaarten'
 import { LESSEN } from './lessen'
 import { useVoortgang } from './voortgang'
@@ -6,10 +6,12 @@ import { Controleweergave } from './weergave/Controleweergave'
 import { Kaart } from './weergave/Kaart'
 import { Verzameling } from './weergave/Verzameling'
 
-type Scherm = { naam: 'onderdelen'; kaart: string | null } | { naam: 'controle' }
+const Bouwtafel = lazy(() => import('./bouwtafel/Bouwtafel'))
+
+type Scherm = { naam: 'bouwtafel' } | { naam: 'onderdelen'; kaart: string | null } | { naam: 'controle' }
 
 export default function App() {
-  const [scherm, setScherm] = useState<Scherm>({ naam: 'onderdelen', kaart: null })
+  const [scherm, setScherm] = useState<Scherm>({ naam: 'bouwtafel' })
   const [lesId, setLesId] = useState(LESSEN[0].id)
   const { voortgang, wijzig } = useVoortgang()
   const les = LESSEN.find((l) => l.id === lesId)!
@@ -33,20 +35,33 @@ export default function App() {
           <span>Stroomlab</span>
         </div>
         <nav className="segment hoofdnav" aria-label="Hoofdmenu">
+          <button className={scherm.naam === 'bouwtafel' ? 'actief' : ''} onClick={() => naar({ naam: 'bouwtafel' })}>Bouwtafel</button>
           <button className={scherm.naam === 'onderdelen' ? 'actief' : ''} onClick={() => naar({ naam: 'onderdelen', kaart: null })}>Onderdelen</button>
           <button className={scherm.naam === 'controle' ? 'actief' : ''} onClick={() => naar({ naam: 'controle' })}>Controleweergave</button>
         </nav>
-        {scherm.naam === 'controle' ? (
+        {scherm.naam !== 'onderdelen' ? (
           <label className="les-kiezer">
             <span className="sr-only">Les</span>
             <select value={lesId} onChange={(e) => setLesId(e.target.value)}>
-              {LESSEN.map((l) => <option key={l.id} value={l.id}>{l.nummer} · {l.titel}</option>)}
+              {LESSEN.map((l) => <option key={l.id} value={l.id}>{l.nummer} · {l.titel}{voortgang.gebouwd.includes(l.id) ? ' ✓' : ''}</option>)}
             </select>
           </label>
         ) : <span className="balk-ruimte" />}
       </header>
 
-      <main>
+      <main className={scherm.naam === 'bouwtafel' ? 'main--breed' : undefined}>
+        {scherm.naam === 'bouwtafel' && (
+          <Suspense fallback={<div className="tafel tafel--laden">Bouwtafel laden…</div>}>
+            <Bouwtafel
+              key={les.id}
+              les={les}
+              verdieping={voortgang.verdieping}
+              onVerdieping={(aan) => wijzig((v) => ({ ...v, verdieping: aan }))}
+              onGebouwd={(id) => wijzig((v) => (v.gebouwd.includes(id) ? v : { ...v, gebouwd: [...v.gebouwd, id] }))}
+            />
+          </Suspense>
+        )}
+
         {scherm.naam === 'controle' && (
           <>
             <div className="intro">

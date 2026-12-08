@@ -1,0 +1,186 @@
+/* ── Bouwtafel: een donker podium, met glazen bedieningspanelen erop ─────────── */
+.tafel {
+  --glas: rgb(22 24 29 / 0.72);
+  --glas-rand: rgb(255 255 255 / 0.09);
+  --glas-tekst: #eceef2;
+  --glas-tekst-2: #a6a9b2;
+  --tafel-accent: #2dd4bf;
+  position: relative;
+  height: clamp(560px, calc(100dvh - 120px), 980px);
+  border-radius: 20px;
+  overflow: hidden;
+  background: #101216;
+  color: var(--glas-tekst);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 30px 60px -30px rgb(0 0 0 / 0.5);
+  isolation: isolate;
+}
+.tafel-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.tafel-canvas:active { cursor: grabbing; }
+
+.tafel button { font: inherit; color: inherit; cursor: pointer; }
+
+/* Wijzer (tooltip bij de aanwijzer) */
+.tafel-wijzer {
+  position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none;
+  display: grid; gap: 1px; max-width: 260px;
+  padding: 7px 10px; border-radius: 10px;
+  background: rgb(12 13 16 / 0.86); border: 1px solid var(--glas-rand);
+  backdrop-filter: blur(10px);
+  font-size: 12px; line-height: 1.35;
+  opacity: 0; transition: opacity 120ms ease;
+}
+.tafel-wijzer.zichtbaar { opacity: 1; }
+.tafel-wijzer strong { font: 600 13px/1.3 'JetBrains Mono', ui-monospace, monospace; color: #fff; }
+.tafel-wijzer span { color: var(--glas-tekst-2); }
+
+/* Kop: titel en stappen */
+.tafel-kop {
+  position: absolute; top: 16px; left: 16px; z-index: 3;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 8px 14px 8px 12px; border-radius: 14px;
+  background: var(--glas); border: 1px solid var(--glas-rand); backdrop-filter: blur(14px);
+}
+.tafel-titel { display: flex; align-items: baseline; gap: 8px; font-weight: 600; font-size: 14px; }
+.tafel-les { font: 500 12px 'JetBrains Mono', ui-monospace, monospace; color: var(--tafel-accent); }
+.tafel-stappen { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.stip-knop {
+  display: block; width: 10px; height: 10px; padding: 0; border-radius: 99px; border: 0;
+  background: rgb(255 255 255 / 0.18);
+  transition: width 300ms var(--veer), background 200ms ease, transform 150ms ease;
+}
+.stip-knop:hover { transform: scale(1.25); }
+.stip-knop.af { background: var(--tafel-accent); }
+.stip-knop.nu { width: 26px; background: #fff; }
+.stip-knop.vlag { border-radius: 3px; transform: rotate(45deg); width: 9px; height: 9px; }
+.stip-knop.vlag.nu { width: 11px; height: 11px; background: var(--stroom); box-shadow: 0 0 12px var(--stroom); }
+
+/* Gereedschap rechtsboven */
+.tafel-gereedschap {
+  position: absolute; top: 16px; right: 16px; z-index: 3;
+  display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;
+}
+.glas-segment {
+  display: inline-flex; padding: 3px; gap: 2px; border-radius: 12px;
+  background: var(--glas); border: 1px solid var(--glas-rand); backdrop-filter: blur(14px);
+}
+.glas-segment button {
+  border: 0; background: transparent; padding: 6px 11px; border-radius: 9px; font-size: 13px; color: var(--glas-tekst-2);
+  transition: background 160ms ease, color 160ms ease, transform 120ms ease;
+}
+.glas-segment button:hover { color: #fff; background: rgb(255 255 255 / 0.06); }
+.glas-segment button:active { transform: scale(0.95); }
+.glas-segment button.actief { background: rgb(255 255 255 / 0.13); color: #fff; }
+.glas-knop {
+  padding: 7px 12px; border-radius: 12px; font-size: 13px; color: var(--glas-tekst-2);
+  background: var(--glas); border: 1px solid var(--glas-rand); backdrop-filter: blur(14px);
+  transition: color 160ms ease, border-color 160ms ease, box-shadow 200ms ease, transform 120ms ease;
+}
+.glas-knop:hover { color: #fff; }
+.glas-knop:active { transform: scale(0.95); }
+.glas-knop.aan { color: #fff; border-color: color-mix(in oklab, var(--tafel-accent) 55%, transparent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--tafel-accent) 14%, transparent); }
+.glas-knop.icoon { width: 36px; padding: 7px 0; }
+
+/* Bouwkaart linksonder */
+.bouwkaart {
+  position: absolute; left: 16px; bottom: 16px; z-index: 3;
+  width: min(400px, calc(100% - 32px));
+  padding: 16px 18px; border-radius: 18px;
+  background: var(--glas); border: 1px solid var(--glas-rand); backdrop-filter: blur(18px);
+  transition: border-color 300ms ease, box-shadow 300ms ease;
+  animation: kaart-in 420ms var(--zacht) both;
+}
+.bouwkaart--af { border-color: color-mix(in oklab, var(--tafel-accent) 45%, transparent); box-shadow: 0 0 40px -12px color-mix(in oklab, var(--tafel-accent) 50%, transparent); }
+.bouwkaart:has(.klaar-kaart) { padding: 0; border: 0; background: transparent; backdrop-filter: none; }
+.klaar-kaart { padding: 20px 18px 16px; border-radius: 18px; background: var(--glas); backdrop-filter: blur(18px); }
+@keyframes kaart-in { from { opacity: 0; transform: translateY(10px); } }
+.bouwkaart-boven { margin: 0 0 2px; font: 500 11px/1.4 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.06em; text-transform: uppercase; color: var(--glas-tekst-2); }
+.bouwkaart h2 { font-size: 18px; line-height: 1.25; margin-bottom: 10px; }
+.bouwkaart-tekst { margin: 0; font-size: 14px; line-height: 1.5; color: #cfd2d9; }
+.bouwkaart-valkuil { margin: 10px 0 0; font-size: 13px; color: #f4c77a; }
+.bouwkaart-valkuil b { font-weight: 600; margin-right: 4px; }
+.bouwkaart-knoppen { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.knop-zacht, .knop-vol {
+  border-radius: 11px; padding: 8px 14px; font-size: 14px; font-weight: 500;
+  transition: transform 140ms var(--veer), background 160ms ease, opacity 160ms ease;
+}
+.knop-zacht { background: rgb(255 255 255 / 0.07); border: 1px solid var(--glas-rand); color: var(--glas-tekst); }
+.knop-zacht:hover:not(:disabled) { background: rgb(255 255 255 / 0.12); }
+.knop-zacht:disabled { opacity: 0.6; cursor: default; }
+.knop-vol { background: var(--tafel-accent); border: 0; color: #04231f; font-weight: 600; animation: knop-puls 1.8s ease-in-out infinite; }
+.knop-vol:hover { transform: translateY(-1px); }
+.knop-zacht:active, .knop-vol:active { transform: scale(0.96); }
+@keyframes knop-puls { 50% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--tafel-accent) 18%, transparent); } }
+.knop-wacht { font-size: 13px; color: var(--glas-tekst-2); padding: 8px 0; }
+
+/* De zoekopdracht: het gaatje als groot label */
+.zoekopdracht {
+  display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 12px;
+  margin: 0 0 12px; padding: 10px 12px; border-radius: 14px;
+  background: rgb(45 212 191 / 0.08); border: 1px solid rgb(45 212 191 / 0.25);
+}
+.zoek-label { grid-column: 1; grid-row: 1 / 3; font-size: 12px; color: var(--glas-tekst-2); writing-mode: vertical-rl; transform: rotate(180deg); text-transform: uppercase; letter-spacing: 0.1em; }
+.zoek-gat { grid-column: 2; font: 600 26px/1.1 'JetBrains Mono', ui-monospace, monospace; color: #fff; animation: gat-in 360ms var(--veer) both; }
+.zoek-wat { grid-column: 2; font-size: 13px; color: #b9e9e1; }
+.zoek-teller { grid-column: 3; grid-row: 1 / 3; display: flex; gap: 5px; }
+.zoek-teller i { width: 9px; height: 9px; border-radius: 99px; border: 1.5px solid rgb(255 255 255 / 0.35); transition: background 200ms ease, border-color 200ms ease, transform 300ms var(--veer); }
+.zoek-teller i.ja { background: #4ade80; border-color: #4ade80; transform: scale(1.15); }
+@keyframes gat-in { from { opacity: 0; transform: translateY(6px) scale(0.96); } }
+
+.klaar-cijfers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 0; }
+.klaar-cijfers div { padding: 8px 10px; border-radius: 12px; background: rgb(255 255 255 / 0.05); }
+.klaar-cijfers dt { font-size: 11px; color: var(--glas-tekst-2); }
+.klaar-cijfers dd { margin: 0; font: 600 20px/1.2 'JetBrains Mono', ui-monospace, monospace; }
+.klaar-tip { margin: 12px 0 0; font-size: 13px; color: var(--glas-tekst-2); }
+
+/* Stroom rechtsonder */
+.tafel-stroom { position: absolute; right: 16px; bottom: 16px; z-index: 3; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.kring-pil {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 99px; font-size: 13px;
+  background: var(--glas); border: 1px solid var(--glas-rand); backdrop-filter: blur(14px); color: var(--glas-tekst-2);
+}
+.kring-pil .stip { width: 8px; height: 8px; border-radius: 99px; background: #5b5e66; transition: background 300ms ease, box-shadow 300ms ease; }
+.kring-pil.dicht { color: #fff; }
+.kring-pil.dicht .stip { background: var(--stroom); box-shadow: 0 0 10px var(--stroom); animation: stip-klop 1.4s ease-in-out infinite; }
+@keyframes stip-klop { 50% { transform: scale(1.35); } }
+
+/* Meldingen bovenin het midden */
+.tafel-melding {
+  position: absolute; left: 50%; top: 76px; z-index: 4; max-width: min(520px, calc(100% - 32px));
+  padding: 10px 16px; border-radius: 14px; font-size: 14px; text-align: center;
+  background: rgb(12 13 16 / 0.86); border: 1px solid var(--glas-rand); backdrop-filter: blur(14px);
+  transform: translateX(-50%);
+  animation: melding-in 420ms var(--veer) both;
+}
+.tafel-melding.fout { border-color: rgb(255 90 95 / 0.45); animation: melding-in 420ms var(--veer) both, schud 380ms ease 60ms; }
+.tafel-melding.goed { border-color: rgb(74 222 128 / 0.45); }
+.tafel-melding.kring { border-color: color-mix(in oklab, var(--stroom) 60%, transparent); box-shadow: 0 0 40px -8px var(--stroom); color: #fff; }
+@keyframes melding-in { from { opacity: 0; transform: translate(-50%, -8px) scale(0.96); } }
+@keyframes schud { 25% { translate: -5px 0; } 50% { translate: 4px 0; } 75% { translate: -2px 0; } }
+
+@media (max-width: 760px) {
+  .tafel { height: max(560px, calc(100dvh - 150px)); border-radius: 14px; }
+  .tafel-kop { top: 10px; left: 10px; right: 10px; gap: 10px; padding: 7px 10px; }
+  .tafel-titel { font-size: 13px; }
+  .tafel-gereedschap {
+    top: 58px; left: 10px; right: 10px; flex-wrap: nowrap; justify-content: flex-start;
+    overflow-x: auto; scrollbar-width: none; gap: 6px;
+  }
+  .tafel-gereedschap > * { flex: none; }
+  .glas-segment button, .glas-knop { font-size: 12px; padding: 6px 9px; }
+  .glas-knop.icoon { width: 32px; }
+  .bouwkaart { left: 10px; bottom: 58px; padding: 12px 14px; width: calc(100% - 20px); }
+  .bouwkaart h2 { font-size: 15px; margin-bottom: 8px; }
+  .bouwkaart-tekst { font-size: 13px; }
+  .bouwkaart-knoppen { margin-top: 10px; }
+  .zoekopdracht { margin-bottom: 8px; padding: 8px 10px; }
+  .zoek-gat { font-size: 22px; }
+  .klaar-cijfers dd { font-size: 16px; }
+  .tafel-stroom { right: 10px; bottom: 10px; left: 10px; flex-wrap: nowrap; justify-content: space-between; }
+  .kring-pil { padding: 6px 10px; font-size: 12px; }
+  .tafel-stroom .glas-segment button { padding: 6px 8px; }
+  .tafel-melding { top: 104px; font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tafel *, .tafel *::before { animation: none !important; transition: none !important; }
+}

@@ -51,8 +51,11 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
   const [wijzer, setWijzer] = useState<Wijzer | null>(null)
   const [hoverGloed, setHoverGloed] = useState<Gloed[]>([])
   const [volgen, setVolgen] = useState(true)
+  /** Even vooruitkijken: het hele bord laten zien zonder je plek in de stappen kwijt te raken. */
+  const [vooruitblik, setVooruitblik] = useState(false)
 
   const klaar = stap >= aantal
+  const heel = klaar || vooruitblik
   const bouwstap = les.bouwstappen[Math.min(stap, aantal - 1)]
   const stapDelen = useMemo(
     () => (klaar ? [] : bouwstap.plaats.map((id) => les.onderdelen.find((o) => o.id === id)!).filter(Boolean)),
@@ -62,8 +65,8 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
 
   // ── Wat staat er, en wat stroomt er? ─────────────────────────────────────────
   const geplaatst = useMemo(
-    () => (klaar ? new Set(les.onderdelen.map((o) => o.id)) : geplaatstTot(les, stap, fase === 'controle')),
-    [les, stap, fase, klaar],
+    () => (heel ? new Set(les.onderdelen.map((o) => o.id)) : geplaatstTot(les, stap, fase === 'controle')),
+    [les, stap, fase, heel],
   )
   const deel = useMemo(() => ({ ...les, onderdelen: les.onderdelen.filter((o) => geplaatst.has(o.id)) }), [les, geplaatst])
   const toestand = useMemo(() => toestandVoor(deel, modus, tik, ingedrukt), [deel, modus, tik, ingedrukt])
@@ -125,12 +128,12 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
   // De kring is net dicht: meld dat, want dan kan er in het echt stroom gaan lopen.
   const vorigeKring = useRef(false)
   useEffect(() => {
-    if (kringDicht && !vorigeKring.current && geplaatst.size > 0 && !klaar) {
+    if (kringDicht && !vorigeKring.current && geplaatst.size > 0 && !heel) {
       setMelding('De kring is dicht: hier gaat straks stroom lopen.')
       geluid.kring()
     }
     vorigeKring.current = kringDicht
-  }, [kringDicht, geplaatst, klaar])
+  }, [kringDicht, geplaatst, heel])
 
   useEffect(() => {
     if (!melding) return
@@ -142,22 +145,22 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
   useEffect(() => {
     const tafel = tafelRef.current
     if (!tafel) return
-    const toon = fase === 'tonen' && !klaar
+    const toon = fase === 'tonen' && !heel
     tafel.zetSpook(toon ? stapDelen.map((o) => o.id) : [])
     tafel.zetDoelen(toon ? stapPunten : [], toon)
-  }, [fase, klaar, stapDelen, stapPunten])
+  }, [fase, heel, stapDelen, stapPunten])
 
   useEffect(() => { tafelRef.current?.zetGloed(hoverGloed) }, [hoverGloed])
 
   // Camera volgt de stap.
   useEffect(() => {
     const tafel = tafelRef.current
-    if (!tafel || !volgen || klaar) return
+    if (!tafel || !volgen || heel) return
     const midden = tafel.middenVan(les.bouwstappen[stap]?.plaats ?? [])
     // Eerst de openingsvlucht naar het overzicht, daarna inzoomen op waar je gaat bouwen.
     const t = setTimeout(() => tafel.aanzicht('stap', midden?.setZ(midden.z * 0.6 + 1), 1.3), stap === 0 ? 2300 : 0)
     return () => clearTimeout(t)
-  }, [stap, volgen, klaar, les])
+  }, [stap, volgen, heel, les])
 
   // ── Acties ───────────────────────────────────────────────────────────────────
   const zitErin = useCallback(() => {
@@ -178,6 +181,7 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
     setFase('tonen')
     setTwijfel(false)
     setVolgen(true)
+    setVooruitblik(false)
     if (doel >= aantal) {
       tafel.zetGeplaatst(new Set(les.onderdelen.map((o) => o.id)))
       tafel.passend(les.onderdelen.map((o) => o.id))
@@ -190,6 +194,22 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
     setFase('tonen')
     setTwijfel(true)
   }, [les, stap])
+
+  /** Hele bord aan/uit. Je stap en wat er al staat blijven bewaard. */
+  const wisselVooruitblik = useCallback(() => {
+    const tafel = tafelRef.current
+    if (!tafel || klaar || fase === 'vallen') return
+    if (!vooruitblik) {
+      const alles = les.onderdelen.map((o) => o.id)
+      tafel.zetGeplaatst(new Set(alles))
+      tafel.passend(alles)
+      setVooruitblik(true)
+    } else {
+      tafel.zetGeplaatst(geplaatstTot(les, stap, fase === 'controle'))
+      setVooruitblik(false)
+      setVolgen(true)
+    }
+  }, [les, stap, fase, klaar, vooruitblik])
 
   const volgendeStap = useCallback(() => {
     setTwijfel(false)
@@ -240,10 +260,15 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
 
   useEffect(() => { handlers.current = { wijs } })
 
-  // Toetsenbord: Enter/→ = verder, ← = terug, r = röntgen.
+  // Toetsenbord: Enter/→ = verder, ← = terug, r = röntgen, h = hele bord.
   useEffect(() => {
     const op = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, select, textarea, button')) return
+      if (e.key === 'h') { wisselVooruitblik(); return }
+      if (vooruitblik) {
+        if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'ArrowLeft') { e.preventDefault(); wisselVooruitblik() }
+        return
+      }
       if (e.key === 'ArrowRight' || e.key === 'Enter') {
         if (fase === 'tonen' && !klaar) { e.preventDefault(); zitErin() }
         else if (fase === 'controle' && !klaar) { e.preventDefault(); volgendeStap() }
@@ -253,13 +278,13 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
     }
     addEventListener('keydown', op)
     return () => removeEventListener('keydown', op)
-  }, [fase, klaar, stap, zitErin, volgendeStap, naarStap])
+  }, [fase, klaar, stap, zitErin, volgendeStap, naarStap, vooruitblik, wisselVooruitblik])
 
   const camera = (a: Aanzicht) => {
     setVolgen(false)
     const tafel = tafelRef.current
     if (!tafel) return
-    const ids = klaar ? [] : les.bouwstappen[stap].plaats
+    const ids = heel ? [] : les.bouwstappen[stap].plaats
     tafel.aanzicht(a, a === 'dichtbij' ? tafel.middenVan(ids) : undefined)
   }
 
@@ -325,6 +350,11 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
             <button key={a} onClick={() => camera(a)}>{t}</button>
           ))}
         </div>
+        {!klaar && (
+          <button className={`glas-knop${vooruitblik ? ' aan' : ''}`} aria-pressed={vooruitblik} onClick={wisselVooruitblik} disabled={fase === 'vallen'} title="Hele bord (H): zo ziet het eruit als alles erin zit">
+            Hele bord
+          </button>
+        )}
         <button className={`glas-knop${rontgen ? ' aan' : ''}`} aria-pressed={rontgen} onClick={() => setRontgen(!rontgen)} title="Röntgen (R): kijk in het breadboard">
           Röntgen
         </button>
@@ -337,8 +367,24 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
       </div>
 
       {/* Onder links: de bouwkaart */}
-      <section key={`${stap}-${fase === 'controle' ? 'c' : 't'}`} className={`bouwkaart${fase === 'controle' && !klaar ? ' bouwkaart--af' : ''}`} aria-live="polite">
-        {!klaar && fase !== 'controle' && (
+      <section key={`${stap}-${fase === 'controle' ? 'c' : 't'}-${vooruitblik ? 'v' : ''}`} className={`bouwkaart${fase === 'controle' && !heel ? ' bouwkaart--af' : ''}`} aria-live="polite">
+        {vooruitblik && (
+          <>
+            <p className="bouwkaart-boven">Vooruitkijken · hele bord</p>
+            <h2>Zo ziet het eruit als alles erin zit</h2>
+            <p className="bouwkaart-tekst">
+              Hier wil je naartoe. Draai eromheen, wijs onderdelen aan of zet de stroom aan.
+              Je bent bij stap {stap + 1} van {aantal}; daar ga je zo gewoon verder.
+            </p>
+            <div className="bouwkaart-knoppen">
+              <button className="knop-vol" onClick={wisselVooruitblik} autoFocus>
+                <span aria-hidden>←</span> Terug naar stap {stap + 1}
+              </button>
+            </div>
+          </>
+        )}
+
+        {!heel && fase !== 'controle' && (
           <>
             <p className="bouwkaart-boven">Stap {stap + 1} van {aantal} · bouw mee</p>
             <h2>{bouwstap.titel}</h2>
@@ -360,7 +406,7 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
           </>
         )}
 
-        {!klaar && fase === 'controle' && (
+        {!heel && fase === 'controle' && (
           <>
             <p className="bouwkaart-boven">Stap {stap + 1} van {aantal} · check</p>
             <h2>Lijkt jouw breadboard hierop?</h2>

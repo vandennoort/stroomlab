@@ -75,6 +75,14 @@ while True:
     led.value(0)
     time.sleep(0.5)
 `,
+    idee: {
+      kort: { simpel: 'Het programma zegt tegen één pinnetje: stroom aan, even wachten, stroom uit, even wachten. En dat herhaalt het voor altijd. Zo knippert het lampje.' },
+      stappen: [
+        { titel: 'Gereedschap pakken', regels: [1, 2], simpel: 'Eerst de gereedschapskisten voor pinnen en voor tijd.' },
+        { titel: 'Welk pinnetje?', regels: [4], simpel: 'Pin 26 wordt een uitgang: daar zit het lampje aan.' },
+        { titel: 'Aan, wachten, uit, wachten', regels: [6, 7, 8, 9, 10], simpel: 'De lus die nooit stopt. Hoe lang aan en hoe lang uit, kies je met de getallen in sleep.' },
+      ],
+    },
     annotaties: [
       { regels: [1, 2], simpel: 'We pakken twee gereedschapskisten: één voor de pinnen, één voor tijd.' },
       {

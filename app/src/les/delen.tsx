@@ -2,7 +2,7 @@
  * De delen van een les, zoals de Werkbank ze toont.
  * Elk deel kan ruim (een eigen scherm) of compact (een paneel naast de bouwtafel).
  */
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CHIP_NAAM } from '../hardware/chips'
 import { formatOhm } from '../hardware/onderdelen'
 import { KAARTEN } from '../kaarten'
@@ -274,7 +274,41 @@ function Regel({ bron, speelbaar }: { bron: string; speelbaar?: string }) {
   return <>{delen.length ? delen : ' '}</>
 }
 
-export function CodeBeeld({ staat, verdieping }: { staat: LesStaat; verdieping: boolean }) {
+/** Het idee achter de code in gewone taal. Tik op een stap en de regels lichten op in de code. */
+export function CodeIdeeBlok({ les, verdieping, gekozen, onKies }: {
+  les: Les; verdieping: boolean; gekozen: number | null; onKies(i: number | null): void
+}) {
+  const idee = les.code.idee
+  if (!idee) return null
+  return (
+    <div className="ld-blok ld-idee">
+      <h2 className="ld-kop">Eerst het idee</h2>
+      <p className="ld-idee-kort">{tekst(idee.kort, verdieping)}</p>
+      <ol className="ld-idee-stappen">
+        {idee.stappen.map((st, i) => (
+          <li key={st.titel}>
+            <button className={gekozen === i ? 'is-gekozen' : ''} aria-pressed={gekozen === i} onClick={() => onKies(gekozen === i ? null : i)}>
+              <span className="ld-idee-nr" aria-hidden>{i + 1}</span>
+              <span className="ld-idee-tekst">
+                <strong>{st.titel}</strong>
+                <span>{tekst(st, verdieping)}</span>
+                <small>{gekozen === i ? 'Licht op in de code' : `Toon in de code · regel ${st.regels[0]}${st.regels.length > 1 ? `–${st.regels[st.regels.length - 1]}` : ''}`}</small>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {idee.vragen?.map((v) => (
+        <details key={v.vraag} className="ld-idee-vraag">
+          <summary>{v.vraag}</summary>
+          <p>{tekst(v, verdieping)}</p>
+        </details>
+      ))}
+    </div>
+  )
+}
+
+export function CodeBeeld({ staat, verdieping, markeer }: { staat: LesStaat; verdieping: boolean; markeer?: number[] }) {
   const { les } = staat
   const regels = les.code.bron.replace(/\n$/, '').split('\n')
   const annotatieVan = (n: number) => les.code.annotaties.find((a) => a.regels.includes(n))
@@ -291,13 +325,21 @@ export function CodeBeeld({ staat, verdieping }: { staat: LesStaat; verdieping: 
 
   const kies = (a: CodeAnnotatie | undefined) => setGekozen((oud) => (a && oud !== a ? a : null))
 
+  // Een stap uit "Eerst het idee" gekozen: scroll naar die regels.
+  const doek = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    if (!markeer?.length) return
+    const el = doek.current?.querySelector(`[data-regel="${markeer[0]}"]`)
+    el?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+  }, [markeer])
+
   return (
     <div className="ld-code">
       <div className="ld-code-kop">
         <span className="ld-bestand">{les.code.bestand}</span>
         <span className="ld-code-tip">Tik op een regel voor uitleg</span>
       </div>
-      <ol className="ld-regels">
+      <ol className="ld-regels" ref={doek}>
         {regels.map((r, i) => {
           const n = i + 1
           const a = annotatieVan(n)
@@ -306,7 +348,7 @@ export function CodeBeeld({ staat, verdieping }: { staat: LesStaat; verdieping: 
           const knopIndex = knoppen.findIndex((k) => k.regel === n)
           return (
             <Fragment key={n}>
-              <li className={`ld-regel${a ? ' heeft-uitleg' : ''}${actief ? ' is-actief' : ''}`}>
+              <li data-regel={n} className={`ld-regel${a ? ' heeft-uitleg' : ''}${actief ? ' is-actief' : ''}${markeer?.includes(n) ? ' is-idee' : ''}`}>
                 <button disabled={!a} onClick={() => kies(a)} aria-expanded={a ? actief : undefined}>
                   <span className="ld-regelnr" aria-hidden>{n}</span>
                   <code><Regel bron={r} speelbaar={knopIndex >= 0 ? pythonGetal(staat.waarden[knopIndex]) : undefined} /></code>
@@ -384,12 +426,16 @@ export function CodeDeel({ staat, verdieping, compact, naast, actie }: {
   naast?: ReactNode
   actie?: ReactNode
 }) {
+  const [ideeStap, setIdeeStap] = useState<number | null>(null)
+  const idee = staat.les.code.idee
   return (
     <section className={`ld ld-codedeel${compact ? ' ld--compact' : ''}${naast ? ' ld-codedeel--naast' : ''}`}>
       <div className="ld-codedeel-hoofd">
         <p className="ld-boven">Code</p>
         <h1 className="ld-titel">Wat zeg je tegen het bordje?</h1>
-        <CodeBeeld staat={staat} verdieping={verdieping} />
+        <CodeIdeeBlok les={staat.les} verdieping={verdieping} gekozen={ideeStap} onKies={setIdeeStap} />
+        {idee && <h2 className="ld-kop ld-kop--code">Dan regel voor regel</h2>}
+        <CodeBeeld staat={staat} verdieping={verdieping} markeer={ideeStap !== null ? idee?.stappen[ideeStap]?.regels : undefined} />
       </div>
       <div className="ld-codedeel-zij">
         {naast}

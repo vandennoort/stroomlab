@@ -76,7 +76,11 @@ export class Tafel {
   constructor(canvas: HTMLCanvasElement, op: TafelGebeurtenissen) {
     this.canvas = canvas
     this.op = op
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    this.renderer = new WebGLRenderer({
+      canvas, antialias: true, powerPreference: 'high-performance',
+      // Zodat de golf over het paneel (distortion-waves) het 3D-beeld kan lezen en meebuigen.
+      preserveDrawingBuffer: true,
+    })
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     this.renderer.outputColorSpace = SRGBColorSpace
     this.renderer.toneMapping = ACESFilmicToneMapping

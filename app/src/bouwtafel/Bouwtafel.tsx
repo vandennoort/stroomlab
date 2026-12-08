@@ -1,4 +1,5 @@
 import { BorderBeam } from 'border-beam'
+import { DistortionWave, type DistortionWaveHandle } from 'distortion-waves'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { stripVan } from '../hardware/breadboard'
 import { aansluitingenVan } from '../hardware/onderdelen'
@@ -53,6 +54,8 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
   const [volgen, setVolgen] = useState(true)
   /** Even vooruitkijken: het hele bord laten zien zonder je plek in de stappen kwijt te raken. */
   const [vooruitblik, setVooruitblik] = useState(false)
+  const golf = useRef<DistortionWaveHandle>(null)
+  const heleBordKnop = useRef<HTMLButtonElement>(null)
 
   const klaar = stap >= aantal
   const heel = klaar || vooruitblik
@@ -204,6 +207,8 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
       tafel.zetGeplaatst(new Set(alles))
       tafel.passend(alles)
       setVooruitblik(true)
+      // Een golf vanaf de knop over het hele paneel: het bord gaat "open".
+      golf.current?.play({ source: heleBordKnop.current })
     } else {
       tafel.zetGeplaatst(geplaatstTot(les, stap, fase === 'controle'))
       setVooruitblik(false)
@@ -312,8 +317,10 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
   )
 
   return (
-    <div className="tafel">
-      <canvas ref={canvasRef} className="tafel-canvas" aria-label={`3D-bouwtafel voor les ${les.nummer}`} />
+    // De golf buigt het hele paneel, ook het live 3D-beeld (data-dw-live).
+    <DistortionWave ref={golf} className="tafel" type="center" palette="ocean">
+    <div className="tafel-binnen">
+      <canvas ref={canvasRef} data-dw-live className="tafel-canvas" aria-label={`3D-bouwtafel voor les ${les.nummer}`} />
 
       <div ref={wijzerRef} className={`tafel-wijzer${wijzer ? ' zichtbaar' : ''}`} aria-hidden>
         {wijzer && (<><strong>{wijzer.titel}</strong>{wijzer.sub && <span>{wijzer.sub}</span>}</>)}
@@ -351,7 +358,7 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
           ))}
         </div>
         {!klaar && (
-          <button className={`glas-knop${vooruitblik ? ' aan' : ''}`} aria-pressed={vooruitblik} onClick={wisselVooruitblik} disabled={fase === 'vallen'} title="Hele bord (H): zo ziet het eruit als alles erin zit">
+          <button ref={heleBordKnop} className={`glas-knop${vooruitblik ? ' aan' : ''}`} aria-pressed={vooruitblik} onClick={wisselVooruitblik} disabled={fase === 'vallen'} title="Hele bord (H): zo ziet het eruit als alles erin zit">
             Hele bord
           </button>
         )}
@@ -471,5 +478,6 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
 
       {melding && <div key={melding} className="tafel-melding kring" role="status">{melding}</div>}
     </div>
+    </DistortionWave>
   )
 }

@@ -69,7 +69,7 @@ export function Werkbank(p: OpzetProps) {
           <span className="wb-naam">{les.titel}</span>
         </div>
         <div className="wb-kop-rechts">
-          <EspKnop code={staat.les.code.bron} />
+          <EspKnop code={staat.actieveCode} />
           <button className={`wb-diepte${verdieping ? ' aan' : ''}`} aria-pressed={verdieping} onClick={() => p.zetVerdieping(!verdieping)}>
             <span className="wb-schakel" aria-hidden /> Verdieping
           </button>

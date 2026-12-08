@@ -5,6 +5,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CHIP_NAAM } from '../hardware/chips'
 import { BordjeBlok } from './BordjeBlok'
+import { CodeEditor } from './CodeEditor'
+import { useBordje } from '../bordje/bordje'
+import { foutRegel, gewijzigdeRegels } from '../model/eigenCode'
 import { formatOhm } from '../hardware/onderdelen'
 import { KAARTEN } from '../kaarten'
 import { analyseer } from '../model/netten'
@@ -432,33 +435,96 @@ export function OpHetBordje({ les, verdieping, zonderStappen }: { les: Les; verd
   )
 }
 
-export function CodeDeel({ staat, verdieping, compact, naast, actie }: {
-  staat: LesStaat; verdieping: boolean; compact?: boolean
-  /** Iets om naast de code te zetten (bv. het levende schema). */
-  naast?: ReactNode
-  actie?: ReactNode
+export function CodeDeel({ staat, verdieping, compact, actie }: {
+  staat: LesStaat; verdieping: boolean; compact?: boolean; actie?: ReactNode
 }) {
   const [ideeStap, setIdeeStap] = useState<number | null>(null)
-  const idee = staat.les.code.idee
+  const { les, basis } = staat
+  const idee = les.code.idee
+  const eigen = staat.versie === 'eigen' && staat.eigen !== null
+  const eigenCode = staat.eigen ?? ''
+
+  // Wat is er anders dan in het boek? (Ook een waarde die je van de schuifjes meenam.)
+  const gewijzigd = useMemo(() => (staat.eigen !== null ? gewijzigdeRegels(basis.code.bron, staat.eigen) : new Set<number>()), [basis.code.bron, staat.eigen])
+
+  // Gaf het bordje een fout op jouw code? Dan die regel markeren, tot je weer iets verandert.
+  const b = useBordje()
+  const laatste = b.uitvoer.at(-1)
+  const foutTekst = laatste?.soort === 'fout' ? laatste.tekst : null
+  // Onthoud bij welke code de fout hoorde; alleen opnieuw bij een nieuwe fout, niet bij elke toets.
+  const [foutBij, setFoutBij] = useState<{ tekst: string; code: string } | null>(null)
+  const [vorigeFout, setVorigeFout] = useState(foutTekst)
+  if (foutTekst !== vorigeFout) {
+    setVorigeFout(foutTekst)
+    setFoutBij(foutTekst && eigen ? { tekst: foutTekst, code: eigenCode } : null)
+  }
+  const foutLijn = foutBij && eigen && foutBij.code === eigenCode ? foutRegel(foutBij.tekst) : null
+
   return (
-    <section className={`ld ld-codedeel${compact ? ' ld--compact' : ''}${naast ? ' ld-codedeel--naast' : ''}`}>
+    <section className={`ld ld-codedeel${compact ? ' ld--compact' : ''}`}>
       <div className="ld-codedeel-hoofd">
         <p className="ld-boven">Code</p>
         <h1 className="ld-titel">Wat zeg je tegen het bordje?</h1>
-        <CodeIdeeBlok les={staat.les} verdieping={verdieping} gekozen={ideeStap} onKies={setIdeeStap} />
-        {idee && <h2 className="ld-kop ld-kop--code">Dan regel voor regel</h2>}
-        <CodeBeeld staat={staat} verdieping={verdieping} markeer={ideeStap !== null ? idee?.stappen[ideeStap]?.regels : undefined} />
-      </div>
-      <div className="ld-codedeel-zij">
-        {naast}
-        <Speelknoppen staat={staat} />
-        <BordjeBlok staat={staat}
-          terugval={<OpHetBordje les={staat.les} verdieping={verdieping} />}
-          onder={<OpHetBordje les={staat.les} verdieping={verdieping} zonderStappen />} />
+        {!eigen && <CodeIdeeBlok les={les} verdieping={verdieping} gekozen={ideeStap} onKies={setIdeeStap} />}
+
+        <div className="ld-versie">
+          <div className="segment" role="radiogroup" aria-label="Welke code">
+            <button role="radio" aria-checked={!eigen} className={!eigen ? 'actief' : ''} onClick={() => staat.zetVersie('boek')}>Uit het boek</button>
+            <button role="radio" aria-checked={eigen} className={eigen ? 'actief' : ''} onClick={() => staat.zetVersie('eigen')}>
+              Jouw versie{gewijzigd.size > 0 && <span className="ld-versie-stip" aria-label=" (aangepast)" />}
+            </button>
+          </div>
+          <span className="ld-esp-ruimte" />
+          {eigen
+            ? <TerugNaarBoek aangepast={gewijzigd.size > 0} onTerug={staat.naarBoek} />
+            : <button className="knop-rand ld-versie-actie" onClick={staat.maakEigen}><span aria-hidden>✎</span> Pas zelf aan</button>}
+        </div>
+
+        {eigen ? (
+          <>
+            <div className="ld-code ld-code--eigen">
+              <div className="ld-code-kop">
+                <span className="ld-bestand">{les.code.bestand.replace(/\.py$/, '')} · jouw versie</span>
+                <span className="ld-code-tip">{gewijzigd.size === 0 ? 'Typ maar: dit is jouw kopie' : `${gewijzigd.size} ${gewijzigd.size === 1 ? 'regel' : 'regels'} anders dan in het boek`}</span>
+              </div>
+              <CodeEditor waarde={eigenCode} onWijzig={staat.zetEigen} gewijzigd={gewijzigd} fout={foutLijn} label={`Jouw versie van ${les.code.bestand}`} />
+            </div>
+            {foutLijn !== null && (
+              <p className="ld-eigen-fout" role="status">Het bordje snapt <b>regel {foutLijn}</b> niet. Kijk bij <i>Wat het bordje zegt</i> wat er misging.</p>
+            )}
+            <p className="ld-klein ld-eigen-noot">
+              Jouw versie draait alleen op je echte ESP32. Het schema en de bouwtafel volgen de code uit het boek.
+            </p>
+          </>
+        ) : (
+          <>
+            {idee && <h2 className="ld-kop ld-kop--code">Dan regel voor regel</h2>}
+            <CodeBeeld staat={staat} verdieping={verdieping} markeer={ideeStap !== null ? idee?.stappen[ideeStap]?.regels : undefined} />
+            <Speelknoppen staat={staat} />
+          </>
+        )}
+
+        <BordjeBlok code={staat.actieveCode} versieNaam={eigen ? 'jouw versie' : 'uit het boek'} meteenMag={!eigen}
+          terugval={<OpHetBordje les={les} verdieping={verdieping} />}
+          onder={<OpHetBordje les={les} verdieping={verdieping} zonderStappen />} />
         {actie && <div className="ld-actie">{actie}</div>}
       </div>
     </section>
   )
+}
+
+/** Terug naar het boek gooit jouw versie weg: eerst vragen of dat de bedoeling is. */
+function TerugNaarBoek({ aangepast, onTerug }: { aangepast: boolean; onTerug(): void }) {
+  const [zeker, setZeker] = useState(false)
+  useEffect(() => {
+    if (!zeker) return
+    const t = setTimeout(() => setZeker(false), 4000)
+    return () => clearTimeout(t)
+  }, [zeker])
+  if (!aangepast) return <button className="knop-tekst ld-versie-actie" onClick={onTerug}><span aria-hidden>↺</span> Terug naar het boek</button>
+  return zeker
+    ? <button className="knop-rand ld-versie-actie ld-versie-zeker" onClick={onTerug}>Ja, gooi mijn versie weg</button>
+    : <button className="knop-tekst ld-versie-actie" onClick={() => setZeker(true)}><span aria-hidden>↺</span> Terug naar het boek</button>
 }
 
 // ── Verder ────────────────────────────────────────────────────────────────────

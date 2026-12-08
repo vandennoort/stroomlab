@@ -171,10 +171,35 @@
 .ld-esp-meteen { display: flex; gap: 10px; align-items: center; font-size: 14.5px; color: var(--tekst-2); min-height: 40px; cursor: pointer; }
 .ld-esp-meteen input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
 .ld-esp-console { border-radius: 14px; overflow: hidden; background: #15171b; border: 1px solid #262a31; }
-.ld-esp-console-kop { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; border-bottom: 1px solid #262a31; font-size: 12.5px; color: #9aa0ab; min-height: 34px; }
+.ld-esp-console.is-fout { border-color: color-mix(in oklab, #ff8a80 45%, #262a31); }
+.ld-esp-console summary {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; cursor: pointer; list-style: none;
+  font-size: 13.5px; font-weight: 600; color: #cfd3da; -webkit-tap-highlight-color: transparent;
+}
+.ld-esp-console summary::-webkit-details-marker { display: none; }
+.ld-esp-console summary:hover { background: #1c1f25; }
+.ld-esp-console-pijl { color: #9aa0ab; font-size: 18px; line-height: 1; transition: transform 0.2s var(--zacht); }
+.ld-esp-console[open] .ld-esp-console-pijl { transform: rotate(90deg); }
+.ld-esp-console-laatste { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12.5px 'JetBrains Mono', ui-monospace, monospace; color: #9aa0ab; }
+.ld-esp-console-nieuw { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
+.ld-esp-console[open] summary { border-bottom: 1px solid #262a31; }
+.ld-esp-console-kop { display: flex; justify-content: space-between; align-items: center; padding: 4px 14px; font-size: 12.5px; color: #9aa0ab; min-height: 32px; }
 .ld-esp-console-kop button { border: 0; background: transparent; color: #9aa0ab; cursor: pointer; font: inherit; padding: 4px 6px; }
 .ld-esp-console pre { margin: 0; padding: 10px 14px; height: 168px; overflow: auto; font: 13.5px/1.5 'JetBrains Mono', ui-monospace, monospace; color: #e7e9ee; white-space: pre-wrap; word-break: break-word; }
 .ld-esp-console .leeg { color: #6b7280; font-style: italic; }
 .ld-esp-console .u-info { color: #7fd3c3; }
 .ld-esp-console .u-fout { color: #ff8a80; }
 .ld-esp-melding { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in oklab, var(--fout) 10%, var(--vlak)); color: var(--fout); font-size: 14.5px; }
+
+/* Code-lab: uit het boek of jouw versie */
+.ld-versie { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ld-versie .segment button { position: relative; }
+.ld-versie-stip { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--stroom); margin-left: 7px; vertical-align: 2px; }
+.ld-versie-actie { min-height: 40px; }
+.ld-versie-zeker { color: var(--fout); border-color: color-mix(in oklab, var(--fout) 45%, var(--rand)); }
+.ld-code--eigen { border-color: color-mix(in oklab, var(--stroom) 40%, #262a31); }
+.ld-editor .cm-editor { max-height: 60vh; }
+.ld-editor .cm-regel-anders { background: color-mix(in oklab, var(--stroom) 10%, transparent); box-shadow: inset 3px 0 0 var(--stroom); }
+.ld-editor .cm-regel-fout { background: color-mix(in oklab, #ff8a80 16%, transparent); box-shadow: inset 3px 0 0 #ff8a80; }
+.ld-eigen-fout { margin: 0; padding: 10px 14px; border-radius: 12px; background: color-mix(in oklab, var(--fout) 10%, var(--vlak)); color: var(--fout); font-size: 15px; }
+.ld-eigen-noot { margin: -4px 2px 0; }

@@ -7,6 +7,23 @@ import { tikDuur, type StroomModus } from '../model/simulatie'
 import { metWaarden } from '../model/speelknoppen'
 import type { BordPin, Les } from '../model/types'
 
+export type CodeVersie = 'boek' | 'eigen'
+
+const EIGEN_SLEUTEL = 'stroomlab.eigencode.v1'
+
+/** Jouw versies van de code, per les, lokaal in de browser. Lukt bewaren niet, dan werkt alles gewoon. */
+function leesEigen(lesId: string): string | null {
+  try { return (JSON.parse(localStorage.getItem(EIGEN_SLEUTEL) ?? '{}') as Record<string, string>)[lesId] ?? null } catch { return null }
+}
+function bewaarEigen(lesId: string, code: string | null) {
+  try {
+    const alles = JSON.parse(localStorage.getItem(EIGEN_SLEUTEL) ?? '{}') as Record<string, string>
+    if (code === null) delete alles[lesId]
+    else alles[lesId] = code
+    localStorage.setItem(EIGEN_SLEUTEL, JSON.stringify(alles))
+  } catch { /* niet bewaren is prima */ }
+}
+
 export type BouwFase = 'tonen' | 'vallen' | 'controle'
 
 /** Wat er oplicht omdat je naar een coderegel kijkt. */
@@ -38,6 +55,19 @@ export interface LesStaat {
 
   uitgelicht: Uitlichting | null
   zetUitgelicht(u: Uitlichting | null): void
+
+  /** Welke code je ziet en draait: die uit het boek (met de schuifjes) of jouw eigen versie. */
+  versie: CodeVersie
+  zetVersie(v: CodeVersie): void
+  /** Jouw versie, of `null` als je nog niets zelf hebt aangepast. */
+  eigen: string | null
+  zetEigen(code: string): void
+  /** Maak jouw versie: een kopie van de code uit het boek, met de waarden van de schuifjes erin. */
+  maakEigen(): void
+  /** Gooi jouw versie weg en ga terug naar het boek. */
+  naarBoek(): void
+  /** De code die Run naar het bordje stuurt: wat je nu ziet. */
+  actieveCode: string
 }
 
 export function useLesStaat(basis: Les): LesStaat {
@@ -47,6 +77,8 @@ export function useLesStaat(basis: Les): LesStaat {
   const [bouw, setBouw] = useState<{ stap: number; fase: BouwFase }>({ stap: 0, fase: 'tonen' })
   const [waarden, setWaarden] = useState<number[]>(() => (basis.code.speelknoppen ?? []).map((k) => k.waarde))
   const [uitgelicht, zetUitgelicht] = useState<Uitlichting | null>(null)
+  const [eigen, setEigen] = useState<string | null>(() => leesEigen(basis.id))
+  const [versie, zetVersieRuw] = useState<CodeVersie>(() => (leesEigen(basis.id) !== null ? 'eigen' : 'boek'))
 
   const les = useMemo(() => metWaarden(basis, waarden), [basis, waarden])
 
@@ -73,9 +105,23 @@ export function useLesStaat(basis: Les): LesStaat {
   const zetWaarde = useCallback((i: number, v: number) => setWaarden((oud) => oud.map((w, j) => (j === i ? v : w))), [])
   const herstelWaarden = useCallback(() => setWaarden((basis.code.speelknoppen ?? []).map((k) => k.waarde)), [basis])
 
+  const zetEigen = useCallback((code: string) => { setEigen(code); bewaarEigen(basis.id, code) }, [basis.id])
+  const maakEigen = useCallback(() => {
+    setEigen((oud) => {
+      const code = oud ?? les.code.bron
+      bewaarEigen(basis.id, code)
+      return code
+    })
+    zetVersieRuw('eigen')
+  }, [basis.id, les.code.bron])
+  const zetVersie = useCallback((v: CodeVersie) => (v === 'eigen' ? maakEigen() : zetVersieRuw('boek')), [maakEigen])
+  const naarBoek = useCallback(() => { setEigen(null); bewaarEigen(basis.id, null); zetVersieRuw('boek') }, [basis.id])
+  const actieveCode = versie === 'eigen' && eigen !== null ? eigen : les.code.bron
+
   return {
     les, basis, modus, zetModus, tik, ingedrukt, druk,
     stap: bouw.stap, fase: bouw.fase, zetBouw,
     waarden, zetWaarde, herstelWaarden, uitgelicht, zetUitgelicht,
+    versie, zetVersie, eigen, zetEigen, maakEigen, naarBoek, actieveCode,
   }
 }

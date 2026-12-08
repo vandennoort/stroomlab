@@ -115,9 +115,25 @@ export interface Speelknop {
   gedrag?: 'aan' | 'uit' | 'stapMs'
 }
 
+/** Eén stap van het idee achter de code, met de regels waar het gebeurt. */
+export interface IdeeStap extends Uitleg {
+  titel: string
+  regels: number[]
+}
+
+/** Het idee achter de code in gewone taal: eerst snappen wat het doet, dan pas regel voor regel. */
+export interface CodeIdee {
+  kort: Uitleg
+  stappen: IdeeStap[]
+  /** Vragen die je je stelt als je de code voor het eerst ziet. */
+  vragen?: (Uitleg & { vraag: string })[]
+}
+
 export interface Code {
   bestand: string
   bron: string
+  /** Het idee achter de code, uitgelegd vóór de regels. */
+  idee?: CodeIdee
   annotaties: CodeAnnotatie[]
   speelknoppen?: Speelknop[]
 }

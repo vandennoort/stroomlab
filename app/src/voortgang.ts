@@ -15,11 +15,9 @@ export interface Voortgang {
   delen: Record<string, string[]>
   /** De les waar je het laatst mee bezig was, voor "Verder waar je was". */
   laatsteLes: string | null
-  /** Welke opzet van de lespagina (om twee varianten te vergelijken). */
-  opzet: 'werkbank' | 'route'
 }
 
-const LEEG: Voortgang = { begrepen: [], verdieping: false, gebouwd: [], delen: {}, laatsteLes: null, opzet: 'werkbank' }
+const LEEG: Voortgang = { begrepen: [], verdieping: false, gebouwd: [], delen: {}, laatsteLes: null }
 
 function lees(): Voortgang {
   try {

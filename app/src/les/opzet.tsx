@@ -1,5 +1,5 @@
-/** Wat elke opzet van de lespagina (Werkbank, Route) meekrijgt. */
-import { lazy, type ReactNode } from 'react'
+/** Wat de Werkbank (de lespagina) meekrijgt. */
+import { lazy } from 'react'
 import type { Les } from '../model/types'
 import { DELEN, type DeelId } from './delen'
 import type { LesStaat } from './staat'
@@ -22,8 +22,6 @@ export interface OpzetProps {
   onOverzicht(): void
   volgende?: Les
   onVolgende(): void
-  /** Wissel tussen Werkbank en Route (alleen om te vergelijken). */
-  wissel: ReactNode
 }
 
 /** Het volgende deel in de vaste volgorde. */

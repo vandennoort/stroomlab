@@ -33,10 +33,6 @@
 }
 .wb-diepte.aan .wb-schakel { background: var(--accent); }
 .wb-diepte.aan .wb-schakel::after { transform: translateX(14px); }
-/* De A/B-wissel is voor de vergelijking, niet voor het kind: klein en stil. */
-.wb-wissel { opacity: 0.7; transition: opacity 0.2s; }
-.wb-wissel:hover, .wb-wissel:focus-within { opacity: 1; }
-.wb-wissel .segment button { padding: 4px 9px; font-size: 12px; min-height: 30px; }
 
 /* Romp: rail | tafel | paneel */
 .wb-romp { display: flex; min-height: 0; }
@@ -142,7 +138,6 @@
   .wb .wb-tafelvak .tafel-kop { display: none; }
   .wb-paneel-kop { padding: 6px 8px 0 18px; }
   .wb-paneel-inhoud { padding: 2px 18px 14px; }
-  .wb-wissel .segment button { padding: 4px 7px; }
 }
 @media (max-width: 620px) {
   .wb-diepte { padding: 0 10px; font-size: 0; gap: 0; }

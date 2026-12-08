@@ -162,6 +162,55 @@ for i in range(16):
     print("{:0>8b}".format(num))  # Print the current value in binary format
     time.sleep_ms(200)  # Wait 200 milliseconds before shifting the next value
 `,
+    idee: {
+      kort: {
+        simpel:
+          'De chip is een rij van 8 stoeltjes, één voor elk lampje. De ESP32 heeft maar één draadje om te zeggen "aan" of "uit", dus hij kan niet alle 8 tegelijk vertellen. Daarom fluistert hij ze één voor één de rij in. Pas als alle 8 op hun stoeltje zitten, roept hij "nu!", en dan springen alle lampjes tegelijk aan of uit. Dat doet hij 16 keer, met steeds een ander plaatje. Zo zie je een lichtslinger.',
+        verdieping:
+          'Serieel in, parallel uit: met 3 pinnen bestuur je 8 uitgangen. DS is de data, SHcp de schuifklok, STcp de latch die het hele rijtje in één keer naar Q0–Q7 doorzet.',
+      },
+      stappen: [
+        {
+          titel: 'Drie draadjes klaarzetten',
+          regels: [5, 6, 7],
+          simpel: 'Eén draadje voor de boodschap (aan of uit), één om te zeggen "schuif op", en één om te roepen "nu laten zien!".',
+        },
+        {
+          titel: 'Eén plaatje naar de chip sturen',
+          regels: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+          simpel:
+            'Dit stukje heet hc595_shift. Het zegt eerst: "nog niets laten zien". Dan gaat het 8 keer rond: zet aan of uit op het datadraadje en tik op "schuif op". Bij elke tik schuift iedereen in de chip één stoeltje door en komt de nieuwe op het eerste stoeltje. Na 8 tikken zit iedereen goed, en dan: "nu!".',
+          verdieping:
+            'De bits gaan van hoog (7) naar laag (0) erin: wat het eerst binnenkomt, wordt het verst doorgeschoven en eindigt op Q7. 1 & (dat >> bit) pakt precies één bit uit het getal.',
+        },
+        {
+          titel: 'Het patroon: eerst erbij, dan eraf',
+          regels: [26, 27, 28, 29, 30, 31, 32, 33],
+          simpel:
+            'Het getal num is het plaatje, als enen (aan) en nullen (uit): 00000001, 00000011, 00000111 … tot 11111111. Daarna gaan ze er één voor één weer af: 11111110, 11111100 … tot 00000000. Zestien plaatjes in totaal.',
+          verdieping: '(num << 1) + 1 schuift alle bits een plek op en zet er een 1 achter. (num & 0b01111111) << 1 gooit het hoogste bit weg en zet er een 0 achter.',
+        },
+        {
+          titel: 'Laten zien, even wachten, volgende',
+          regels: [34, 35, 36],
+          simpel: 'Stuur het plaatje naar de chip, laat het als enen en nullen zien in Thonny, wacht 0,2 seconde. Dan het volgende plaatje. Zo wordt het een filmpje.',
+        },
+      ],
+      vragen: [
+        {
+          vraag: 'Waarom zet hij de lampjes één voor één aan, en niet allemaal in één keer?',
+          simpel:
+            'Er gebeuren twee dingen die op elkaar lijken. Eén: binnen elk plaatje moet de ESP32 de 8 lampjes één voor één de chip in schuiven, want er is maar één datadraadje. Maar dat schuiven zie je niet: de chip houdt alles binnen tot het "nu!"-signaal, en dan springen alle 8 tegelijk naar het nieuwe plaatje. Het schuiven duurt nog geen duizendste seconde. Twee: het aflopende licht dat je wél ziet, is een keuze van het programma. Het laat 16 plaatjes na elkaar zien met steeds één lampje meer of minder, omdat dat er leuk uitziet. Wil je alle 8 tegelijk aan? Dan stuur je één keer hc595_shift(0b11111111).',
+          verdieping:
+            'In de chip zitten twee rijtjes: het schuifregister (gevuld via DS en SHcp) en het opslagregister dat aan de pootjes Q0–Q7 zit. STcp kopieert het eerste in één keer naar het tweede. Daarom flikkert er niets tijdens het schuiven.',
+        },
+        {
+          vraag: 'Waarom een chip, en niet gewoon 8 pinnen van de ESP32?',
+          simpel:
+            'Dat kan ook, maar dan heb je 8 pinnen en 8 draadjes nodig. Met de chip zijn het er 3. En je kunt meer chips achter elkaar zetten voor 16 of 24 lampjes, nog steeds met dezelfde 3 draadjes.',
+        },
+      ],
+    },
     annotaties: [
       { regels: [5, 6, 7], simpel: 'Drie pinnen worden uitgang: data, fluitsignaal en schuiven.', koppeling: ['esp32:IO25', 'esp32:IO27', 'esp32:IO26'] },
       { regels: [10], simpel: 'Een eigen opdracht: "stuur dit getal naar de chip".' },

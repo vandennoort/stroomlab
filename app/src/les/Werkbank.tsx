@@ -71,7 +71,6 @@ export function Werkbank(p: OpzetProps) {
           <button className={`wb-diepte${verdieping ? ' aan' : ''}`} aria-pressed={verdieping} onClick={() => p.zetVerdieping(!verdieping)}>
             <span className="wb-schakel" aria-hidden /> Verdieping
           </button>
-          <div className="wb-wissel">{p.wissel}</div>
         </div>
       </header>
 

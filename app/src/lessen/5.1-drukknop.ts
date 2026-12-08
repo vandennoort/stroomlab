@@ -100,6 +100,13 @@ while True:
         # Turn off the LED
         led.value(0)
 `,
+    idee: {
+      kort: { simpel: 'Het bordje kijkt steeds opnieuw, heel snel: is de knop ingedrukt? Ja: lampje aan. Nee: lampje uit. Het kijkt zo vaak dat het voelt alsof de knop het lampje direct aanzet.' },
+      stappen: [
+        { titel: 'Eén pin luistert, één pin stuurt', regels: [4, 5], simpel: 'Pin 14 is een ingang voor de knop, pin 26 een uitgang voor het lampje.' },
+        { titel: 'Steeds opnieuw kijken', regels: [7, 8, 9, 10, 11, 12, 13, 14], simpel: 'In de lus: lees de knop. Is hij 1 (ingedrukt), dan lampje aan, anders uit.' },
+      ],
+    },
     annotaties: [
       { regels: [1, 2], simpel: 'De gereedschapskisten voor pinnen en tijd.' },
       {

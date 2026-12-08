@@ -169,9 +169,8 @@ export function Route(p: OpzetProps) {
               <button className="knop-rand" onClick={() => naarDeel(vorig)}><span aria-hidden>←</span> {DELEN.find((d) => d.id === vorig)!.naam}</button>
             ) : <span />}
             <span className="rt-voet-waar"><DeelIcoon id={deel} /> {huidige.vraag}</span>
-            {verderKnop ?? (p.volgende
-              ? <button className="knop-hoofd" onClick={p.onVolgende}>Volgende les <span aria-hidden>→</span></button>
-              : <button className="knop-hoofd" onClick={p.onOverzicht}>Alle lessen</button>)}
+            {/* Op de laatste halte staan 'volgende les' en 'alle lessen' al groot in het scherm. */}
+            {verderKnop ?? <span />}
           </div>
         </footer>
       )}

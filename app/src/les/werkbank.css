@@ -1,6 +1,6 @@
 /* ── Opzet A · Werkbank: tafel vult het scherm, delen schuiven er als paneel naast ── */
 .wb {
-  --wb-paneel: clamp(380px, 40%, 520px);
+  --wb-paneel: clamp(380px, 40vw, 520px);
   height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr);
   background: var(--bg); color: var(--tekst); overflow: hidden;
 }
@@ -71,14 +71,18 @@
 .wb-rail-badge.klaar { background: color-mix(in oklab, var(--ok) 16%, transparent); color: var(--ok); }
 
 /* Tafel */
-.wb-tafelvak { position: relative; flex: 1; min-width: 0; min-height: 0; background: #101216; }
+.wb-tafelvak { position: relative; flex: 1; min-width: 0; min-height: 0; max-width: none; margin: 0; padding: 0; background: #101216; }
 .wb .wb-tafelvak .tafel { height: 100%; border-radius: 0; box-shadow: none; }
 .wb-laden { height: 100%; display: grid; place-items: center; color: #8c909a; font-size: 15px; animation: opkomen 0.4s var(--zacht) both; }
 /* Met een paneel open staat de uitleg in het paneel; de bouwkaart van de tafel wijkt voor een pilletje terug. */
 .wb--paneel .wb-tafelvak .bouwkaart { display: none; }
+/* Titel en stappen staan al in de kopbalk en op de rail; naast een paneel is de tafel te smal voor beide hoeken. */
+.wb--paneel .wb-tafelvak .tafel-kop { display: none; }
+/* Bij Snappen staat de stroomkeuze al boven het schema; niet twee keer dezelfde knoppen. */
+.wb--snappen .wb-tafelvak .tafel-stroom { display: none; }
 .wb-bouwpil {
   position: absolute; left: 16px; bottom: 16px; z-index: 4; display: inline-flex; align-items: center; gap: 10px;
-  min-height: 48px; padding: 0 18px 0 14px; border-radius: 99px; border: 1px solid rgb(255 255 255 / 0.12);
+  min-height: 48px; padding: 0 16px 0 12px; border-radius: 99px; border: 1px solid rgb(255 255 255 / 0.12);
   background: rgb(22 24 29 / 0.78); backdrop-filter: blur(14px); color: #eceef2; font: inherit; font-size: 14.5px; font-weight: 600;
   cursor: pointer; animation: opkomen 0.35s var(--zacht) both; -webkit-tap-highlight-color: transparent;
 }
@@ -105,10 +109,13 @@
 }
 .wb-sluit:hover { background: var(--vlak-2); color: var(--tekst); }
 .wb-sluit svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.wb-paneel-inhoud { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 22px 28px; scrollbar-width: thin; }
-.wb-paneel-inhoud .ld-titel { margin-top: -4px; }
-.wb-paneel-inhoud .ld-actie { position: sticky; bottom: -28px; padding: 14px 0 20px; margin-bottom: -20px;
-  background: linear-gradient(to bottom, transparent, var(--bg) 35%); }
+.wb-paneel-inhoud { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 22px 14px; scrollbar-width: thin; }
+.wb-paneel-inhoud .ld-titel { margin-top: 0; }
+/* Het bovenschrift herhaalt de paneelkop; alleen bij Missie zegt het iets extra's (thema, tijd). */
+.wb-paneel-inhoud .ld-boven { display: none; }
+.wb--missie .wb-paneel-inhoud .ld-boven { display: block; }
+.wb-paneel-inhoud .ld-actie { position: sticky; bottom: 0; z-index: 1; padding: 18px 0 14px; margin-bottom: -14px;
+  background: linear-gradient(to bottom, transparent, var(--bg) 45%); }
 
 /* ── iPad staand en smaller: tafel boven, paneel als onderblad, tabbalk onderaan ── */
 @media (max-width: 899px) {
@@ -122,8 +129,8 @@
     padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--rand); overflow: visible;
   }
   .wb-rail-knop { flex: 1; min-height: 58px; max-width: 120px; }
-  .wb-rail-knop.actief::before { left: 22%; right: 22%; top: -5px; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
-  .wb-rail-badge { position: absolute; top: 4px; right: calc(50% - 30px); }
+  .wb-rail-knop.actief::before { left: 30%; right: 30%; top: -4px; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
+  .wb-rail-badge { position: absolute; top: 3px; left: calc(50% + 14px); }
   .wb-paneel {
     order: 2; width: 100%; height: 0; border-left: 0; border-top: 1px solid transparent;
     border-radius: 20px 20px 0 0; margin-top: 0; transition: height 0.42s var(--zacht), border-color 0.42s;
@@ -132,7 +139,7 @@
   .wb-paneel { position: relative; z-index: 5; }
   .wb-paneel-kop, .wb-paneel-inhoud { width: 100%; }
   .wb-paneel-kop { padding: 6px 8px 0 18px; }
-  .wb-paneel-inhoud { padding: 2px 18px 24px; }
+  .wb-paneel-inhoud { padding: 2px 18px 14px; }
   .wb-wissel .segment button { padding: 4px 7px; }
 }
 @media (max-width: 620px) {

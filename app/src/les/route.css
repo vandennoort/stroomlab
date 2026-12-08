@@ -54,6 +54,7 @@
 .is-geweest .rt-halte-naam { color: var(--tekst-2); }
 
 /* Het vak: hier staat de halte. Scrollt zelf, zodat kop en voet blijven staan. */
+main.rt-vak { margin: 0; padding: 0; max-width: none; width: 100%; }
 .rt-vak { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .rt-scherm { max-width: 1100px; margin: 0 auto; padding: 28px 24px 40px; animation: rt-in 0.32s var(--zacht) both; }
 .rt-scherm > .ld { animation: none; }
@@ -71,6 +72,8 @@
 .rt--bouwen .rt-vak { overflow: hidden; }
 .rt--bouwen .rt-scherm { max-width: none; height: 100%; padding: 0; }
 .rt .rt-scherm > .tafel { height: 100%; min-height: 0; border-radius: 0; }
+/* De les staat al in de kop; op de tafel alleen de bouwstappen. */
+.rt .tafel-titel { display: none; }
 .tafel--laden { display: grid; place-items: center; color: #9aa0ab; font-size: 15px; }
 
 /* Code: code links, schema + speelknoppen rechts. */

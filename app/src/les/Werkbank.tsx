@@ -58,7 +58,7 @@ export function Werkbank(p: OpzetProps) {
   const deelInfo = DELEN.find((d) => d.id === deel)!
 
   return (
-    <div className={`wb${paneelOpen ? ' wb--paneel' : ''}`}>
+    <div className={`wb wb--${deel}${paneelOpen ? ' wb--paneel' : ''}`}>
       <header className="wb-kop">
         <button className="wb-terug" onClick={() => ga({ naam: 'overzicht' })}>
           <span aria-hidden>←</span> Lessen
@@ -98,7 +98,7 @@ export function Werkbank(p: OpzetProps) {
           {paneelOpen && (
             <button className="wb-bouwpil" onClick={() => naarDeel('bouwen')}>
               <DeelIcoon id="bouwen" />
-              {staat.stap >= aantal ? 'Gebouwd: bekijk de tafel' : `Verder bouwen · stap ${staat.stap + 1} van ${aantal}`}
+              {staat.stap >= aantal ? 'Naar de tafel' : `Verder bouwen ${staat.stap + 1}/${aantal}`}
             </button>
           )}
         </main>

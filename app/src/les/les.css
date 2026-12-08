@@ -73,7 +73,7 @@
   border-left: 3px solid transparent; -webkit-tap-highlight-color: transparent;
 }
 .ld-regel button:disabled { cursor: default; }
-.ld-regel code { font: inherit; white-space: pre-wrap; word-break: break-word; }
+.ld-regel code { font: inherit; white-space: pre-wrap; word-break: break-word; background: none; border: 0; padding: 0; border-radius: 0; color: inherit; }
 .ld-regelnr { color: #5d636e; text-align: right; user-select: none; }
 .ld-regel.heeft-uitleg .ld-regelnr { color: #8b929e; }
 .ld-regel.heeft-uitleg .ld-regelnr::before { content: '•'; color: var(--accent); margin-right: 4px; }

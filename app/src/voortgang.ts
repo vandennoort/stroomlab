@@ -11,9 +11,15 @@ export interface Voortgang {
   verdieping: boolean
   /** Lessen die op de bouwtafel helemaal gebouwd zijn. */
   gebouwd: string[]
+  /** Per les: welke delen je al bekeken hebt (missie, bouwen, code …). */
+  delen: Record<string, string[]>
+  /** De les waar je het laatst mee bezig was, voor "Verder waar je was". */
+  laatsteLes: string | null
+  /** Welke opzet van de lespagina (om twee varianten te vergelijken). */
+  opzet: 'werkbank' | 'route'
 }
 
-const LEEG: Voortgang = { begrepen: [], verdieping: false, gebouwd: [] }
+const LEEG: Voortgang = { begrepen: [], verdieping: false, gebouwd: [], delen: {}, laatsteLes: null, opzet: 'werkbank' }
 
 function lees(): Voortgang {
   try {

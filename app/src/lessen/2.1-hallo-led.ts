@@ -90,8 +90,8 @@ while True:
       { regels: [10], simpel: 'Wacht een halve seconde, en dan opnieuw.' },
     ],
     speelknoppen: [
-      { regel: 8, waarde: 1, label: 'Hoe lang aan (s)', bereik: [0.05, 3], stap: 0.05 },
-      { regel: 10, waarde: 0.5, label: 'Hoe lang uit (s)', bereik: [0.05, 3], stap: 0.05 },
+      { regel: 8, waarde: 1, label: 'Hoe lang aan (s)', bereik: [0.05, 3], stap: 0.05, gedrag: 'aan' },
+      { regel: 10, waarde: 0.5, label: 'Hoe lang uit (s)', bereik: [0.05, 3], stap: 0.05, gedrag: 'uit' },
     ],
   },
 

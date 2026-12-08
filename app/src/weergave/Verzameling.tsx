@@ -8,7 +8,7 @@ interface Props {
 }
 
 /** Eenvoudig icoon per soort onderdeel. */
-function Icoon({ soort }: { soort: KitOnderdeel['soort'] }) {
+export function Icoon({ soort }: { soort: KitOnderdeel['soort'] }) {
   const paden: Record<KitOnderdeel['soort'], string> = {
     lichtbron: 'M12 3a6 6 0 0 1 4 10.5V17H8v-3.5A6 6 0 0 1 12 3Zm-3 17h6',
     remmer: 'M2 12h4l2-4 3 8 3-8 3 8 2-4h3',

@@ -15,7 +15,7 @@ import { LED_KLEUR_HEX } from '../model/elektriciteit'
 import type { Aansluitpunt, Chip, Draad, Knop, Led, Onderdeel, Weerstand } from '../model/types'
 import { BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, KANAAL_Y, railY, rijY } from '../weergave/geometrie'
 import { DRAAD_KLEUR, RING_HEX } from '../weergave/kleuren'
-import { BB_DIKTE, HEADER_TOP, PCB_TOP, STEKKER, draadBoog, draadLijn, headerPosities, punt3d, wereldX, wereldZ } from './ruimte'
+import { BB_DIKTE, HEADER_TOP, PCB_TOP, STEKKER, draadBoog, draadLijn, type DraadBaan, headerPosities, punt3d, wereldX, wereldZ } from './ruimte'
 
 // ── Materialen ────────────────────────────────────────────────────────────────
 
@@ -321,12 +321,12 @@ export function maakLed(led: Led, bordKolom: number): OnderdeelModel {
       return doorgangVia(p, q, voet, m.clone().setY(voet + 1.2))
     },
     helderheid(h) {
-      huls.emissiveIntensity = h * 3.6
+      huls.emissiveIntensity = h * 1.6
       huls.opacity = 0.82 + h * 0.15
-      kern.emissiveIntensity = h * 7
-      licht.intensity = h * 9
+      kern.emissiveIntensity = h * 4
+      licht.intensity = h * 4
       gloeiMat.opacity = h > 0 ? 1 : 0
-      gloeiMat.color.copy(kleur).multiplyScalar((h * 2.6) / Math.max(0.05, lum))
+      gloeiMat.color.copy(kleur).multiplyScalar((h * 1.25) / Math.max(0.05, lum))
     },
   }
 }
@@ -378,14 +378,14 @@ export function maakWeerstand(r: Weerstand, bordKolom: number): OnderdeelModel {
   }
 }
 
-export function maakDraad(d: Draad, bordKolom: number): OnderdeelModel {
+export function maakDraad(d: Draad, bordKolom: number, baan?: DraadBaan): OnderdeelModel {
   const groep = new Group()
   const van = punt3d(d.van, bordKolom)
   const naar = punt3d(d.naar, bordKolom)
   const kleur = DRAAD_KLEUR[d.kleur]
   const mat = new MeshStandardMaterial({ color: kleur, roughness: 0.42 })
-  const boog = draadBoog(van, naar)
-  groep.add(new Mesh(new TubeGeometry(boog, 64, 0.17, 10, false), mat))
+  const boog = draadBoog(van, naar, baan)
+  groep.add(new Mesh(new TubeGeometry(boog, 96, 0.17, 10, false), mat))
   for (const p of [van, naar]) {
     const huisje = new Mesh(new RoundedBoxGeometry(0.86, STEKKER, 0.86, 2, 0.1), stekkerPlastic)
     huisje.position.set(p.x, p.y + STEKKER / 2 + 0.02, p.z)
@@ -399,7 +399,11 @@ export function maakDraad(d: Draad, bordKolom: number): OnderdeelModel {
   }
   return {
     onderdeel: d, groep: markeer(groep, d.id), gaatjes: [van, naar], midden: boog.getPoint(0.5),
-    doorgang: (v) => (v === 'van' ? draadLijn(van, naar) : draadLijn(naar, van)),
+    // Net boven op de draad, zodat de kraaltjes eroverheen rollen in plaats van erin te verdwijnen.
+    doorgang: (v) => {
+      const lijn = draadLijn(van, naar, baan).map((p, i, alle) => (i === 0 || i === alle.length - 1 ? p : p.clone().setY(p.y + 0.24)))
+      return v === 'van' ? lijn : lijn.reverse()
+    },
   }
 }
 
@@ -490,11 +494,11 @@ export function maakChip(c: Chip, bordKolom: number): OnderdeelModel {
   }
 }
 
-export function maakOnderdeel(o: Onderdeel, bordKolom: number): OnderdeelModel {
+export function maakOnderdeel(o: Onderdeel, bordKolom: number, baan?: DraadBaan): OnderdeelModel {
   switch (o.type) {
     case 'led': return maakLed(o, bordKolom)
     case 'weerstand': return maakWeerstand(o, bordKolom)
-    case 'draad': return maakDraad(o, bordKolom)
+    case 'draad': return maakDraad(o, bordKolom, baan)
     case 'knop': return maakKnop(o, bordKolom)
     case 'chip': return maakChip(o, bordKolom)
   }

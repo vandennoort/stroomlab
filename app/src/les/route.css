@@ -1,0 +1,114 @@
+/* ── Opzet B · Route: zes haltes, elk deel een eigen rustig scherm ───────────── */
+.rt { height: 100dvh; display: flex; flex-direction: column; background: var(--bg); }
+
+/* Kop: terug, les, verdieping, wissel. Daaronder de haltebalk. */
+.rt-kop { flex: none; background: color-mix(in oklab, var(--vlak) 92%, transparent); border-bottom: 1px solid var(--rand); backdrop-filter: blur(10px); z-index: 5; }
+.rt-kop-rij { display: flex; align-items: center; gap: 14px; padding: 8px 16px 0; max-width: 1240px; margin: 0 auto; }
+.rt-terug { min-height: 44px; padding: 0 12px 0 6px; border: 0; background: transparent; color: var(--accent); font-weight: 600; font-size: 15.5px; border-radius: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.rt-terug:active { background: var(--vlak-2); }
+.rt-les { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+.rt-les-nr { font: 600 13px 'JetBrains Mono', ui-monospace, monospace; color: var(--tekst-3); white-space: nowrap; }
+.rt-les-titel { font-weight: 650; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-kop-acties { display: flex; align-items: center; gap: 10px; flex: none; }
+.rt-diepte { min-height: 40px; padding: 0 12px 0 8px; display: inline-flex; align-items: center; gap: 8px; border-radius: 12px; border: 1px solid var(--rand); background: var(--vlak); color: var(--tekst-2); font-weight: 550; font-size: 14px; cursor: pointer; }
+.rt-schakel { width: 30px; height: 18px; border-radius: 99px; background: var(--rand); position: relative; transition: background 0.2s; }
+.rt-schakel::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: transform 0.25s var(--veer); }
+.rt-diepte.is-aan { color: var(--tekst); border-color: color-mix(in oklab, var(--accent) 45%, var(--rand)); }
+.rt-diepte.is-aan .rt-schakel { background: var(--accent); }
+.rt-diepte.is-aan .rt-schakel::after { transform: translateX(12px); }
+/* De A/B-wissel is een hulpmiddel om te vergelijken: aanwezig, maar klein. */
+.rt-wissel .segment { transform: scale(0.86); transform-origin: right center; opacity: 0.75; }
+.rt-wissel .segment:hover { opacity: 1; }
+
+/* Haltebalk: een route met stippen, een lijn die meegroeit. */
+.rt-haltes { max-width: 1240px; margin: 0 auto; padding: 2px 16px 4px; }
+.rt-haltes ol {
+  --stip: 30px;
+  list-style: none; margin: 0; padding: 0; position: relative;
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+/* De lijn loopt van het midden van de eerste tot het midden van de laatste stip. */
+.rt-haltes ol::before, .rt-haltes ol::after {
+  content: ''; position: absolute; top: calc(8px + var(--stip) / 2 - 1.5px); height: 3px; border-radius: 3px;
+  left: calc(100% / 12); pointer-events: none;
+}
+.rt-haltes ol::before { right: calc(100% / 12); background: var(--rand); }
+.rt-haltes ol::after { width: calc((100% - 100% / 6) * var(--voortgang-getal, 0)); background: var(--accent); transition: width 0.45s var(--zacht); }
+.rt-haltes li { position: relative; z-index: 1; display: flex; justify-content: center; }
+.rt-haltes button {
+  min-height: 60px; min-width: 64px; width: 100%; padding: 8px 4px 6px; border: 0; background: transparent; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--tekst-3); border-radius: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+.rt-haltes button:active .rt-halte-stip { transform: scale(0.9); }
+.rt-halte-stip {
+  width: var(--stip); height: var(--stip); border-radius: 50%; display: grid; place-items: center;
+  font: 600 13px 'JetBrains Mono', ui-monospace, monospace; background: var(--vlak); border: 2px solid var(--rand); color: var(--tekst-3);
+  transition: background 0.25s, border-color 0.25s, color 0.25s, transform 0.2s var(--veer), box-shadow 0.25s;
+}
+.rt-halte-naam { font-size: 13.5px; font-weight: 550; white-space: nowrap; transition: color 0.2s; }
+.is-geweest .rt-halte-stip { background: color-mix(in oklab, var(--accent) 14%, var(--vlak)); border-color: color-mix(in oklab, var(--accent) 55%, var(--rand)); color: var(--accent); font-family: inherit; font-size: 14px; }
+.is-voorbij .rt-halte-stip { border-color: var(--accent); }
+.is-nu .rt-halte-stip { background: var(--accent); border-color: var(--accent); color: #fff; transform: scale(1.12); box-shadow: 0 0 0 5px color-mix(in oklab, var(--accent) 18%, transparent); }
+.is-nu .rt-halte-naam { color: var(--tekst); font-weight: 650; }
+.is-geweest .rt-halte-naam { color: var(--tekst-2); }
+
+/* Het vak: hier staat de halte. Scrollt zelf, zodat kop en voet blijven staan. */
+main.rt-vak { margin: 0; padding: 0; max-width: none; width: 100%; }
+.rt-vak { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.rt-scherm { max-width: 1100px; margin: 0 auto; padding: 28px 24px 40px; animation: rt-in 0.32s var(--zacht) both; }
+.rt-scherm > .ld { animation: none; }
+@keyframes rt-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* Missie: tekst links, het complete bord rechts. */
+.rt-missie { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.rt-missie .ld-missie-raster { grid-template-columns: minmax(0, 1fr); }
+.rt-voorproef { margin: 0; position: sticky; top: 0; display: grid; gap: 10px; }
+.rt-voorproef-doek { background: var(--vlak); border: 1px solid var(--rand); border-radius: 20px; padding: 14px; overflow: hidden; }
+.rt-voorproef-doek svg { width: 100%; height: auto; display: block; }
+.rt-voorproef figcaption { text-align: center; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tekst-3); }
+
+/* Bouwen: de tafel vult alles onder de kop, zonder rand of afronding. */
+.rt--bouwen .rt-vak { overflow: hidden; }
+.rt--bouwen .rt-scherm { max-width: none; height: 100%; padding: 0; }
+.rt .rt-scherm > .tafel { height: 100%; min-height: 0; border-radius: 0; }
+/* De les staat al in de kop; op de tafel alleen de bouwstappen. */
+.rt .tafel-titel { display: none; }
+.tafel--laden { display: grid; place-items: center; color: #9aa0ab; font-size: 15px; }
+
+/* Code: code links, schema + speelknoppen rechts. */
+@media (min-width: 900px) {
+  .rt .ld-codedeel--naast { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .rt .ld-codedeel--naast .ld-codedeel-zij { position: sticky; top: 0; }
+}
+.rt .ld-codedeel-zij .ld-schema-doek .schema { max-height: 34vh; }
+
+/* Voet: altijd de logische volgende stap. */
+.rt-voet { flex: none; border-top: 1px solid var(--rand); background: color-mix(in oklab, var(--vlak) 94%, transparent); backdrop-filter: blur(10px); padding-bottom: env(safe-area-inset-bottom); }
+.rt-voet-binnen { max-width: 1100px; margin: 0 auto; padding: 10px 24px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; }
+.rt-voet-binnen > :first-child { justify-self: start; }
+.rt-voet-binnen > :last-child { justify-self: end; }
+.rt-voet-waar { display: inline-flex; align-items: center; gap: 8px; color: var(--tekst-3); font-size: 14px; }
+
+/* Smal (iPad staand, telefoon) */
+@media (max-width: 900px) {
+  .rt-missie { grid-template-columns: minmax(0, 1fr); }
+  .rt-voorproef { position: static; }
+  .rt-voet-waar { display: none; }
+  .rt-voet-binnen { grid-template-columns: 1fr 1fr; padding: 10px 16px; }
+  .rt-scherm { padding: 22px 18px 32px; }
+}
+@media (max-width: 700px) {
+  .rt-les-titel { display: none; }
+  .rt-wissel { display: none; }
+  .rt-haltes ol { --stip: 28px; }
+  .rt-haltes button { min-width: 48px; }
+  /* Alleen de naam van de huidige halte; de rest is een stip. */
+  .rt-halte-naam { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .is-nu .rt-halte-naam { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rt-scherm { animation: none; }
+  .rt-haltes ol::after, .rt-halte-stip, .rt-schakel::after { transition: none; }
+}

@@ -1,83 +1,80 @@
-import { Suspense, lazy, useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { KAARTEN, gebruiktIn } from './kaarten'
+import { Lespagina } from './les/Lespagina'
 import { LESSEN } from './lessen'
+import { ga, pad, useRoute, type Route } from './route'
 import { useVoortgang } from './voortgang'
 import { Controleweergave } from './weergave/Controleweergave'
 import { Kaart } from './weergave/Kaart'
+import { Lessenoverzicht } from './weergave/Lessenoverzicht'
 import { Verzameling } from './weergave/Verzameling'
 
-const Bouwtafel = lazy(() => import('./bouwtafel/Bouwtafel'))
-
-type Scherm = { naam: 'bouwtafel' } | { naam: 'onderdelen'; kaart: string | null } | { naam: 'controle' }
-
 export default function App() {
-  const [scherm, setScherm] = useState<Scherm>({ naam: 'bouwtafel' })
-  const [lesId, setLesId] = useState(LESSEN[0].id)
+  const route = useRoute()
   const { voortgang, wijzig } = useVoortgang()
-  const les = LESSEN.find((l) => l.id === lesId)!
-  const kaart = scherm.naam === 'onderdelen' && scherm.kaart ? KAARTEN[scherm.kaart] : undefined
 
+  // Waar kwam je vandaan? Een kaart die je vanuit een les opent, gaat terug naar die les.
+  const vorige = useRef<Route | null>(null)
+  const huidige = useRef<Route>(route)
+  useEffect(() => {
+    if (pad(route) !== pad(huidige.current)) { vorige.current = huidige.current; huidige.current = route }
+    window.scrollTo({ top: 0 })
+  }, [route])
+
+  const kaart = route.naam === 'onderdelen' && route.kaart ? KAARTEN[route.kaart] : undefined
   const kaartSleutel = kaart?.sleutel
   const markeerBegrepen = useCallback(() => {
     if (kaartSleutel) wijzig((v) => (v.begrepen.includes(kaartSleutel) ? v : { ...v, begrepen: [...v.begrepen, kaartSleutel] }))
   }, [kaartSleutel, wijzig])
 
-  const naar = (s: Scherm) => {
-    setScherm(s)
-    window.scrollTo({ top: 0 })
+  // De les vult het hele scherm: eigen kopbalk, geen app-balk.
+  if (route.naam === 'les') {
+    const les = LESSEN.find((l) => l.id === route.id)
+    if (les) return <Lespagina key={les.id} les={les} deel={route.deel} voortgang={voortgang} wijzig={wijzig} />
   }
+
+  const terugNaarLes = vorige.current?.naam === 'les' ? vorige.current : null
+  const werkLes = route.naam === 'werk' ? LESSEN.find((l) => l.id === route.id) ?? LESSEN[0] : null
 
   return (
     <div className="pagina">
       <header className="balk">
-        <div className="merk">
+        <button className="merk merk-knop" onClick={() => ga({ naam: 'overzicht' })}>
           <span className="merk-teken" aria-hidden />
           <span>Stroomlab</span>
-        </div>
+        </button>
         <nav className="segment hoofdnav" aria-label="Hoofdmenu">
-          <button className={scherm.naam === 'bouwtafel' ? 'actief' : ''} onClick={() => naar({ naam: 'bouwtafel' })}>Bouwtafel</button>
-          <button className={scherm.naam === 'onderdelen' ? 'actief' : ''} onClick={() => naar({ naam: 'onderdelen', kaart: null })}>Onderdelen</button>
-          <button className={scherm.naam === 'controle' ? 'actief' : ''} onClick={() => naar({ naam: 'controle' })}>Controleweergave</button>
+          <button className={route.naam === 'overzicht' || route.naam === 'les' ? 'actief' : ''} onClick={() => ga({ naam: 'overzicht' })}>Lessen</button>
+          <button className={route.naam === 'onderdelen' ? 'actief' : ''} onClick={() => ga({ naam: 'onderdelen', kaart: null })}>Onderdelen</button>
         </nav>
-        {scherm.naam !== 'onderdelen' ? (
-          <label className="les-kiezer">
-            <span className="sr-only">Les</span>
-            <select value={lesId} onChange={(e) => setLesId(e.target.value)}>
-              {LESSEN.map((l) => <option key={l.id} value={l.id}>{l.nummer} · {l.titel}{voortgang.gebouwd.includes(l.id) ? ' ✓' : ''}</option>)}
-            </select>
-          </label>
-        ) : <span className="balk-ruimte" />}
+        <span className="balk-ruimte" />
       </header>
 
-      <main className={scherm.naam === 'bouwtafel' ? 'main--breed' : undefined}>
-        {scherm.naam === 'bouwtafel' && (
-          <Suspense fallback={<div className="tafel tafel--laden">Bouwtafel laden…</div>}>
-            <Bouwtafel
-              key={les.id}
-              les={les}
-              verdieping={voortgang.verdieping}
-              onVerdieping={(aan) => wijzig((v) => ({ ...v, verdieping: aan }))}
-              onGebouwd={(id) => wijzig((v) => (v.gebouwd.includes(id) ? v : { ...v, gebouwd: [...v.gebouwd, id] }))}
-            />
-          </Suspense>
+      <main>
+        {(route.naam === 'overzicht' || route.naam === 'les') && (
+          <Lessenoverzicht voortgang={voortgang} onOpen={(id) => ga({ naam: 'les', id, deel: null })} onWerk={() => ga({ naam: 'werk', id: null })} />
         )}
 
-        {scherm.naam === 'controle' && (
+        {werkLes && (
           <>
             <div className="intro">
-              <p className="bovenschrift">Les {les.nummer} · {les.hoofdstuk}</p>
-              <h1>{les.titel}</h1>
+              <p className="bovenschrift">Werkmenu · les {werkLes.nummer}</p>
+              <h1>Controleweergave</h1>
               <p className="intro-tekst">
-                Links het breadboard zoals het bouwbestand het beschrijft, rechts het origineel. Beweeg over een gaatje,
-                draad of onderdeel om te zien wat er elektrisch mee verbonden is.
+                Voor het invoeren van lessen: links het breadboard zoals het bouwbestand het beschrijft, rechts het origineel.
               </p>
+              <div className="segment werk-lessen">
+                {LESSEN.map((l) => (
+                  <button key={l.id} className={l.id === werkLes.id ? 'actief' : ''} onClick={() => ga({ naam: 'werk', id: l.id }, true)}>{l.nummer}</button>
+                ))}
+              </div>
             </div>
-            <Controleweergave key={les.id} les={les} />
+            <Controleweergave key={werkLes.id} les={werkLes} />
           </>
         )}
 
-        {scherm.naam === 'onderdelen' && !kaart && (
-          <Verzameling begrepen={voortgang.begrepen} onOpen={(t) => naar({ naam: 'onderdelen', kaart: t })} />
+        {route.naam === 'onderdelen' && !kaart && (
+          <Verzameling begrepen={voortgang.begrepen} onOpen={(t) => ga({ naam: 'onderdelen', kaart: t })} />
         )}
 
         {kaart && (
@@ -89,7 +86,8 @@ export default function App() {
             begrepen={voortgang.begrepen.includes(kaart.sleutel)}
             onVerdieping={(aan) => wijzig((v) => ({ ...v, verdieping: aan }))}
             onBegrepen={markeerBegrepen}
-            onTerug={() => naar({ naam: 'onderdelen', kaart: null })}
+            terugNaar={terugNaarLes ? `Terug naar les ${LESSEN.find((l) => l.id === (terugNaarLes as { id: string }).id)?.nummer ?? ''}` : 'Verzameling'}
+            onTerug={() => (terugNaarLes ? history.back() : ga({ naam: 'onderdelen', kaart: null }))}
           />
         )}
       </main>

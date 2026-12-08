@@ -1,0 +1,59 @@
+# Plan
+
+*Herijkt 8 december 2026*
+
+Stroomlab is een Nederlandse, interactieve leeromgeving voor de SunFounder ESP32 Starter Kit
+(MicroPython), om samen met een kind van 9 te gebruiken. Speels waar het helpt, professioneel in
+vormgeving. **Het echte bouwen staat centraal**: het scherm geeft uitleg en instructies, het breadboard
+op tafel is het werk.
+
+## Wat er staat
+
+| Bouwsteen | Ontwerp | Stand |
+|---|---|---|
+| Bouwbestand: één bron van waarheid per les, netten en controles berekend | [01](01-bouwbestand.md) | Werkt. Getoetst met LED, knop en chip. |
+| Onderdelenkaarten + verzameling | [02](02-onderdelenkaarten.md) | Werkt. LED, weerstand en 74HC595 uitgewerkt (3 van 31). |
+| Levend schema | [03](03-levend-schema.md) | Werkt. |
+| 3D-bouwtafel | [04](04-bouwtafel.md) | Werkt (v0.2). |
+| Voortgang bewaren | | Werkt, lokaal in de browser. |
+| Lessen | | 3 van de 34: 2.1, 2.4 en 5.1. |
+
+## Wat er schuurt
+
+De bouwstenen zijn sterk, maar ze staan los van elkaar, elk in een eigen tabblad. Een les als geheel
+bestaat nog niet. De code met uitleg per regel, de speelknoppen en de uitdagingen staan al in de
+bouwbestanden, maar je ziet ze nergens. En de controleweergave is een werkscherm voor het invoeren
+van lessen, geen scherm voor de gebruiker.
+
+## Volgorde vanaf nu
+
+1. **Lespagina** die alles samenvoegt: missie, onderdelen, bouwen, snappen (schema), code en verder
+   (uitdagingen). Eén les, één plek. Zie [ontwerpronde 5](05-lespagina.md). *Nu.*
+2. **Lessenoverzicht** als startscherm: alle 34 lessen per hoofdstuk, met voortgang. Een rustige
+   eerste vorm van de spellaag; een wereldkaart kan daar later op voortbouwen. *Nu, eerste opzet.*
+3. **Lessen bijvullen, in blokken.** Pas als de lespagina staat, zodat we niet 31 lessen op een vorm
+   bouwen die nog verandert. Eerst lessen met bekende onderdelen (2.2, 2.3, 3.1, sensoren in 5.x),
+   daarna lessen met losse modules (LCD, ultrasoon, DHT11): die toetsen de open vraag uit ronde 1.
+   Onderdelenkaarten groeien per blok mee.
+4. **Code-lab.** Eerst speelknoppen en kant-en-klare varianten, daarna een AI-assistent die het
+   bouwbestand als context krijgt ([ideeen.md](ideeen.md)). Vraagt eerst een besluit over model,
+   kosten en privacy.
+5. **Code naar het bordje vanuit de browser** (Web Serial), zodat Thonny niet meer nodig is.
+
+## Vaste besluiten
+
+- MicroPython, niet Arduino C++.
+- Bouwbestanden in TypeScript, met typecontrole.
+- Elektriciteit: aan/uit plus een eenvoudig Ohm-model voor de hoeveelheid. Geen echte simulatie.
+- Uitleg altijd in twee dieptes: Simpel (standaard) en Verdieping.
+- Schema in baanvorm, zoals de handleiding.
+- De bouwtafel ondersteunt het echte bouwen en vervangt het niet. Geen digitaal bouwspel.
+- Hoofdapparaat: **iPad liggend naast het breadboard**, bediend door volwassene en kind samen.
+  Laptop en iPad staand moeten ook goed werken.
+
+## Open vragen
+
+- Waar komt de verzameling (eigen scherm of onderdeel van het overzicht)?
+- Schakelaar "laat elektronen zien" in het schema?
+- Lessen met losse modules: past het bouwbestand zonder aanpassing?
+- Code-lab: welk AI-model, waar draait het, wat mag een kind ermee?

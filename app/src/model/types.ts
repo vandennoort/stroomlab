@@ -111,6 +111,8 @@ export interface Speelknop {
   label: string
   bereik: [number, number]
   stap?: number
+  /** Welk getal uit `gedrag` deze knop bijstuurt, zodat de simulatie meeverandert. */
+  gedrag?: 'aan' | 'uit' | 'stapMs'
 }
 
 export interface Code {

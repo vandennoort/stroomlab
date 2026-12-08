@@ -9,6 +9,27 @@ op tafel ligt. De handleiding geeft één bedradingstekening voor alles tegelijk
 stap wat erbij komt, zoek je zelf het juiste gaatje, en zie je aan het eind de stroom door je
 eigen schakeling lopen.
 
+## Koers (bijgesteld 8 december 2026)
+
+> **De bouwtafel ondersteunt het echte bouwen. Hij vervangt het niet.**
+>
+> Het doel is dat je met de echte onderdelen op de echte tafel het fysieke ding bouwt. De 3D-weergave
+> geeft daarvoor de instructies: wat moet er nu, waar precies, en waar moet je op letten. Een stukje
+> simulatie (de stroom zien lopen, röntgen, de knop) is welkom, omdat het helpt snappen hoe het werkt.
+> Maar we maken **geen game waarin je digitaal bouwt**.
+
+Wat dat betekent voor het prototype hieronder:
+
+| In het prototype | Bijsturen naar |
+|---|---|
+| Je "zoekt" het gaatje door erop te klikken; misklikken telt. | De tafel **wijst aan** waar het in het echt moet: het gaatje gloeit en je ziet het onderdeel er al in. Jij steekt het in het echt in het breadboard en drukt op "Zit erin". |
+| Je bouwt alle stappen digitaal af. | Na elke stap vergelijk je je echte bouwsel met het scherm: "Lijkt jouw breadboard hierop?", met de valkuil erbij. |
+| Scorekaart: zelf gevonden, met hint, misklikken. | Weg. De afsluiting is: "Sluit de USB-kabel aan en zet de code erop." |
+| Stroomkraaltjes, röntgen, knop indrukken. | Blijft. Dit is de uitleg: waarom werkt het, en wat moet je zien als je echte bouwsel goed is. |
+
+Het coördinaten lezen (f26, de min-rail) blijft belangrijk, maar dan als hulp bij het echte steken,
+niet als puzzel op het scherm. Deze bijsturing is nog niet in de code doorgevoerd.
+
 ## Het concept in één zin
 
 > Een donker werkpodium met één warme lamp erboven. Jij zoekt het gaatje, het onderdeel valt erin

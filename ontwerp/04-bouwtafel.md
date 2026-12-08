@@ -87,6 +87,7 @@ speeltuinen.
 | **Alles uit code, geen 3D-modelbestanden** | Elk onderdeel zit vanzelf in de juiste gaatjes, past bij elke les en weegt niets. De bovenkant van het breadboard is één canvas-textuur; de pinnamen op het bord ook. |
 | **Donker podium**, ook in licht thema | Gloeiende LEDs en kraaltjes komen alleen tot hun recht op donker. De rest van de app blijft licht. |
 | **Bloom alleen op wat écht licht geeft** | De drempel staat zo dat het witte breadboard niet gloeit; LEDs, kraaltjes en doelringen wel (HDR-kleuren). |
+| **Gedempt licht tijdens de simulatie** | Kraaltjes en LEDs gloeien zacht, niet fel. Je moet tijdens het stromen nog kunnen zien welke draad waar heen gaat. |
 | **Tonen → Zit erin → Check** | Dat is het ritme van echt bouwen: kijken, steken, vergelijken. Het scherm wacht op jou, niet andersom. |
 | **Hologram in echte kleur, op zijn plek** | Je ziet hoe het eruit moet zien (een rode LED, een blauwe draad), niet een abstracte markering. Het ademt zacht, zodat je het verschil met wat er al staat ziet. |
 | **Hele stap in één lijst** | Bij 8 weerstanden zie je alle 16 gaatjes onder elkaar (scrollbaar). Dan kun je ze in het echt één voor één afwerken. |
@@ -108,8 +109,10 @@ speeltuinen.
   staan er nog niet bij.
 - **Echte modellen.** Het ESP32-bord is gestileerd: module, headers, USB en het aan-lampje. Geen
   exacte kopie van het SunFounder-bord.
-- **Draadroutes.** Draden zijn nette bogen, niet de vorm uit de tekening. Bij les 2.4 lopen de
-  bogen over elkaar heen; dat klopt, maar kan rustiger.
+- **Draadroutes.** Draden zijn nette bogen, niet de vorm uit de tekening. Draden die in dezelfde lijn
+  liggen (de acht uitgangen in les 2.4) krijgen elk een eigen baan, een stukje opzij en hoger, zodat
+  ze als een regenboog naast elkaar liggen (`draadBanen` in `ruimte.ts`). Ze kruisen elkaar soms nog
+  wel, net als echte draden, maar gaan niet meer door elkaar heen.
 - **Prestaties op oude tablets.** Schaduwen, bloom en 8 puntlichten draaien vlot op een laptop.
   Een "lichte modus" (zonder bloom en schaduw) is nog niet gebouwd.
 - **Voortgang binnen een les.** Alleen "gebouwd ja/nee" wordt onthouden, niet bij welke stap je was.

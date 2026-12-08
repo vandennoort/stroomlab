@@ -8,7 +8,7 @@ import { aansluitingenVan, brugVan } from '../hardware/onderdelen'
 import { rekenPad } from '../model/elektriciteit'
 import type { Analyse, Net, Stroompad } from '../model/netten'
 import type { Aansluitpunt, Draad, Onderdeel } from '../model/types'
-import { draadLijn, punt3d } from './ruimte'
+import { punt3d } from './ruimte'
 
 /** Hoogte waarop stroom "door een strip" loopt: net boven het oppervlak, zodat je het ziet. */
 const STRIP_Y = 0.12
@@ -22,7 +22,7 @@ export interface StroomLijn {
 type Doorgang = (o: Onderdeel, van: string, naar: string) => Vector3[]
 
 /** Kortste route binnen één net van strip `van` naar strip `naar`, via draden. */
-function routeInNet(net: Net, van: { punt: Aansluitpunt; pos: Vector3 }, naar: { punt: Aansluitpunt; pos: Vector3 }, bordKolom: number): Vector3[] {
+function routeInNet(net: Net, van: { punt: Aansluitpunt; pos: Vector3 }, naar: { punt: Aansluitpunt; pos: Vector3 }, doorgang: Doorgang, bordKolom: number): Vector3[] {
   const draden = [...new Set(net.aansluitingen.filter((a) => a.onderdeel.type === 'draad').map((a) => a.onderdeel as Draad))]
   const start = stripVan(van.punt)
   const doel = stripVan(naar.punt)
@@ -55,8 +55,7 @@ function routeInNet(net: Net, van: { punt: Aansluitpunt; pos: Vector3 }, naar: {
     const a = punt3d(inP, bordKolom)
     const b = punt3d(uitP, bordKolom)
     langsStrip(hier, a)
-    // Net boven op de draad, zodat de kraaltjes eroverheen rollen in plaats van erin te verdwijnen.
-    lijn.push(...draadLijn(a, b).map((p, i, alle) => (i === 0 || i === alle.length - 1 ? p : p.clone().setY(p.y + 0.24))))
+    lijn.push(...doorgang(draad, omgekeerd ? 'naar' : 'van', omgekeerd ? 'van' : 'naar'))
     hier = b
   }
   langsStrip(hier, naar.pos)
@@ -87,7 +86,7 @@ function lijnVoorPad(pad: Stroompad, analyse: Analyse, doorgang: Doorgang, bordK
     const inA = aansl.find((a) => a.sleutel === inSleutel)!
     const uitA = aansl.find((a) => a.sleutel === uitSleutel)!
     const inPos = punt3d(inA.punt, bordKolom)
-    lijn.push(...routeInNet(inNet.net, hier, { punt: inA.punt, pos: inPos }, bordKolom))
+    lijn.push(...routeInNet(inNet.net, hier, { punt: inA.punt, pos: inPos }, doorgang, bordKolom))
     lijn.push(...doorgang(o, inA.naam, uitA.naam))
     hier = { punt: uitA.punt, pos: punt3d(uitA.punt, bordKolom) }
   }
@@ -96,7 +95,7 @@ function lijnVoorPad(pad: Stroompad, analyse: Analyse, doorgang: Doorgang, bordK
   const laatste = pad.stappen[pad.stappen.length - 1]
   if (laatste?.soort === 'net' && laatste.net.bordPinnen.includes('GND')) {
     const gnd: Aansluitpunt = 'esp32:GND'
-    lijn.push(...routeInNet(laatste.net, hier, { punt: gnd, pos: punt3d(gnd, bordKolom) }, bordKolom))
+    lijn.push(...routeInNet(laatste.net, hier, { punt: gnd, pos: punt3d(gnd, bordKolom) }, doorgang, bordKolom))
   }
   return ontdubbel(lijn)
 }

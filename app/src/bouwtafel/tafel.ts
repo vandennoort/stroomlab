@@ -17,7 +17,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import type { Aansluitpunt, Les } from '../model/types'
 import { HEADER_START_KOLOM } from '../weergave/geometrie'
 import { maakBord, maakBreadboard, maakOnderdeel, type BordModel, type BreadboardModel, type OnderdeelModel } from './modellen'
-import { HEADER_TOP, punt3d, zoekPunt } from './ruimte'
+import { HEADER_TOP, draadBanen, punt3d, zoekPunt } from './ruimte'
 import { Spoor, type StroomLijn } from './stroomlijnen'
 
 export interface TafelGebeurtenissen {
@@ -33,7 +33,7 @@ export type Aanzicht = 'schuin' | 'boven' | 'dichtbij' | 'stap'
 const ACCENT = new Color('#2dd4bf')
 const GOED = new Color('#4ade80')
 const FOUT = new Color('#ff5a5f')
-const STROOM = new Color(3.2, 1.9, 0.55) // HDR: gloeit door de bloom
+const STROOM = new Color(2.5, 1.5, 0.45) // net boven de bloomdrempel: een zachte gloed, geen verblinding
 
 const verminderd = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -127,7 +127,7 @@ export class Tafel {
     this.scene.add(this.cursor, this.doelen)
 
     this.deeltjes = new InstancedMesh(
-      new SphereGeometry(0.17, 10, 8),
+      new SphereGeometry(0.13, 10, 8),
       new MeshBasicMaterial({ color: STROOM, toneMapped: false }),
       2400,
     )
@@ -145,7 +145,7 @@ export class Tafel {
 
     this.composer = new EffectComposer(this.renderer)
     this.composer.addPass(new RenderPass(this.scene, this.camera))
-    this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.55, 0.45, 1.6)
+    this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.4, 0.4, 1.6)
     this.composer.addPass(this.bloom)
     this.composer.addPass(new OutputPass())
 
@@ -196,8 +196,9 @@ export class Tafel {
     this.bordKolom = les.bordKolom ?? HEADER_START_KOLOM
     this.bord = maakBord(this.bordKolom)
     this.scene.add(this.bord.groep)
+    const banen = draadBanen(les.onderdelen.filter((o) => o.type === 'draad'), this.bordKolom)
     for (const o of les.onderdelen) {
-      const m = maakOnderdeel(o, this.bordKolom)
+      const m = maakOnderdeel(o, this.bordKolom, banen.get(o.id))
       m.groep.visible = false
       this.onderdelen.set(o.id, m)
       this.laag.add(m.groep)
@@ -567,7 +568,7 @@ export class Tafel {
     const v = new Vector3()
     let n = 0
     for (const { spoor, snelheid } of this.sporen) {
-      const tussen = 1.25
+      const tussen = 1.7
       const aantal = Math.floor(spoor.lengte / tussen)
       for (let i = 0; i < aantal && n < 2400; i++) {
         spoor.punt(i * tussen + this.stroomTijd * snelheid, v)

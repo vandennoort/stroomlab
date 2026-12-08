@@ -152,6 +152,8 @@ export class Repl {
       }
       await this.schrijf(CTRL_D)
       await this.tot('OK', 2500)
+      // Laat zien dat het gelukt is, ook als de code zelf niets print (zoals een knipperlicht).
+      this.events.uitvoer('De code staat op je ESP32 en draait.\n', 'info')
       this.fase = 'uit'
       this.events.status('draait')
       this.verwerk()

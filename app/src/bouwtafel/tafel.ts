@@ -23,7 +23,6 @@ import { Spoor, type StroomLijn } from './stroomlijnen'
 export interface TafelGebeurtenissen {
   /** Aanwijzer boven een gaatje/headerpin of onderdeel (schermcoördinaten binnen het canvas). */
   wijs(doel: { soort: 'punt'; punt: Aansluitpunt } | { soort: 'onderdeel'; id: string } | null, x: number, y: number): void
-  klikPunt(punt: Aansluitpunt): void
   druk(id: string, ingedrukt: boolean): void
   /** De gebruiker draait zelf aan de camera (dan stoppen we met automatisch volgen). */
   zelfGedraaid?(): void
@@ -64,11 +63,11 @@ export class Tafel {
   private cursor: Mesh
   private doelen = new Group()
   private spook: Group | null = null
+  private spookMats: MeshStandardMaterial[] = []
   private deeltjes: InstancedMesh
   private sporen: { spoor: Spoor; snelheid: number }[] = []
   private stroomTijd = 0
   private gedrukt: string | null = null
-  private neer: { x: number; y: number } | null = null
   private huidigWijs = ''
 
   private canvas: HTMLCanvasElement
@@ -203,7 +202,7 @@ export class Tafel {
       this.onderdelen.set(o.id, m)
       this.laag.add(m.groep)
     }
-    this.zetSpook(null)
+    this.zetSpook([])
     this.zetDoelen([], false)
     this.zetGloed([])
     this.zetStroom([], new Map(), false)
@@ -262,23 +261,45 @@ export class Tafel {
     })
   }
 
-  /** Een doorzichtig "hologram" van een onderdeel boven zijn plek. */
-  zetSpook(id: string | null) {
+  /**
+   * Doorzichtige "hologrammen" van onderdelen op hun echte plek: zo moet het er straks in het echt
+   * uitzien. Aanwijsbaar, zodat je kunt zien welk pootje waar hoort.
+   */
+  zetSpook(ids: string[]) {
     if (this.spook) this.scene.remove(this.spook)
     this.spook = null
-    const m = id ? this.onderdelen.get(id) : null
-    if (!m) return
-    const kopie = m.groep.clone(true)
-    const mat = new MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false })
-    kopie.traverse((o) => {
-      if ((o as Mesh).isMesh) { (o as Mesh).material = mat; o.castShadow = false; o.userData = {} }
-      if ((o as { isLight?: boolean }).isLight) o.visible = false
-    })
-    kopie.visible = true
-    kopie.position.set(0, 0, 0)
-    kopie.scale.set(1, 1, 1)
-    this.spook = kopie
-    this.scene.add(kopie)
+    this.spookMats.forEach((m) => m.dispose())
+    this.spookMats = []
+    if (!ids.length) return
+    const groep = new Group()
+    for (const id of ids) {
+      const m = this.onderdelen.get(id)
+      if (!m) continue
+      const kopie = m.groep.clone(true)
+      kopie.traverse((o) => {
+        if ((o as Mesh).isMesh) {
+          // Echte kleuren, half doorzichtig, met een zachte groenblauwe gloed die ademt.
+          const mesh = o as Mesh
+          const mat = (mesh.material as Material).clone() as MeshStandardMaterial
+          mat.transparent = true
+          mat.opacity = 0.55
+          mat.depthWrite = false
+          if (mat.emissive) { mat.emissive.copy(ACCENT); mat.emissiveIntensity = 0.3 }
+          mesh.material = mat
+          this.spookMats.push(mat)
+          o.castShadow = false
+          o.receiveShadow = false
+          o.userData = { spook: id }
+        }
+        if ((o as { isLight?: boolean }).isLight) o.visible = false
+      })
+      kopie.visible = true
+      kopie.position.set(0, 0, 0)
+      kopie.scale.set(1, 1, 1)
+      groep.add(kopie)
+    }
+    this.spook = groep
+    this.scene.add(groep)
   }
 
   /** Pulserende ringen op de gaatjes die je moet zoeken (alleen als `toon`). */
@@ -288,8 +309,8 @@ export class Tafel {
     for (const p of punten) {
       const v = punt3d(p, this.bordKolom)
       const ring = new Mesh(
-        new TorusGeometry(0.62, 0.07, 8, 32).rotateX(Math.PI / 2),
-        new MeshBasicMaterial({ color: new Color(1.4, 3.2, 2.9), transparent: true, toneMapped: false }),
+        new TorusGeometry(0.58, 0.05, 8, 32).rotateX(Math.PI / 2),
+        new MeshBasicMaterial({ color: new Color(0.45, 1.5, 1.35), transparent: true, toneMapped: false }),
       )
       ring.position.set(v.x, v.y + 0.08, v.z)
       this.doelen.add(ring)
@@ -331,11 +352,6 @@ export class Tafel {
     lichaam.opacity = aan ? 0.08 : 1
     boven.opacity = aan ? 0.22 : 1
     lichaam.depthWrite = boven.depthWrite = !aan
-  }
-
-  /** Een korte gekleurde flits op een gaatje (goed of fout geklikt). */
-  flits(punt: Aansluitpunt, soort: 'goed' | 'fout') {
-    this.rimpel(punt3d(punt, this.bordKolom), soort === 'goed' ? GOED : FOUT)
   }
 
   private rimpel(p: Vector3, kleur: Color) {
@@ -440,6 +456,8 @@ export class Tafel {
     const zichtbaar = [...this.onderdelen.values()].filter((m) => m.groep.visible).map((m) => m.groep)
     const hit = this.raycaster.intersectObjects(zichtbaar, true)[0]
     if (hit?.object.userData.onderdeel) return { soort: 'onderdeel', id: hit.object.userData.onderdeel }
+    const spookHit = this.spook ? this.raycaster.intersectObject(this.spook, true)[0] : undefined
+    if (spookHit?.object.userData.spook) return { soort: 'onderdeel', id: spookHit.object.userData.spook }
     const ray = this.raycaster.ray
     for (const [hoogte, isBord] of [[HEADER_TOP, true], [0, false]] as const) {
       if (Math.abs(ray.direction.y) < 1e-4) continue
@@ -467,29 +485,21 @@ export class Tafel {
   }
 
   private bijNeer = (e: PointerEvent) => {
-    this.neer = { x: e.clientX, y: e.clientY }
     this.straal(e)
     const doel = this.raak()
-    if (doel?.soort === 'onderdeel' && this.onderdelen.get(doel.id)?.onderdeel.type === 'knop') {
+    const m = doel?.soort === 'onderdeel' ? this.onderdelen.get(doel.id) : undefined
+    if (doel?.soort === 'onderdeel' && m?.groep.visible && m.onderdeel.type === 'knop') {
       this.gedrukt = doel.id
       this.controls.enabled = false
       this.op.druk(doel.id, true)
     }
   }
 
-  private bijOp = (e: PointerEvent) => {
-    if (this.gedrukt) {
-      this.op.druk(this.gedrukt, false)
-      this.gedrukt = null
-      this.controls.enabled = true
-      return
-    }
-    const n = this.neer
-    this.neer = null
-    if (!n || Math.hypot(e.clientX - n.x, e.clientY - n.y) > 6) return
-    this.straal(e)
-    const doel = this.raak()
-    if (doel?.soort === 'punt') this.op.klikPunt(doel.punt)
+  private bijOp = () => {
+    if (!this.gedrukt) return
+    this.op.druk(this.gedrukt, false)
+    this.gedrukt = null
+    this.controls.enabled = true
   }
 
   private bijWeg = () => {
@@ -544,7 +554,11 @@ export class Tafel {
       r.scale.setScalar(1 + puls * 0.35)
       ;((r as Mesh).material as MeshBasicMaterial).opacity = 0.55 + puls * 0.45
     })
-    if (this.spook) this.spook.position.y = 2.2 + Math.sin(tijd * 2.2) * 0.35
+    const adem = 0.5 + 0.5 * Math.sin(tijd * 3)
+    for (const m of this.spookMats) {
+      m.opacity = 0.4 + 0.3 * adem
+      if (m.emissive) m.emissiveIntensity = 0.15 + 0.45 * adem
+    }
     ;(this.cursor.material as MeshBasicMaterial).opacity = 0.65 + puls * 0.35
 
     // Stroomdeeltjes: kraaltjes met vaste tussenruimte, snelheid volgens de stroom.

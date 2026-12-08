@@ -7,17 +7,21 @@ import { analyseer } from '../model/netten'
 import { tikDuur, toestandVoor, type StroomModus } from '../model/simulatie'
 import type { Aansluitpunt, Les } from '../model/types'
 import * as geluid from './geluid'
-import { aanwijzing, doelenVan, gatenInStrip, omschrijf, puntKort, puntNaam, zoekOnderdeel } from './spel'
+import { gatenInStrip, omschrijf, puntKort, puntNaam, steekplan } from './instructies'
 import { stroomLijnen } from './stroomlijnen'
 import { Tafel, type Aanzicht } from './tafel'
 import './bouwtafel.css'
 
-type Fase = 'zoeken' | 'vallen' | 'geplaatst'
+/**
+ * De bouwtafel ondersteunt het échte bouwen. Per stap:
+ *  - tonen:    hologrammen laten zien waar het hoort; jij steekt het in het echt.
+ *  - vallen:   "Zit erin": de onderdelen vallen op hun plek.
+ *  - controle: lijkt jouw breadboard hierop? Dan door naar de volgende stap.
+ * Daarna: zo hoort het te werken, en zet de code op het echte bordje.
+ */
+type Fase = 'tonen' | 'vallen' | 'controle'
 type Gloed = { punt: Aansluitpunt; kleur: 'accent' | 'goed' | 'fout' }
 interface Wijzer { titel: string; sub?: string }
-interface Score { zelf: number; hints: number; misklik: number }
-
-const NUL: Score = { zelf: 0, hints: 0, misklik: 0 }
 
 function geplaatstTot(les: Les, stap: number, ookHuidige: boolean) {
   const n = ookHuidige ? stap + 1 : stap
@@ -36,11 +40,9 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
 
   const aantal = les.bouwstappen.length
   const [stap, setStap] = useState(0)
-  const [fase, setFase] = useState<Fase>('zoeken')
-  const [gevonden, setGevonden] = useState<Aansluitpunt[]>([])
-  const [hint, setHint] = useState(false)
-  const [melding, setMelding] = useState<{ tekst: string; soort: 'fout' | 'goed' | 'kring' } | null>(null)
-  const [score, setScore] = useState<Score>(NUL)
+  const [fase, setFase] = useState<Fase>('tonen')
+  const [twijfel, setTwijfel] = useState(false)
+  const [melding, setMelding] = useState<string | null>(null)
   const [modus, setModus] = useState<StroomModus>('code')
   const [tik, setTik] = useState(0)
   const [ingedrukt, setIngedrukt] = useState<Set<string>>(() => new Set())
@@ -52,14 +54,15 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
 
   const klaar = stap >= aantal
   const bouwstap = les.bouwstappen[Math.min(stap, aantal - 1)]
-  const zoek = klaar ? undefined : zoekOnderdeel(les, stap)
-  const doelen = useMemo(() => (zoek ? doelenVan(zoek) : []), [zoek])
-  const open = doelen.filter((d) => !gevonden.includes(d.punt))
-  const volgende = open[0]
+  const stapDelen = useMemo(
+    () => (klaar ? [] : bouwstap.plaats.map((id) => les.onderdelen.find((o) => o.id === id)!).filter(Boolean)),
+    [les, bouwstap, klaar],
+  )
+  const stapPunten = useMemo(() => stapDelen.flatMap((o) => steekplan(o).map((s) => s.punt)), [stapDelen])
 
   // ── Wat staat er, en wat stroomt er? ─────────────────────────────────────────
   const geplaatst = useMemo(
-    () => (klaar ? new Set(les.onderdelen.map((o) => o.id)) : geplaatstTot(les, stap, fase === 'geplaatst')),
+    () => (klaar ? new Set(les.onderdelen.map((o) => o.id)) : geplaatstTot(les, stap, fase === 'controle')),
     [les, stap, fase, klaar],
   )
   const deel = useMemo(() => ({ ...les, onderdelen: les.onderdelen.filter((o) => geplaatst.has(o.id)) }), [les, geplaatst])
@@ -79,13 +82,11 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
   // ── De scène ─────────────────────────────────────────────────────────────────
   const handlers = useRef({
     wijs: (() => {}) as (d: Parameters<ConstructorParameters<typeof Tafel>[1]['wijs']>[0], x: number, y: number) => void,
-    klikPunt: (() => {}) as (p: Aansluitpunt) => void,
   })
 
   useEffect(() => {
     const tafel = new Tafel(canvasRef.current!, {
       wijs: (d, x, y) => handlers.current.wijs(d, x, y),
-      klikPunt: (p) => handlers.current.klikPunt(p),
       druk: (id, ja) => {
         if (ja) geluid.klik(-2)
         setIngedrukt((oud) => {
@@ -118,122 +119,92 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
       for (const s of pad.stappen) if (s.soort === 'onderdeel' && s.onderdeel.type === 'led') helder.set(s.onderdeel.id, Math.max(helder.get(s.onderdeel.id) ?? 0, h))
     }
     const lijnen = modus === 'uit' ? [] : stroomLijnen(analyse, (o, van, naar) => tafel.model(o.id)?.doorgang(van, naar) ?? [], les.bordKolom ?? 22)
-    tafel.zetStroom(lijnen, helder, modus !== 'uit' && structuur.stroompaden.length > 0, ingedrukt)
-  }, [analyse, structuur, modus, fase, ingedrukt, les.bordKolom])
+    tafel.zetStroom(lijnen, helder, modus !== 'uit' && kringDicht, ingedrukt)
+  }, [analyse, kringDicht, modus, fase, ingedrukt, les.bordKolom])
 
-  // Kring net gesloten tijdens het bouwen: dat vieren we.
+  // De kring is net dicht: meld dat, want dan kan er in het echt stroom gaan lopen.
   const vorigeKring = useRef(false)
   useEffect(() => {
-    if (kringDicht && !vorigeKring.current && geplaatst.size > 0) {
-      setMelding({ tekst: 'De kring is dicht: er loopt stroom!', soort: 'kring' })
+    if (kringDicht && !vorigeKring.current && geplaatst.size > 0 && !klaar) {
+      setMelding('De kring is dicht: hier gaat straks stroom lopen.')
       geluid.kring()
     }
     vorigeKring.current = kringDicht
-  }, [kringDicht, geplaatst])
+  }, [kringDicht, geplaatst, klaar])
 
   useEffect(() => {
     if (!melding) return
-    const t = setTimeout(() => setMelding(null), melding.soort === 'fout' ? 3200 : 2600)
+    const t = setTimeout(() => setMelding(null), 2800)
     return () => clearTimeout(t)
   }, [melding])
 
-  // Doelringen en hologram als hint.
+  // Tonen: hologrammen op hun plek en ringen om de gaatjes.
   useEffect(() => {
     const tafel = tafelRef.current
     if (!tafel) return
-    const toon = fase === 'zoeken' && hint
-    tafel.zetDoelen(open.map((d) => d.punt), toon)
-    tafel.zetSpook(toon && zoek ? zoek.id : null)
-  }, [open.length, hint, fase, zoek]) // eslint-disable-line react-hooks/exhaustive-deps
+    const toon = fase === 'tonen' && !klaar
+    tafel.zetSpook(toon ? stapDelen.map((o) => o.id) : [])
+    tafel.zetDoelen(toon ? stapPunten : [], toon)
+  }, [fase, klaar, stapDelen, stapPunten])
 
-  // Gloed: gevonden gaatjes groen, aangewezen net in het accent.
-  useEffect(() => {
-    const groen: Gloed[] = fase === 'zoeken' ? gevonden.map((p) => ({ punt: p, kleur: 'goed' })) : []
-    tafelRef.current?.zetGloed([...hoverGloed, ...groen])
-  }, [hoverGloed, gevonden, fase])
+  useEffect(() => { tafelRef.current?.zetGloed(hoverGloed) }, [hoverGloed])
 
   // Camera volgt de stap.
   useEffect(() => {
     const tafel = tafelRef.current
     if (!tafel || !volgen || klaar) return
-    const ids = les.bouwstappen[stap]?.plaats ?? []
-    const midden = tafel.middenVan(ids)
+    const midden = tafel.middenVan(les.bouwstappen[stap]?.plaats ?? [])
     // Eerst de openingsvlucht naar het overzicht, daarna inzoomen op waar je gaat bouwen.
     const t = setTimeout(() => tafel.aanzicht('stap', midden?.setZ(midden.z * 0.6 + 1), 1.3), stap === 0 ? 2300 : 0)
     return () => clearTimeout(t)
-  }, [stap, volgen, klaar, les]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [stap, volgen, klaar, les])
 
   // ── Acties ───────────────────────────────────────────────────────────────────
-  const plaats = useCallback((zelf: boolean) => {
+  const zitErin = useCallback(() => {
     const tafel = tafelRef.current
-    if (!tafel || klaar) return
+    if (!tafel || klaar || fase !== 'tonen') return
     const ids = les.bouwstappen[stap].plaats
     setFase('vallen')
-    setHint(false)
-    tafel.zetDoelen([], false)
-    tafel.zetSpook(null)
+    setTwijfel(false)
     tafel.zetGeplaatst(geplaatstTot(les, stap, false))
-    tafel.laatVallen(ids, (_, i) => geluid.klik(i % 5), () => {
-      setFase('geplaatst')
-      geluid.goed()
-      if (zelf) setMelding({ tekst: ids.length > 1 ? `Goed zo! En de andere ${ids.length - 1} erbij.` : 'Goed zo, hij zit!', soort: 'goed' })
-    })
-  }, [les, stap, klaar])
+    tafel.laatVallen(ids, (_, i) => geluid.klik(i % 5), () => { setFase('controle'); geluid.goed() })
+  }, [les, stap, klaar, fase])
 
   const naarStap = useCallback((i: number) => {
     const tafel = tafelRef.current
     if (!tafel) return
     const doel = Math.max(0, Math.min(aantal, i))
     setStap(doel)
-    setFase('zoeken')
-    setGevonden([])
-    setHint(false)
+    setFase('tonen')
+    setTwijfel(false)
     setVolgen(true)
-    tafel.zetDoelen([], false)
-    tafel.zetSpook(null)
     if (doel >= aantal) {
       tafel.zetGeplaatst(new Set(les.onderdelen.map((o) => o.id)))
       tafel.passend(les.onderdelen.map((o) => o.id))
     } else tafel.zetGeplaatst(geplaatstTot(les, doel, false))
   }, [aantal, les])
 
+  /** Terug naar "tonen" van deze stap: de onderdelen gaan er weer uit. */
+  const nogNiet = useCallback(() => {
+    tafelRef.current?.zetGeplaatst(geplaatstTot(les, stap, false))
+    setFase('tonen')
+    setTwijfel(true)
+  }, [les, stap])
+
   const volgendeStap = useCallback(() => {
+    setTwijfel(false)
     if (stap + 1 >= aantal) {
       setStap(aantal)
-      setFase('geplaatst')
+      setFase('controle')
       onGebouwd(les.id)
-      const tafel = tafelRef.current
-      tafel?.passend(les.onderdelen.map((o) => o.id), 1.6)
+      tafelRef.current?.passend(les.onderdelen.map((o) => o.id), 1.6)
       setModus('code')
       setTik(0)
       return
     }
     setStap(stap + 1)
-    setFase('zoeken')
-    setGevonden([])
-    setHint(false)
+    setFase('tonen')
   }, [stap, aantal, les, onGebouwd])
-
-  const klikPunt = (p: Aansluitpunt) => {
-    const tafel = tafelRef.current
-    if (!tafel || fase !== 'zoeken' || !volgende) return
-    if (open.some((d) => d.punt === p)) {
-      tafel.flits(p, 'goed')
-      geluid.klik(gevonden.length + 2)
-      const nu = [...gevonden, p]
-      setGevonden(nu)
-      if (nu.length >= doelen.length) {
-        setScore((s) => ({ ...s, zelf: s.zelf + (hint ? 0 : 1), hints: s.hints + (hint ? 1 : 0) }))
-        setTimeout(() => plaats(true), 160)
-      }
-      return
-    }
-    if (gevonden.includes(p)) return
-    tafel.flits(p, 'fout')
-    geluid.fout()
-    setScore((s) => ({ ...s, misklik: s.misklik + 1 }))
-    setMelding({ tekst: aanwijzing(p, volgende.punt), soort: 'fout' })
-  }
 
   const wijs: typeof handlers.current.wijs = (d, x, y) => {
     const el = wijzerRef.current
@@ -241,41 +212,48 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
     if (!d) { setWijzer(null); setHoverGloed([]); return }
     if (d.soort === 'punt') {
       const bezet = structuur.netten.flatMap((n) => n.aansluitingen).filter((a) => a.punt === d.punt)
+      const komt = stapDelen.flatMap((o) => steekplan(o).filter((s) => s.punt === d.punt).map((s) => `${omschrijf(o)}, ${s.wat}`))
       const strip = stripVan(d.punt)
       const buren = gatenInStrip(strip).filter((q) => q !== d.punt)
       setWijzer({
         titel: puntKort(d.punt),
         sub: bezet.length
           ? `Hier zit: ${bezet.map((a) => `${omschrijf(a.onderdeel)} (${a.naam})`).join(', ')}`
+          : komt.length && fase === 'tonen' ? `Hier komt: ${komt.join(', ')}`
           : d.punt.startsWith('esp32:') ? 'Pin op het uitbreidingsbord' : buren.length > 20 ? 'Rail: de hele rij hangt aan elkaar' : `Verbonden met ${buren.length} gaatjes in deze kolom`,
       })
       setHoverGloed(gatenInStrip(strip).map((q) => ({ punt: q, kleur: 'accent' })))
       return
     }
-    const o = deel.onderdelen.find((x) => x.id === d.id)
+    const o = les.onderdelen.find((x) => x.id === d.id)
     if (!o) return
-    const punten = aansluitingenVan(o).map((a) => a.punt)
+    const plan = steekplan(o)
     setWijzer({
       titel: omschrijf(o),
-      sub: o.type === 'knop' ? 'Houd ingedrukt om te drukken' : o.type === 'chip' ? `Pin 1 in ${o.pin1}` : punten.map(puntKort).join(' → '),
+      sub: o.type === 'knop' && geplaatst.has(o.id) ? 'Houd ingedrukt om te drukken'
+        : plan.map((s) => (s.wat === 'pootje' || s.wat === 'eind' ? puntKort(s.punt) : `${s.wat}: ${puntKort(s.punt)}`)).join(' · '),
     })
-    const netten = structuur.nettenVanOnderdeel.get(o.id) ?? []
-    setHoverGloed(netten.flatMap((n) => [...n.strips].flatMap((s) => gatenInStrip(s))).map((q) => ({ punt: q, kleur: 'accent' })))
+    const netten = geplaatst.has(o.id) ? structuur.nettenVanOnderdeel.get(o.id) ?? [] : []
+    const punten = netten.length ? netten.flatMap((n) => [...n.strips].flatMap((s) => gatenInStrip(s))) : aansluitingenVan(o).map((a) => a.punt)
+    setHoverGloed(punten.map((q) => ({ punt: q, kleur: 'accent' })))
   }
 
-  useEffect(() => { handlers.current = { wijs, klikPunt } })
+  useEffect(() => { handlers.current = { wijs } })
 
-  // Toetsenbord: pijl rechts = volgende, h = hint, r = röntgen.
+  // Toetsenbord: Enter/→ = verder, ← = terug, r = röntgen.
   useEffect(() => {
     const op = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, select, textarea')) return
-      if ((e.key === 'ArrowRight' || e.key === 'Enter') && fase === 'geplaatst' && !klaar) { e.preventDefault(); volgendeStap() }
-      if (e.key === 'h' && fase === 'zoeken' && !klaar) setHint(true)
+      if ((e.target as HTMLElement).closest('input, select, textarea, button')) return
+      if (e.key === 'ArrowRight' || e.key === 'Enter') {
+        if (fase === 'tonen' && !klaar) { e.preventDefault(); zitErin() }
+        else if (fase === 'controle' && !klaar) { e.preventDefault(); volgendeStap() }
+      }
+      if (e.key === 'ArrowLeft' && stap > 0) naarStap(stap - 1)
       if (e.key === 'r') setRontgen((r) => !r)
     }
     addEventListener('keydown', op)
     return () => removeEventListener('keydown', op)
-  }, [fase, klaar, volgendeStap])
+  }, [fase, klaar, stap, zitErin, volgendeStap, naarStap])
 
   const camera = (a: Aanzicht) => {
     setVolgen(false)
@@ -288,6 +266,25 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
   // ── Weergave ─────────────────────────────────────────────────────────────────
   const uitleg = verdieping && bouwstap?.verdieping ? bouwstap.verdieping : bouwstap?.simpel
   const heeftKnop = les.onderdelen.some((o) => o.type === 'knop')
+  const veel = stapDelen.length > 4
+
+  const steeklijst = (
+    <ul className={`steeklijst${veel ? ' steeklijst--veel' : ''}${fase === 'controle' ? ' steeklijst--check' : ''}`}>
+      {stapDelen.map((o) => (
+        <li key={o.id}>
+          <span className="steek-naam">{omschrijf(o)}</span>
+          <span className="steek-gaten">
+            {steekplan(o).map((s, i) => (
+              <span key={i} className="steek-gat" title={`${s.wat}: ${puntNaam(s.punt)}`}>
+                {o.type === 'led' && <i className="steek-wat">{s.wat.startsWith('lange') ? '+' : '−'}</i>}
+                {puntKort(s.punt)}
+              </span>
+            ))}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
 
   return (
     <div className="tafel">
@@ -315,8 +312,8 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
             )
           })}
           <li>
-            <button className={`stip-knop vlag ${klaar ? 'nu' : 'later'}`} onClick={() => naarStap(aantal)} title="Klaar: alles staat erin">
-              <span className="sr-only">Klaar</span>
+            <button className={`stip-knop vlag ${klaar ? 'nu' : 'later'}`} onClick={() => naarStap(aantal)} title="Klaar: code erop">
+              <span className="sr-only">Klaar: code erop</span>
             </button>
           </li>
         </ol>
@@ -324,7 +321,7 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
 
       <div className="tafel-gereedschap" role="toolbar" aria-label="Weergave">
         <div className="glas-segment">
-          {([['schuin', 'Overzicht'], ['boven', 'Boven'], ['dichtbij', 'Dichtbij']] as const).map(([a, t]) => (
+          {([['schuin', 'Overzicht'], ['boven', 'Zoals de tekening'], ['dichtbij', 'Dichtbij']] as const).map(([a, t]) => (
             <button key={a} onClick={() => camera(a)}>{t}</button>
           ))}
         </div>
@@ -340,57 +337,74 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
       </div>
 
       {/* Onder links: de bouwkaart */}
-      <section className={`bouwkaart${fase === 'geplaatst' && !klaar ? ' bouwkaart--af' : ''}`} aria-live="polite">
-        {!klaar ? (
+      <section key={`${stap}-${fase === 'controle' ? 'c' : 't'}`} className={`bouwkaart${fase === 'controle' && !klaar ? ' bouwkaart--af' : ''}`} aria-live="polite">
+        {!klaar && fase !== 'controle' && (
           <>
-            <p className="bouwkaart-boven">Stap {stap + 1} van {aantal}</p>
+            <p className="bouwkaart-boven">Stap {stap + 1} van {aantal} · bouw mee</p>
             <h2>{bouwstap.titel}</h2>
-            {fase === 'zoeken' && volgende && (
-              <div className="zoekopdracht">
-                <span className="zoek-label">Zoek</span>
-                <span className="zoek-gat">{puntKort(volgende.punt)}</span>
-                <span className="zoek-wat">voor {volgende.wat}{zoek && les.bouwstappen[stap].plaats.length > 1 ? ` van ${omschrijf(zoek).toLowerCase()}` : ''}</span>
-                {doelen.length > 1 && (
-                  <span className="zoek-teller" aria-label={`${gevonden.length} van ${doelen.length} gevonden`}>
-                    {doelen.map((d) => <i key={d.punt} className={gevonden.includes(d.punt) ? 'ja' : ''} />)}
-                  </span>
-                )}
-              </div>
-            )}
+            {steeklijst}
             <p className="bouwkaart-tekst">{uitleg}</p>
-            {bouwstap.valkuil && fase !== 'zoeken' && <p className="bouwkaart-valkuil"><b>Let op</b> {bouwstap.valkuil}</p>}
+            {bouwstap.valkuil && <p className="bouwkaart-valkuil"><b>Let op</b> {bouwstap.valkuil}</p>}
+            {twijfel && (
+              <p className="bouwkaart-hulp">
+                Vergelijk gaatje voor gaatje: wijs een gaatje of het hologram aan om te zien wat erin hoort.
+                Kijk met <b>Zoals de tekening</b> recht van boven, net als in de handleiding.
+              </p>
+            )}
             <div className="bouwkaart-knoppen">
-              {fase === 'zoeken' && (
-                <>
-                  <button className="knop-zacht" onClick={() => setHint(true)} disabled={hint}>{hint ? 'Kijk naar de ringen' : 'Hint'}</button>
-                  <button className="knop-zacht" onClick={() => { setScore((s) => ({ ...s, hints: s.hints + 1 })); plaats(false) }}>Plaats voor mij</button>
-                </>
-              )}
-              {fase === 'vallen' && <span className="knop-wacht">Even plaatsen…</span>}
-              {fase === 'geplaatst' && (
-                <button className="knop-vol" onClick={volgendeStap} autoFocus>
-                  {stap + 1 >= aantal ? 'Klaar! Zet de stroom aan' : 'Volgende stap'} <span aria-hidden>→</span>
-                </button>
-              )}
+              {stap > 0 && <button className="knop-zacht" onClick={() => naarStap(stap - 1)}>← Vorige</button>}
+              <button className="knop-vol" onClick={zitErin} disabled={fase === 'vallen'}>
+                {fase === 'vallen' ? 'Even kijken…' : veel ? `Ze zitten erin (${stapDelen.length})` : 'Zit erin'} <span aria-hidden>✓</span>
+              </button>
             </div>
           </>
-        ) : (
+        )}
+
+        {!klaar && fase === 'controle' && (
+          <>
+            <p className="bouwkaart-boven">Stap {stap + 1} van {aantal} · check</p>
+            <h2>Lijkt jouw breadboard hierop?</h2>
+            {steeklijst}
+            <p className="bouwkaart-tekst">
+              Leg je bouwsel naast het scherm en loop de gaatjes hierboven langs.
+              {bouwstap.valkuil ? ` ${bouwstap.valkuil}` : ''}
+            </p>
+            <div className="bouwkaart-knoppen">
+              <button className="knop-zacht" onClick={nogNiet}>Nee, nog niet</button>
+              <button className="knop-vol" onClick={volgendeStap} autoFocus>
+                {stap + 1 >= aantal ? 'Ja, alles zit erin' : 'Ja, volgende stap'} <span aria-hidden>→</span>
+              </button>
+            </div>
+          </>
+        )}
+
+        {klaar && (
           <BorderBeam size="sm" duration={3.2} strength={0.9}>
             <div className="klaar-kaart">
-              <p className="bouwkaart-boven">Gebouwd</p>
-              <h2>{les.titel} staat erin</h2>
-              <p className="bouwkaart-tekst">{verdieping && les.verwachting.verdieping ? les.verwachting.verdieping : les.verwachting.simpel}</p>
-              <dl className="klaar-cijfers">
-                <div><dt>Zelf gevonden</dt><dd>{score.zelf}</dd></div>
-                <div><dt>Met hint</dt><dd>{score.hints}</dd></div>
-                <div><dt>Misklikken</dt><dd>{score.misklik}</dd></div>
-              </dl>
-              <p className="klaar-tip">
-                {heeftKnop ? 'Houd de knop ingedrukt en kijk wat er gebeurt. ' : ''}
-                Wijs een onderdeel aan om te zien wat ermee verbonden is, of zet Röntgen aan.
+              <p className="bouwkaart-boven">Gebouwd · nu het echte werk</p>
+              <h2>Zet de code op je ESP32</h2>
+              <ol className="klaar-stappen">
+                <li>Sluit het bordje met de USB-kabel aan op de computer.</li>
+                <li>Open <b>Thonny</b> en kies rechtsonder <b>MicroPython (ESP32)</b>.</li>
+                <li>Open <code>{les.code.bestand}</code> en druk op <b>Run ▶</b>.</li>
+              </ol>
+              <p className="bouwkaart-tekst">
+                <b>Zo hoort het te werken:</b> {verdieping && les.verwachting.verdieping ? les.verwachting.verdieping : les.verwachting.simpel}
+                {heeftKnop ? ' Probeer het hier ook: houd de 3D-knop ingedrukt.' : ''}
               </p>
+              {les.probleemoplossing.length > 0 && (
+                <details className="klaar-hulp">
+                  <summary>Werkt het niet?</summary>
+                  {les.probleemoplossing.map((p) => (
+                    <div key={p.symptoom}>
+                      <p>{p.symptoom}</p>
+                      <ul>{p.controleer.map((c) => <li key={c}>{c}</li>)}</ul>
+                    </div>
+                  ))}
+                </details>
+              )}
               <div className="bouwkaart-knoppen">
-                <button className="knop-zacht" onClick={() => naarStap(0)}>Opnieuw bouwen</button>
+                <button className="knop-zacht" onClick={() => naarStap(0)}>Stappen opnieuw bekijken</button>
               </div>
             </div>
           </BorderBeam>
@@ -409,10 +423,7 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
         </div>
       </div>
 
-      {melding && <div key={melding.tekst} className={`tafel-melding ${melding.soort}`} role="status">{melding.tekst}</div>}
-
-      {/* Onzichtbaar maar voorleesbaar: wat je zoekt */}
-      <p className="sr-only" aria-live="polite">{fase === 'zoeken' && volgende ? `Zoek ${puntNaam(volgende.punt)} voor ${volgende.wat}` : ''}</p>
+      {melding && <div key={melding} className="tafel-melding kring" role="status">{melding}</div>}
     </div>
   )
 }

@@ -185,7 +185,7 @@ for i in range(16):
       },
       { regels: [34, 35, 36], simpel: 'Stuur het getal naar de chip, laat het zien in Thonny, en wacht 0,2 seconde.' },
     ],
-    speelknoppen: [{ regel: 36, waarde: 200, label: 'Wachttijd (ms)', bereik: [20, 1000], stap: 10 }],
+    speelknoppen: [{ regel: 36, waarde: 200, label: 'Wachttijd (ms)', bereik: [20, 1000], stap: 10, gedrag: 'stapMs' }],
   },
 
   gedrag: { soort: 'patroon', chip: 'ic1', waarden: [1, 3, 7, 15, 31, 63, 127, 255, 254, 252, 248, 240, 224, 192, 128, 0], stapMs: 200 },

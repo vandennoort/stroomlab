@@ -5,8 +5,9 @@ import { stripVan } from '../hardware/breadboard'
 import { aansluitingenVan } from '../hardware/onderdelen'
 import { helderheid, rekenPad } from '../model/elektriciteit'
 import { analyseer } from '../model/netten'
-import { tikDuur, toestandVoor, type StroomModus } from '../model/simulatie'
+import { toestandVoor } from '../model/simulatie'
 import type { Aansluitpunt, Les } from '../model/types'
+import type { LesStaat } from '../les/staat'
 import * as geluid from './geluid'
 import { gatenInStrip, omschrijf, puntKort, puntNaam, steekplan } from './instructies'
 import { stroomLijnen } from './stroomlijnen'
@@ -20,7 +21,6 @@ import './bouwtafel.css'
  *  - controle: lijkt jouw breadboard hierop? Dan door naar de volgende stap.
  * Daarna: zo hoort het te werken, en zet de code op het echte bordje.
  */
-type Fase = 'tonen' | 'vallen' | 'controle'
 type Gloed = { punt: Aansluitpunt; kleur: 'accent' | 'goed' | 'fout' }
 interface Wijzer { titel: string; sub?: string }
 
@@ -29,24 +29,24 @@ function geplaatstTot(les: Les, stap: number, ookHuidige: boolean) {
   return new Set(les.bouwstappen.slice(0, n).flatMap((s) => s.plaats))
 }
 
-export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: {
-  les: Les
+export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, naKlaar }: {
+  /** Gedeelde staat van de les (stroom, knoppen, bouwstap), zodat schema en code meedoen. */
+  staat: LesStaat
   verdieping: boolean
-  onVerdieping(aan: boolean): void
+  /** Zonder: geen eigen Verdieping-knop (de lespagina heeft er een). */
+  onVerdieping?(aan: boolean): void
   onGebouwd(lesId: string): void
+  /** In de lespagina: na het bouwen door naar een volgend deel in plaats van de Thonny-stappen hier. */
+  naKlaar?: { label: string; actie(): void }
 }) {
+  const { les, modus, tik, ingedrukt, stap, fase } = staat
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wijzerRef = useRef<HTMLDivElement>(null)
   const tafelRef = useRef<Tafel | null>(null)
 
   const aantal = les.bouwstappen.length
-  const [stap, setStap] = useState(0)
-  const [fase, setFase] = useState<Fase>('tonen')
   const [twijfel, setTwijfel] = useState(false)
   const [melding, setMelding] = useState<string | null>(null)
-  const [modus, setModus] = useState<StroomModus>('code')
-  const [tik, setTik] = useState(0)
-  const [ingedrukt, setIngedrukt] = useState<Set<string>>(() => new Set())
   const [rontgen, setRontgen] = useState(false)
   const [geluidAan, setGeluidAan] = useState(true)
   const [wijzer, setWijzer] = useState<Wijzer | null>(null)
@@ -77,17 +77,10 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
   const structuur = useMemo(() => analyseer(deel), [deel])
   const kringDicht = structuur.stroompaden.length > 0
 
-  useEffect(() => {
-    if (modus !== 'code') return
-    const duur = tikDuur(les, tik)
-    if (duur === null) return
-    const t = setTimeout(() => setTik((n) => n + 1), duur)
-    return () => clearTimeout(t)
-  }, [les, modus, tik])
-
   // ── De scène ─────────────────────────────────────────────────────────────────
   const handlers = useRef({
     wijs: (() => {}) as (d: Parameters<ConstructorParameters<typeof Tafel>[1]['wijs']>[0], x: number, y: number) => void,
+    druk: staat.druk,
   })
 
   useEffect(() => {
@@ -95,19 +88,19 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
       wijs: (d, x, y) => handlers.current.wijs(d, x, y),
       druk: (id, ja) => {
         if (ja) geluid.klik(-2)
-        setIngedrukt((oud) => {
-          const nieuw = new Set(oud)
-          if (ja) nieuw.add(id)
-          else nieuw.delete(id)
-          return nieuw
-        })
+        handlers.current.druk(id, ja)
       },
       zelfGedraaid: () => setVolgen(false),
     })
     tafelRef.current = tafel
     // Een andere les geeft een nieuwe Bouwtafel (key in App), dus de les ligt hier vast.
     tafel.zetLes(les)
-    tafel.intro()
+    // Kom je terug in een les waar je al aan bouwde, dan staat alles er meteen weer.
+    if (stap > 0 || fase !== 'tonen') {
+      const al = stap >= aantal ? new Set(les.onderdelen.map((o) => o.id)) : geplaatstTot(les, stap, fase !== 'tonen')
+      tafel.zetGeplaatst(al)
+      if (stap >= aantal) tafel.passend([...al], 0.01)
+    } else tafel.intro()
     if (import.meta.env.DEV) Object.assign(window, { __tafel: tafel })
     return () => { tafel.dispose(); tafelRef.current = null }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -153,7 +146,18 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
     tafel.zetDoelen(toon ? stapPunten : [], toon)
   }, [fase, heel, stapDelen, stapPunten])
 
-  useEffect(() => { tafelRef.current?.zetGloed(hoverGloed) }, [hoverGloed])
+  // Wat er oplicht omdat je in de code naar een regel kijkt (een pin, of het hele stroompad).
+  const codeGloed = useMemo<Gloed[]>(() => {
+    const u = staat.uitgelicht
+    if (!u) return []
+    const punten = new Set<Aansluitpunt>(u.pinnen)
+    if (u.stroompad) {
+      for (const pad of analyseer(les, toestandVoor(les, 'aan', 0, new Set())).stroompaden)
+        for (const st of pad.stappen) if (st.soort === 'net') for (const strip of st.net.strips) for (const g of gatenInStrip(strip)) punten.add(g)
+    }
+    return [...punten].map((punt) => ({ punt, kleur: 'goed' as const }))
+  }, [staat.uitgelicht, les])
+  useEffect(() => { tafelRef.current?.zetGloed([...codeGloed, ...hoverGloed]) }, [hoverGloed, codeGloed])
 
   // Camera volgt de stap.
   useEffect(() => {
@@ -170,18 +174,17 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
     const tafel = tafelRef.current
     if (!tafel || klaar || fase !== 'tonen') return
     const ids = les.bouwstappen[stap].plaats
-    setFase('vallen')
+    staat.zetBouw(stap, 'vallen')
     setTwijfel(false)
     tafel.zetGeplaatst(geplaatstTot(les, stap, false))
-    tafel.laatVallen(ids, (_, i) => geluid.klik(i % 5), () => { setFase('controle'); geluid.goed() })
-  }, [les, stap, klaar, fase])
+    tafel.laatVallen(ids, (_, i) => geluid.klik(i % 5), () => { staat.zetBouw(stap, 'controle'); geluid.goed() })
+  }, [les, stap, klaar, fase, staat])
 
   const naarStap = useCallback((i: number) => {
     const tafel = tafelRef.current
     if (!tafel) return
     const doel = Math.max(0, Math.min(aantal, i))
-    setStap(doel)
-    setFase('tonen')
+    staat.zetBouw(doel, 'tonen')
     setTwijfel(false)
     setVolgen(true)
     setVooruitblik(false)
@@ -189,14 +192,14 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
       tafel.zetGeplaatst(new Set(les.onderdelen.map((o) => o.id)))
       tafel.passend(les.onderdelen.map((o) => o.id))
     } else tafel.zetGeplaatst(geplaatstTot(les, doel, false))
-  }, [aantal, les])
+  }, [aantal, les, staat])
 
   /** Terug naar "tonen" van deze stap: de onderdelen gaan er weer uit. */
   const nogNiet = useCallback(() => {
     tafelRef.current?.zetGeplaatst(geplaatstTot(les, stap, false))
-    setFase('tonen')
+    staat.zetBouw(stap, 'tonen')
     setTwijfel(true)
-  }, [les, stap])
+  }, [les, stap, staat])
 
   /** Hele bord aan/uit. Je stap en wat er al staat blijven bewaard. */
   const wisselVooruitblik = useCallback(() => {
@@ -219,17 +222,14 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
   const volgendeStap = useCallback(() => {
     setTwijfel(false)
     if (stap + 1 >= aantal) {
-      setStap(aantal)
-      setFase('controle')
+      staat.zetBouw(aantal, 'controle')
       onGebouwd(les.id)
       tafelRef.current?.passend(les.onderdelen.map((o) => o.id), 1.6)
-      setModus('code')
-      setTik(0)
+      staat.zetModus('code')
       return
     }
-    setStap(stap + 1)
-    setFase('tonen')
-  }, [stap, aantal, les, onGebouwd])
+    staat.zetBouw(stap + 1, 'tonen')
+  }, [stap, aantal, les, onGebouwd, staat])
 
   const wijs: typeof handlers.current.wijs = (d, x, y) => {
     const el = wijzerRef.current
@@ -263,7 +263,7 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
     setHoverGloed(punten.map((q) => ({ punt: q, kleur: 'accent' })))
   }
 
-  useEffect(() => { handlers.current = { wijs } })
+  useEffect(() => { handlers.current = { wijs, druk: staat.druk } })
 
   // Toetsenbord: Enter/→ = verder, ← = terug, r = röntgen, h = hele bord.
   useEffect(() => {
@@ -365,9 +365,11 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
         <button className={`glas-knop${rontgen ? ' aan' : ''}`} aria-pressed={rontgen} onClick={() => setRontgen(!rontgen)} title="Röntgen (R): kijk in het breadboard">
           Röntgen
         </button>
-        <button className={`glas-knop${verdieping ? ' aan' : ''}`} aria-pressed={verdieping} onClick={() => onVerdieping(!verdieping)}>
-          Verdieping
-        </button>
+        {onVerdieping && (
+          <button className={`glas-knop${verdieping ? ' aan' : ''}`} aria-pressed={verdieping} onClick={() => onVerdieping(!verdieping)}>
+            Verdieping
+          </button>
+        )}
         <button className={`glas-knop icoon${geluidAan ? ' aan' : ''}`} aria-pressed={geluidAan} onClick={() => setGeluidAan(!geluidAan)} title="Geluid">
           {geluidAan ? '♪' : '–'}<span className="sr-only">Geluid</span>
         </button>
@@ -435,12 +437,12 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
           <BorderBeam size="sm" duration={3.2} strength={0.9}>
             <div className="klaar-kaart">
               <p className="bouwkaart-boven">Gebouwd · nu het echte werk</p>
-              <h2>Zet de code op je ESP32</h2>
-              <ol className="klaar-stappen">
+              <h2>{naKlaar ? 'Klaar! Zo hoort het te werken' : 'Zet de code op je ESP32'}</h2>
+              {!naKlaar && <ol className="klaar-stappen">
                 <li>Sluit het bordje met de USB-kabel aan op de computer.</li>
                 <li>Open <b>Thonny</b> en kies rechtsonder <b>MicroPython (ESP32)</b>.</li>
                 <li>Open <code>{les.code.bestand}</code> en druk op <b>Run ▶</b>.</li>
-              </ol>
+              </ol>}
               <p className="bouwkaart-tekst">
                 <b>Zo hoort het te werken:</b> {verdieping && les.verwachting.verdieping ? les.verwachting.verdieping : les.verwachting.simpel}
                 {heeftKnop ? ' Probeer het hier ook: houd de 3D-knop ingedrukt.' : ''}
@@ -458,6 +460,7 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
               )}
               <div className="bouwkaart-knoppen">
                 <button className="knop-zacht" onClick={() => naarStap(0)}>Stappen opnieuw bekijken</button>
+                {naKlaar && <button className="knop-vol" onClick={naKlaar.actie}>{naKlaar.label} <span aria-hidden>→</span></button>}
               </div>
             </div>
           </BorderBeam>
@@ -469,7 +472,7 @@ export default function Bouwtafel({ les, verdieping, onVerdieping, onGebouwd }: 
         <div className={`kring-pil${kringDicht ? ' dicht' : ''}`}><span className="stip" />{kringDicht ? 'Kring gesloten' : 'Kring nog open'}</div>
         <div className="glas-segment" role="radiogroup" aria-label="Stroom">
           {(['uit', 'aan', 'code'] as const).map((m) => (
-            <button key={m} role="radio" aria-checked={modus === m} className={modus === m ? 'actief' : ''} onClick={() => { setModus(m); setTik(0) }}>
+            <button key={m} role="radio" aria-checked={modus === m} className={modus === m ? 'actief' : ''} onClick={() => staat.zetModus(m)}>
               {m === 'uit' ? 'Uit' : m === 'aan' ? 'Aan' : 'Zoals de code'}
             </button>
           ))}

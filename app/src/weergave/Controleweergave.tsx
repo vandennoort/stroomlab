@@ -23,7 +23,7 @@ function lesTotStap(les: Les, stap: number): Les {
   return { ...les, bouwstappen: stappen, onderdelen: les.onderdelen.filter((o) => ids.has(o.id)) }
 }
 
-function omschrijf(o: Onderdeel) {
+export function omschrijf(o: Onderdeel) {
   switch (o.type) {
     case 'led': return `LED, ${o.kleur}`
     case 'weerstand': return `Weerstand, ${formatOhm(o.ohm)}`
@@ -205,7 +205,7 @@ export function Controleweergave({ les }: { les: Les }) {
 }
 
 /** Eén regel onder het schema: wat wijs je aan, en waarom zit het daar? */
-function SchemaUitleg({ les, analyse, markering, stroom, kringGesloten, verdieping, heeftKnop }: {
+export function SchemaUitleg({ les, analyse, markering, stroom, kringGesloten, verdieping, heeftKnop }: {
   les: Les; analyse: ReturnType<typeof analyseer>; markering: Markering; stroom: boolean; kringGesloten: boolean; verdieping: boolean; heeftKnop: boolean
 }) {
   const onderdeel = les.onderdelen.find((o) => o.id === markering.onderdeel)

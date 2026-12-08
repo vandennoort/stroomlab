@@ -18,9 +18,11 @@ interface Props {
   onVerdieping: (aan: boolean) => void
   onBegrepen: () => void
   onTerug: () => void
+  /** Tekst op de terugknop. */
+  terugNaar?: string
 }
 
-export function Kaart({ kaart, lessen, verdieping, begrepen, onVerdieping, onBegrepen, onTerug }: Props) {
+export function Kaart({ kaart, lessen, verdieping, begrepen, onVerdieping, onBegrepen, onTerug, terugNaar = 'Verzameling' }: Props) {
   const Speeltuin = SPEELTUINEN[kaart.sleutel]
   const Tekening = TEKENINGEN[kaart.sleutel]
   const [punt, setPunt] = useState<string | null>(kaart.herkennen[0]?.id ?? null)
@@ -28,7 +30,7 @@ export function Kaart({ kaart, lessen, verdieping, begrepen, onVerdieping, onBeg
 
   return (
     <article className="onderdeelkaart">
-      <button className="terug" onClick={onTerug}><span aria-hidden>←</span> Verzameling</button>
+      <button className="terug" onClick={onTerug}><span aria-hidden>←</span> {terugNaar}</button>
 
       <header className="kaart-held">
         <div className="kaart-held-tekst">

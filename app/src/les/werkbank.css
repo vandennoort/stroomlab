@@ -150,3 +150,15 @@
   .wb-paneel, .wb-schakel::after { transition: none; }
   .wb-bouwpil, .wb-laden { animation: none; }
 }
+
+/* ESP32-knop in de kopbalk */
+.wb-esp {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--rand); background: var(--vlak); color: var(--tekst-2); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.wb-esp i { width: 9px; height: 9px; border-radius: 50%; background: var(--rand); }
+.wb-esp--aan { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 40%, var(--rand)); }
+.wb-esp--aan i { background: var(--accent); }
+.wb-esp--draait { color: var(--ok); border-color: color-mix(in oklab, var(--ok) 45%, var(--rand)); }
+.wb-esp--draait i { background: var(--ok); }

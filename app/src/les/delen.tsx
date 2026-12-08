@@ -4,6 +4,7 @@
  */
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CHIP_NAAM } from '../hardware/chips'
+import { BordjeBlok } from './BordjeBlok'
 import { formatOhm } from '../hardware/onderdelen'
 import { KAARTEN } from '../kaarten'
 import { analyseer } from '../model/netten'
@@ -215,8 +216,16 @@ export function SchemaBeeld({ staat, verdieping, uitleg = true }: { staat: LesSt
   }, [staat.uitgelicht, structuur])
   const markering = hover.netten.size || hover.onderdeel ? hover : vanCode
 
+  // Het schema toont altijd de complete schakeling; de bouwtafel alleen wat er al in zit.
+  const nogBezig = staat.stap < les.bouwstappen.length
+
   return (
     <div className="ld-schema">
+      {nogBezig && (
+        <p className="ld-schema-af">
+          Dit is het <b>hele</b> schema, zoals het wordt als alles erin zit.{staat.stap > 0 && ` Op de bouwtafel ben je bij stap ${staat.stap + 1} van ${les.bouwstappen.length}.`}
+        </p>
+      )}
       <div className="ld-schema-doek">
         <SchemaSvg schema={schema} deel={les} deelAnalyse={structuur} actueel={actueel} verdieping={verdieping}
           markering={markering} onMarkeer={setHover} ingedrukt={staat.ingedrukt} onDruk={staat.druk} />
@@ -395,15 +404,18 @@ export function Speelknoppen({ staat }: { staat: LesStaat }) {
   )
 }
 
-export function OpHetBordje({ les, verdieping }: { les: Les; verdieping: boolean }) {
+export function OpHetBordje({ les, verdieping, zonderStappen }: { les: Les; verdieping: boolean; zonderStappen?: boolean }) {
   return (
     <div className="ld-blok ld-bordje">
-      <h2 className="ld-kop">Zet hem op je ESP32</h2>
-      <ol className="ld-stappenlijst">
-        <li>Sluit het bordje met de USB-kabel aan op de computer.</li>
-        <li>Open <b>Thonny</b> en kies rechtsonder <b>MicroPython (ESP32)</b>.</li>
-        <li>Open <code>{les.code.bestand}</code> (of plak de code hierboven) en druk op <b>Run ▶</b>.</li>
-      </ol>
+      {!zonderStappen && <>
+        <h2 className="ld-kop">Zet hem op je ESP32</h2>
+        <ol className="ld-stappenlijst">
+          <li>Sluit het bordje met de USB-kabel aan op de computer.</li>
+          <li>Open <b>Thonny</b> en kies rechtsonder <b>MicroPython (ESP32)</b>.</li>
+          <li>Open <code>{les.code.bestand}</code> (of plak de code hierboven) en druk op <b>Run ▶</b>.</li>
+        </ol>
+        <p className="ld-klein">Direct vanuit Stroomlab kan ook: open deze pagina in Chrome, Edge of Brave op de laptop.</p>
+      </>}
       <p className="ld-klein"><b>Zo hoort het te werken:</b> {tekst(les.verwachting, verdieping)}</p>
       {les.probleemoplossing.length > 0 && (
         <details className="ld-hulp">
@@ -440,7 +452,9 @@ export function CodeDeel({ staat, verdieping, compact, naast, actie }: {
       <div className="ld-codedeel-zij">
         {naast}
         <Speelknoppen staat={staat} />
-        <OpHetBordje les={staat.les} verdieping={verdieping} />
+        <BordjeBlok staat={staat}
+          terugval={<OpHetBordje les={staat.les} verdieping={verdieping} />}
+          onder={<OpHetBordje les={staat.les} verdieping={verdieping} zonderStappen />} />
         {actie && <div className="ld-actie">{actie}</div>}
       </div>
     </section>

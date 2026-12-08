@@ -61,6 +61,7 @@
 .ld-schema-doek { background: var(--vlak); border: 1px solid var(--rand); border-radius: 18px; padding: 12px; overflow: auto; }
 .ld-schema-doek .schema { width: 100%; height: auto; display: block; max-height: 62vh; }
 .ld-schema .schema-uitleg { margin: 0; }
+.ld-schema-af { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--vlak-2); border: 1px dashed var(--rand); font-size: 14.5px; color: var(--tekst-2); }
 
 /* Code */
 .ld-code { background: #15171b; color: #e7e9ee; border-radius: 18px; overflow: hidden; border: 1px solid #262a31; }
@@ -153,3 +154,27 @@
   .ld-titel { font-size: 26px; }
   .ld-lead { font-size: 16.5px; }
 }
+
+/* Op je ESP32 (Web Serial) */
+.ld-esp { display: grid; gap: 12px; }
+.ld-esp-status { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; color: var(--tekst-3); }
+.ld-esp-status i { width: 9px; height: 9px; border-radius: 50%; background: var(--rand); }
+.ld-esp--verbonden .ld-esp-status, .ld-esp--bezig .ld-esp-status { color: var(--accent); }
+.ld-esp--verbonden .ld-esp-status i, .ld-esp--bezig .ld-esp-status i { background: var(--accent); }
+.ld-esp--draait .ld-esp-status { color: var(--ok); }
+.ld-esp--draait .ld-esp-status i { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in oklab, var(--ok) 25%, transparent); animation: esp-puls 1.6s ease-in-out infinite; }
+@keyframes esp-puls { 50% { box-shadow: 0 0 0 7px color-mix(in oklab, var(--ok) 8%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .ld-esp--draait .ld-esp-status i { animation: none; } }
+.ld-esp-knoppen { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ld-esp-ruimte { flex: 1; }
+.ld-esp-stop { color: var(--fout); }
+.ld-esp-meteen { display: flex; gap: 10px; align-items: center; font-size: 14.5px; color: var(--tekst-2); min-height: 40px; cursor: pointer; }
+.ld-esp-meteen input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.ld-esp-console { border-radius: 14px; overflow: hidden; background: #15171b; border: 1px solid #262a31; }
+.ld-esp-console-kop { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; border-bottom: 1px solid #262a31; font-size: 12.5px; color: #9aa0ab; min-height: 34px; }
+.ld-esp-console-kop button { border: 0; background: transparent; color: #9aa0ab; cursor: pointer; font: inherit; padding: 4px 6px; }
+.ld-esp-console pre { margin: 0; padding: 10px 14px; height: 168px; overflow: auto; font: 13.5px/1.5 'JetBrains Mono', ui-monospace, monospace; color: #e7e9ee; white-space: pre-wrap; word-break: break-word; }
+.ld-esp-console .leeg { color: #6b7280; font-style: italic; }
+.ld-esp-console .u-info { color: #7fd3c3; }
+.ld-esp-console .u-fout { color: #ff8a80; }
+.ld-esp-melding { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in oklab, var(--fout) 10%, var(--vlak)); color: var(--fout); font-size: 14.5px; }

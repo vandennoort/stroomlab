@@ -79,7 +79,7 @@ export default function App() {
           <Kaart
             key={kaart.sleutel}
             kaart={kaart}
-            lessen={gebruiktIn(kaart.type, LESSEN)}
+            lessen={gebruiktIn(kaart.sleutel, LESSEN)}
             verdieping={voortgang.verdieping}
             begrepen={voortgang.begrepen.includes(kaart.sleutel)}
             onVerdieping={(aan) => wijzig((v) => ({ ...v, verdieping: aan }))}

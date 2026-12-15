@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CHIP_NAAM } from '../hardware/chips'
-import { ONDERDEEL_NAAM, formatOhm } from '../hardware/onderdelen'
+import { ONDERDEEL_NAAM, formatOhm, kitSleutel } from '../hardware/onderdelen'
 import { analyseer } from '../model/netten'
 import { tikDuur, toestandVoor, type StroomModus } from '../model/simulatie'
 import type { Les, Onderdeel } from '../model/types'
@@ -31,6 +31,9 @@ export function omschrijf(o: Onderdeel) {
     case 'draad': return `Draad, ${o.kleur}`
     case 'knop': return 'Drukknop, 4 pootjes'
     case 'chip': return `Chip, ${CHIP_NAAM[o.model]}`
+    case 'rgb-led': return 'RGB-LED, gemeenschappelijke kathode'
+    case 'cijfer': return '7-segmentdisplay, gemeenschappelijke kathode'
+    case 'module': return `Module, ${o.model}`
   }
 }
 
@@ -212,7 +215,7 @@ export function SchemaUitleg({ les, analyse, markering, stroom, kringGesloten, v
   let kop: string
   let tekst: string
   if (onderdeel) {
-    const kaart = Object.values(KAARTEN).find((k) => k.type === onderdeel.type)
+    const kaart = KAARTEN[kitSleutel(onderdeel)]
     kop = `${ONDERDEEL_NAAM[onderdeel.type]} · ${omschrijf(onderdeel).split(', ')[1] ?? ''}`
     tekst = onderdeel.type === 'draad'
       ? t.schema.draad

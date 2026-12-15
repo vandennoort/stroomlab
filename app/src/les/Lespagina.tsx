@@ -8,6 +8,7 @@ import { animate, AnimatePresence, motion, MotionConfig, useMotionValue, useTran
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBordje } from '../bordje/bordje'
 import { CHIP_NAAM } from '../hardware/chips'
+import { MODULES } from '../hardware/modules'
 import { volgendeLes } from '../lessen/overzicht'
 import { analyseer } from '../model/netten'
 import type { Les } from '../model/types'
@@ -235,6 +236,8 @@ function Pinnen({ les }: { les: Les }) {
         if (o.type === 'led') return t.werkplek.pinLed(a.naam)
         if (o.type === 'weerstand') return t.werkplek.weerstand
         if (o.type === 'knop') return t.werkplek.drukknop
+        if (o.type === 'rgb-led') return t.werkplek.pinRgb(a.naam)
+        if (o.type === 'module') return t.werkplek.module(MODULES[o.model].naam, a.naam)
         return o.type
       })
       for (const pin of io) uit.push({ pin, wat: [...new Set(aan)].join(', ') || '—' })

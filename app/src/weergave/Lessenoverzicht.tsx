@@ -7,7 +7,8 @@ import { KIT } from '../kaarten'
 import { DELEN, isDeel } from '../les/delen'
 import { HOOFDSTUKKEN, OVERZICHT, type LesKort } from '../lessen/overzicht'
 import { t } from '../taal'
-import type { Les, Onderdeel } from '../model/types'
+import { kitSleutel } from '../hardware/onderdelen'
+import type { Les } from '../model/types'
 import { Icoon } from '../ui/Icoon'
 import type { Voortgang } from '../voortgang'
 import { KitPlaatje } from './KitPlaatje'
@@ -23,7 +24,7 @@ function status(l: MetLes, v: Voortgang): 'gebouwd' | 'bezig' | 'open' {
 }
 
 /** De sleutel van een onderdeel in de kit, voor zijn plaatje. */
-const kitSleutel = (o: Onderdeel) => (o.type === 'chip' ? o.model : o.type)
+
 
 function DeelStippen({ gezien: bewaard }: { gezien: string[] }) {
   // In de opslag kunnen nog stappen staan die er niet meer zijn (Snappen, Verder).

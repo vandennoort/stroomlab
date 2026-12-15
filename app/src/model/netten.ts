@@ -7,8 +7,10 @@
 import { ontleed, stripVan } from '../hardware/breadboard'
 import { CHIP_NAAM, CHIP_PINNEN, UITGANGEN_595, chipGaatjes } from '../hardware/chips'
 import { pinSoort, type Esp32Pin } from '../hardware/esp32'
-import { aansluitingenVan, brugVan, interneVerbindingen, type Aansluiting, type Brug } from '../hardware/onderdelen'
-import type { Aansluitpunt, Chip, Les, Onderdeel } from './types'
+import { cijferGaatjes } from '../hardware/cijfer'
+import { MODULES } from '../hardware/modules'
+import { aansluitingenVan, bruggenVan, interneVerbindingen, type Aansluiting, type Brug } from '../hardware/onderdelen'
+import type { Aansluitpunt, Chip, Les, Module, ModuleBeeld, Onderdeel } from './types'
 import { t } from '../taal'
 
 /**
@@ -22,6 +24,15 @@ export interface Toestand {
   ingedrukt: Set<string>
   /** Waarde per chip-id (bit 0 = Q0). */
   chips: Map<string, number>
+  /** PWM: hoe groot deel van de tijd een hoge uitgang aan staat (0–1). Niet genoemd: 1. */
+  pwm: Map<Esp32Pin, number>
+  /** Wat een module laat zien, per onderdeel-id. */
+  beeld: Map<string, ModuleBeeld>
+}
+
+/** Een lege toestand: alles uit. */
+export function legeToestand(t: Partial<Toestand> = {}): Toestand {
+  return { hoog: new Set(), ingedrukt: new Set(), chips: new Map(), pwm: new Map(), beeld: new Map(), ...t }
 }
 
 /** Alles aan, alles ingedrukt: zo zie je elke kring die er kán zijn. */
@@ -30,6 +41,8 @@ export function volleToestand(les: Les): Toestand {
     hoog: new Set(les.signalen.filter((s) => s.richting === 'uit').map((s) => s.pin)),
     ingedrukt: new Set(les.onderdelen.filter((o) => o.type === 'knop').map((o) => o.id)),
     chips: new Map(les.onderdelen.filter((o) => o.type === 'chip').map((o) => [o.id, 0xff])),
+    pwm: new Map(),
+    beeld: new Map(),
   }
 }
 
@@ -52,7 +65,9 @@ export interface Stroompad {
   /** Unieke naam van de bron: `IO26`, `3V3`, `ic1.Q0`. */
   sleutel: string
   bron: Bron
-  stappen: ({ soort: 'net'; net: Net } | { soort: 'onderdeel'; onderdeel: Onderdeel })[]
+  stappen: ({ soort: 'net'; net: Net } | { soort: 'onderdeel'; onderdeel: Onderdeel; brug: Brug })[]
+  /** Welk deel van de tijd de bron aan staat (PWM). 1 is gewoon aan. */
+  duty: number
 }
 
 export interface Controle {
@@ -71,6 +86,8 @@ export interface Analyse {
   controles: Controle[]
   /** Per chip-id: staat hij goed aangesloten (voeding, GND, OE, MR)? */
   chipsWerken: Map<string, boolean>
+  /** De toestand waarin deze analyse gemaakt is. */
+  toestand: Toestand
 }
 
 // ── Union-find ────────────────────────────────────────────────────────────────
@@ -105,7 +122,8 @@ export function analyseer(les: Les, toestand: Toestand = volleToestand(les)): An
   // 2. Zit er niet meer dan één ding in hetzelfde gaatje? (Bordpinnen mogen gedeeld worden.)
   const perGat = new Map<Aansluitpunt, Aansluiting[]>()
   for (const a of aansluitingen) {
-    if (a.punt.startsWith('esp32:')) continue
+    // De pin van een module zelf telt niet mee: daar past precies één draad op, net als op een gaatje.
+    if (a.punt.startsWith('esp32:') || a.onderdeel.type === 'module') continue
     perGat.set(a.punt, [...(perGat.get(a.punt) ?? []), a])
   }
   for (const [gat, bezet] of perGat) {
@@ -163,13 +181,32 @@ export function analyseer(les: Les, toestand: Toestand = volleToestand(les)): An
     }
   }
   for (const o of les.onderdelen) {
-    const brug = brugVan(o)
-    if (brug && netVan.get(brug.van) === netVan.get(brug.naar)) {
+    const brug = bruggenVan(o).find((b) => netVan.get(b.van) === netVan.get(b.naar))
+    if (brug) {
       controles.push({
         niveau: 'fout',
-        bericht: `${o.id} is kortgesloten: beide pootjes zitten in hetzelfde net (${netVan.get(brug.van)!.naam})`,
+        bericht: `${o.id} is kortgesloten: ${brug.van} en ${brug.naar} zitten in hetzelfde net (${netVan.get(brug.van)!.naam})`,
         onderdelen: [o.id],
       })
+    }
+  }
+
+  // 4c. Een cijferdisplay staat over het middenkanaal, met pin 1 (segment e) linksonder in rij h.
+  for (const o of les.onderdelen) {
+    if (o.type === 'cijfer' && !cijferGaatjes(o)) {
+      controles.push({ niveau: 'fout', bericht: `Cijferdisplay ${o.id}: pin 1 (segment e) hoort in rij h, linksonder`, onderdelen: [o.id] })
+    }
+  }
+
+  // 4d. Modules: voeding, GND en data aan de goede soort pin van de ESP32.
+  for (const m of les.onderdelen.filter((o): o is Module => o.type === 'module')) {
+    for (const pin of MODULES[m.model].pinnen) {
+      const soorten = netVan.get(`${m.id}.${pin.naam}`)?.bordPinnen.map(pinSoort) ?? []
+      const ok = pin.soort === 'gnd' ? soorten.includes('gnd')
+        : pin.soort === 'voeding' ? soorten.some((s) => s === '5v' || s === '3v3')
+        : soorten.includes('gpio')
+      const waar = pin.soort === 'gnd' ? 'GND' : pin.soort === 'voeding' ? '5V of 3,3 V' : 'een pin van de ESP32'
+      if (!ok) controles.push({ niveau: pin.soort === 'data' ? 'waarschuwing' : 'fout', bericht: `${MODULES[m.model].naam} (${m.id}): ${pin.naam} zit niet aan ${waar}`, onderdelen: [m.id] })
     }
   }
 
@@ -211,7 +248,7 @@ export function analyseer(les: Les, toestand: Toestand = volleToestand(les)): An
   for (const s of les.signalen.filter((s) => s.richting === 'in')) {
     const net = netten.find((n) => n.bordPinnen.includes(s.pin))
     const vast = net?.aansluitingen.some((a) => {
-      const brug = brugVan(a.onderdeel)
+      const brug = bruggenVan(a.onderdeel)[0]
       if (a.onderdeel.type !== 'weerstand' || !brug) return false
       const ander = netVan.get(a.sleutel === brug.van ? brug.naar : brug.van)
       return ander?.bordPinnen.some((p) => ['gnd', '3v3', '5v'].includes(pinSoort(p)))
@@ -241,7 +278,7 @@ export function analyseer(les: Les, toestand: Toestand = volleToestand(les)): An
   const vol = zoekStroompaden(les, volleToestand(les), netten, netVan, chipsWerken)
   for (const s of les.signalen.filter((s) => s.richting === 'uit')) {
     const net = netten.find((n) => n.bordPinnen.includes(s.pin))
-    const naarChip = net?.aansluitingen.some((a) => a.onderdeel.type === 'chip')
+    const naarChip = net?.aansluitingen.some((a) => a.onderdeel.type === 'chip' || a.onderdeel.type === 'module')
     if (!naarChip && !vol.some((p) => p.sleutel === s.pin)) {
       controles.push({ niveau: 'waarschuwing', bericht: `Geen gesloten kring vanaf ${s.pin} naar GND: er kan geen stroom lopen` })
     }
@@ -251,22 +288,23 @@ export function analyseer(les: Les, toestand: Toestand = volleToestand(les)): An
     controles.push({ niveau: 'ok', bericht: 'Alle aansluitpunten bestaan, niets dubbel bezet, geen kortsluiting' })
   }
 
-  return { netten, netVan, nettenVanOnderdeel, stroompaden, controles, chipsWerken }
+  return { netten, netVan, nettenVanOnderdeel, stroompaden, controles, chipsWerken, toestand }
 }
 
 /** Alle bronnen die nu stroom leveren: hoge ESP32-uitgangen, de voeding, en aan staande chipuitgangen. */
 function zoekStroompaden(les: Les, toestand: Toestand, netten: Net[], netVan: Map<string, Net>, chipsWerken: Map<string, boolean>): Stroompad[] {
-  const bruggen = les.onderdelen.map((o) => brugVan(o, toestand.ingedrukt.has(o.id))).filter((b): b is Brug => b !== null)
-  const bronnen: { sleutel: string; bron: Bron; net: Net | undefined }[] = []
+  const bruggen = les.onderdelen.flatMap((o) => bruggenVan(o, toestand.ingedrukt.has(o.id)))
+  const bronnen: { sleutel: string; bron: Bron; net: Net | undefined; duty: number }[] = []
 
   for (const s of les.signalen) {
-    if (s.richting === 'uit' && pinSoort(s.pin) === 'gpio' && toestand.hoog.has(s.pin)) {
-      bronnen.push({ sleutel: s.pin, bron: { soort: 'pin', pin: s.pin }, net: netten.find((n) => n.bordPinnen.includes(s.pin)) })
+    const duty = toestand.pwm.get(s.pin) ?? 1
+    if (s.richting === 'uit' && pinSoort(s.pin) === 'gpio' && toestand.hoog.has(s.pin) && duty > 0) {
+      bronnen.push({ sleutel: s.pin, bron: { soort: 'pin', pin: s.pin }, net: netten.find((n) => n.bordPinnen.includes(s.pin)), duty })
     }
   }
   for (const pin of ['3V3', '5V'] as const) {
     const net = netten.find((n) => n.bordPinnen.includes(pin))
-    if (net) bronnen.push({ sleutel: pin, bron: { soort: 'pin', pin }, net })
+    if (net) bronnen.push({ sleutel: pin, bron: { soort: 'pin', pin }, net, duty: 1 })
   }
   for (const chip of les.onderdelen.filter((o): o is Chip => o.type === 'chip')) {
     if (!chipsWerken.get(chip.id)) continue
@@ -274,14 +312,14 @@ function zoekStroompaden(les: Les, toestand: Toestand, netten: Net[], netVan: Ma
     UITGANGEN_595.forEach((uitgang, bit) => {
       if (!((waarde >> bit) & 1)) return
       const aansluiting = `${chip.id}.${uitgang}`
-      bronnen.push({ sleutel: aansluiting, bron: { soort: 'chip', chip, uitgang, aansluiting }, net: netVan.get(aansluiting) })
+      bronnen.push({ sleutel: aansluiting, bron: { soort: 'chip', chip, uitgang, aansluiting }, net: netVan.get(aansluiting), duty: 1 })
     })
   }
 
   const paden: Stroompad[] = []
   for (const b of bronnen) {
     const stappen = b.net && zoekPad(b.net, netVan, bruggen)
-    if (stappen) paden.push({ sleutel: b.sleutel, bron: b.bron, stappen })
+    if (stappen) paden.push({ sleutel: b.sleutel, bron: b.bron, stappen, duty: b.duty })
   }
   return paden
 }
@@ -302,7 +340,7 @@ function zoekPad(start: Net, netVan: Map<string, Net>, bruggen: Brug[]): Stroomp
         if (bezocht.has(volgende.id)) continue
         bezocht.add(volgende.id)
         const rest = dfs(volgende)
-        if (rest) return [{ soort: 'net', net }, { soort: 'onderdeel', onderdeel: b.onderdeel }, ...rest]
+        if (rest) return [{ soort: 'net', net }, { soort: 'onderdeel', onderdeel: b.onderdeel, brug: b }, ...rest]
       }
     }
     return null

@@ -201,6 +201,19 @@ path.raakvlak { fill: none; }
 .led-kop { stroke: rgb(0 0 0 / 0.25); opacity: 0.72; transition: opacity 0.15s; }
 .led-kop--aan { opacity: 1; }
 .led-schijn { opacity: 0.55; animation: schijn-in 0.15s ease-out both; }
+.rgb-letter { font: 600 9px var(--mono, ui-monospace, monospace); fill: var(--tekst-zacht, #6b7079); text-anchor: middle; pointer-events: none; }
+.cijfer-lijf { fill: #2a2b30; stroke: #111214; stroke-width: 1.2; }
+.cijfer-seg { stroke: #4a1a1e; fill: #4a1a1e; stroke-linecap: round; transition: stroke 0.12s, fill 0.12s; }
+.cijfer-seg--aan { stroke: #ff3b4a; fill: #ff3b4a; filter: drop-shadow(0 0 3px #ff3b4a); }
+.lcd-print { fill: #1d7a3c; stroke: #145a2b; stroke-width: 1.2; }
+.lcd-rand { fill: #1b1c20; }
+.lcd-scherm { fill: #4f5a2c; transition: fill 0.2s; }
+.lcd-scherm--aan { fill: #9fd13a; }
+.lcd-tekst { font: 600 26px var(--mono, ui-monospace, monospace); fill: #16210a; letter-spacing: 3.5px; white-space: pre; pointer-events: none; }
+.strip-band { fill: #f1f0ea; stroke: #cfccc3; stroke-width: 1; }
+.strip-huis { fill: #fbfaf6; stroke: #d6d3ca; }
+.strip-lens { stroke: rgb(0 0 0 / 0.15); }
+.module-pin { font: 600 9px var(--mono, ui-monospace, monospace); fill: #e8eaed; pointer-events: none; }
 @keyframes schijn-in { from { opacity: 0; } }
 .led-plus { font: 700 10px Inter, sans-serif; fill: var(--fout); }
 
@@ -617,3 +630,7 @@ td { border-bottom: 1px solid var(--rand); padding: 6px 8px; font-variant-numeri
 /* ── Bouwtafel ──────────────────────────────────────────────────────────────── */
 main.main--breed { max-width: 1680px; padding-top: 16px; padding-bottom: 24px; }
 .tafel--laden { display: grid; place-items: center; color: #a6a9b2; height: clamp(560px, calc(100dvh - 120px), 980px); border-radius: 20px; background: #101216; }
+
+.schema-module { transition: fill 0.2s; }
+.schema-module--aan { fill: color-mix(in srgb, #9fd13a 35%, transparent); }
+.schema-module-regels { stroke-width: 2; opacity: 0.5; fill: none; }

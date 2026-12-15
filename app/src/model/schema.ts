@@ -9,6 +9,7 @@ import { CHIP_PINNEN } from '../hardware/chips'
 import type { Esp32Pin } from '../hardware/esp32'
 import { aansluitingenVan } from '../hardware/onderdelen'
 import { bronSpanning, rekenPad } from './elektriciteit'
+import type { Brug } from '../hardware/onderdelen'
 import type { Analyse, Bron, Net } from './netten'
 import type { Chip, Onderdeel } from './types'
 
@@ -27,6 +28,8 @@ export interface SchemaDraad {
 
 export interface SchemaOnderdeel {
   onderdeel: Onderdeel
+  /** Welk deel ervan in deze baan zit (bij een RGB-LED de kleur, bij een cijferdisplay het segment). */
+  brug: Brug
   x: number
   breedte: number
   /** Aansluiting links (waar de stroom binnenkomt) en rechts. */
@@ -46,8 +49,12 @@ export interface Baan {
   /** x waar het GND-symbool begint. */
   gndX: number
   bronSpanning: number
-  /** Stroom in mA als de bron aan staat (eenvoudig model, zie elektriciteit.ts). */
+  /** Stroom in mA als de bron aan staat (eenvoudig model, zie elektriciteit.ts); bij PWM het gemiddelde. */
   mA: number
+  /** Stroom in mA op de momenten dat de bron aan is. */
+  piek: number
+  /** PWM: welk deel van de tijd de bron aan is. */
+  duty: number
   /** Spanning per net-id als de bron aan staat. */
   spanning: Map<number, number>
 }
@@ -77,7 +84,7 @@ export const CHIP_X = 118
 export const CHIP_BREEDTE = 92
 export const DRAAD_LENGTE = 64
 export const GND_BREEDTE = 60
-const BREEDTE: Record<Onderdeel['type'], number> = { weerstand: 84, led: 60, knop: 72, draad: 0, chip: 0 }
+const BREEDTE: Record<Onderdeel['type'], number> = { weerstand: 84, led: 60, knop: 72, draad: 0, chip: 0, 'rgb-led': 60, cijfer: 60, module: 96 }
 
 /** Maak het schema. Gebruik de analyse met alles aan (`volleToestand`), zodat er niets verspringt. */
 export function maakSchema(analyse: Analyse): Schema {
@@ -106,7 +113,8 @@ export function maakSchema(analyse: Analyse): Schema {
         const volgende = pad.stappen[i + 1]
         let naar: Eindpunt = { soort: 'pin', pin: 'GND' }
         if (volgende?.soort === 'onderdeel') {
-          const inkomend = aansluitingenVan(volgende.onderdeel).find((a) => analyse.netVan.get(a.sleutel) === stap.net)!
+          const b = volgende.brug
+          const inkomend = aansluitingenVan(volgende.onderdeel).find((a) => (a.sleutel === b.van || a.sleutel === b.naar) && analyse.netVan.get(a.sleutel) === stap.net)!
           naar = { soort: 'aansluiting', sleutel: inkomend.sleutel }
         }
         const aftap = stap.net.bordPinnen.filter((p) => p !== bronPin && p !== 'GND' && p !== '3V3' && p !== '5V')
@@ -117,17 +125,19 @@ export function maakSchema(analyse: Analyse): Schema {
         const vorigNet = (pad.stappen[i - 1] as { net: Net }).net
         const volgendNet = (pad.stappen[i + 1] as { net: Net }).net
         const aansl = aansluitingenVan(o)
-        const inA = aansl.find((a) => analyse.netVan.get(a.sleutel) === vorigNet)!
-        const uitA = aansl.find((a) => a !== inA && analyse.netVan.get(a.sleutel) === volgendNet)!
-        onderdelen.push({ onderdeel: o, x, breedte: BREEDTE[o.type], in: inA.sleutel, uit: uitA.sleutel })
+        const brug = stap.brug
+        const vooruit = analyse.netVan.get(brug.van) === vorigNet
+        const inA = aansl.find((a) => a.sleutel === (vooruit ? brug.van : brug.naar))!
+        const uitA = aansl.find((a) => a.sleutel === (vooruit ? brug.naar : brug.van) && analyse.netVan.get(a.sleutel) === volgendNet)!
+        onderdelen.push({ onderdeel: o, brug, x, breedte: BREEDTE[o.type], in: inA.sleutel, uit: uitA.sleutel })
         x += BREEDTE[o.type]
         vorige = { soort: 'aansluiting', sleutel: uitA.sleutel }
       }
     })
 
-    const { mA, spanning } = rekenPad(pad)
+    const { mA, piek, spanning } = rekenPad(pad)
     const label = bron.soort === 'pin' ? bron.pin : bron.uitgang
-    return { sleutel: pad.sleutel, bron, label, x0, draden, onderdelen, gndX: x, bronSpanning: bronSpanning(bron), mA, spanning }
+    return { sleutel: pad.sleutel, bron, label, x0, draden, onderdelen, gndX: x, bronSpanning: bronSpanning(bron), mA, piek, duty: pad.duty, spanning }
   })
   return { banen, chips, breedte: Math.max(0, ...banen.map((b) => b.gndX + GND_BREEDTE)) }
 }

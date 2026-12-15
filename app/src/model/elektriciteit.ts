@@ -40,25 +40,42 @@ export function bronSpanning(bron: Bron): number {
 
 /**
  * Eén stroompad als serieschakeling: I = (V − som van de drempels) / som van de weerstanden.
- * Geeft de stroom in mA en de spanning per net-id. Een knop telt als gewone draad.
+ * Geeft de stroom in mA en de spanning per net-id. Een knop telt als gewone draad. Bij PWM is de
+ * stroom het gemiddelde: de stroom als hij aan is, maal het deel van de tijd dat hij aan is.
  */
-export function rekenPad(pad: Stroompad): { mA: number; spanning: Map<number, number> } {
+export function rekenPad(pad: Stroompad): { mA: number; piek: number; spanning: Map<number, number> } {
   const V = bronSpanning(pad.bron)
-  const onderdelen = pad.stappen.flatMap((s) => (s.soort === 'onderdeel' ? [s.onderdeel] : []))
+  const bruggen = pad.stappen.flatMap((s) => (s.soort === 'onderdeel' ? [s.brug] : []))
   const netten = pad.stappen.flatMap((s) => (s.soort === 'net' ? [s.net] : []))
-  const drempels = onderdelen.reduce((t, o) => t + (o.type === 'led' ? DREMPEL[o.kleur] : 0), 0)
-  const ohm = onderdelen.reduce((t, o) => t + (o.type === 'weerstand' ? o.ohm : 0), 0)
+  const drempels = bruggen.reduce((t, b) => t + (b.licht ? DREMPEL[b.licht] : 0), 0)
+  const ohm = bruggen.reduce((t, b) => t + (b.ohm ?? 0), 0)
   const over = V - drempels
-  const mA = over <= 0 ? 0 : ohm === 0 ? Infinity : (over / ohm) * 1000
+  const vol = over <= 0 ? 0 : ohm === 0 ? Infinity : (over / ohm) * 1000
 
   const spanning = new Map<number, number>()
   let v = V
   netten.forEach((net, i) => {
     spanning.set(net.id, Math.max(0, i === netten.length - 1 ? 0 : v))
-    const o = onderdelen[i]
-    if (!o) return
-    if (o.type === 'weerstand') v -= mA === Infinity ? v : (mA / 1000) * o.ohm
-    if (o.type === 'led') v = mA > 0 ? v - DREMPEL[o.kleur] : 0
+    const b = bruggen[i]
+    if (!b) return
+    if (b.ohm) v -= vol === Infinity ? v : (vol / 1000) * b.ohm
+    if (b.licht) v = vol > 0 ? v - DREMPEL[b.licht] : 0
   })
-  return { mA, spanning }
+  const duty = pad.duty ?? 1
+  return { mA: vol === Infinity || vol === 0 ? vol : vol * duty, piek: vol, spanning }
+}
+
+/** Helderheid per lichtgevende brug (`led1`, `rgb1.rood`, `seg1.a`) voor alle stroompaden. */
+export function helderheden(paden: Stroompad[]): Map<string, number> {
+  const uit = new Map<string, number>()
+  for (const pad of paden) {
+    // Bij PWM ziet je oog het gemiddelde licht: de volle helderheid, minder naarmate hij korter aan is.
+    const h = (pad.duty ?? 1) > 0 ? helderheid(rekenPad(pad).piek) * Math.sqrt(pad.duty ?? 1) : 0
+    for (const s of pad.stappen) {
+      if (s.soort === 'onderdeel' && s.brug.licht) uit.set(s.brug.sleutel, Math.max(uit.get(s.brug.sleutel) ?? 0, h))
+      // Een module die stroom krijgt, staat aan (scherm verlicht, ledstrip klaar voor kleuren).
+      if (s.soort === 'onderdeel' && s.brug.onderdeel.type === 'module') uit.set(s.brug.sleutel, 1)
+    }
+  }
+  return uit
 }

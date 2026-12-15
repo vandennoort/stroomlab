@@ -11,12 +11,12 @@ op tafel is het werk.
 
 | Bouwsteen | Ontwerp | Stand |
 |---|---|---|
-| Bouwbestand: één bron van waarheid per les, netten en controles berekend | [01](01-bouwbestand.md) | Werkt. Getoetst met LED, knop en chip. |
+| Bouwbestand: één bron van waarheid per les, netten en controles berekend | [01](01-bouwbestand.md) | Werkt. Getoetst met LED, knop, chip, PWM, RGB-LED, cijferdisplay en modules (LCD, ledstrip). |
 | Onderdelenkaarten + verzameling | [02](02-onderdelenkaarten.md) | Werkt. LED, weerstand en 74HC595 uitgewerkt (3 van 31). |
 | Levend schema | [03](03-levend-schema.md) | Werkt. |
 | 3D-bouwtafel | [04](04-bouwtafel.md) | Werkt (v0.2). |
 | Voortgang bewaren | | Werkt, lokaal in de browser. |
-| Lessen | | 3 van de 34: 2.1, 2.4 en 5.1. |
+| Lessen | | 8 van de 34: hoofdstuk 2 compleet (2.1–2.7) en 5.1. |
 
 ## Wat er schuurt
 
@@ -60,5 +60,6 @@ van lessen, geen scherm voor de gebruiker.
 
 - Waar komt de verzameling (eigen scherm of onderdeel van het overzicht)?
 - Schakelaar "laat elektronen zien" in het schema?
-- Lessen met losse modules: past het bouwbestand zonder aanpassing?
+- Lessen met losse modules: past het bouwbestand zonder aanpassing? *Met een kleine uitbreiding wel,
+  getoetst met LCD en ledstrip ([01](01-bouwbestand.md)). Ultrasoon en DHT11 (sensoren) nog niet.*
 - Code-lab: welk AI-model, waar draait het, wat mag een kind ermee?

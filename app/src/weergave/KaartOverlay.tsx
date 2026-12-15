@@ -47,7 +47,7 @@ function Venster({ sleutel, voortgang, wijzig, onSluit }: Props & { sleutel: str
         transition={{ type: 'spring', stiffness: 320, damping: 32 }}>
         <Knop className="ko-sluit" soort="zacht" icoon="sluit" autoFocus onClick={onSluit} aria-label={t.kaart.sluiten} />
         <div className="ko-inhoud">
-          <Kaart kaart={kaart} lessen={gebruiktIn(kaart.type, LESSEN)} verdieping={voortgang.verdieping}
+          <Kaart kaart={kaart} lessen={gebruiktIn(kaart.sleutel, LESSEN)} verdieping={voortgang.verdieping}
             begrepen={voortgang.begrepen.includes(sleutel)}
             onVerdieping={(aan) => wijzig((v) => ({ ...v, verdieping: aan }))}
             onBegrepen={begrijp} />

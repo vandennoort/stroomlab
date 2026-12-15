@@ -3,7 +3,7 @@ import { DistortionWave, type DistortionWaveHandle } from 'distortion-waves'
 import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { stripVan } from '../hardware/breadboard'
 import { aansluitingenVan } from '../hardware/onderdelen'
-import { helderheid, LED_KLEUR_HEX, rekenPad } from '../model/elektriciteit'
+import { helderheden, LED_KLEUR_HEX } from '../model/elektriciteit'
 import { analyseer } from '../model/netten'
 import { toestandVoor } from '../model/simulatie'
 import type { Aansluitpunt, Les, Onderdeel } from '../model/types'
@@ -39,6 +39,8 @@ const verminderd = typeof matchMedia !== 'undefined' && matchMedia('(prefers-red
 function kleurVan(o: Onderdeel) {
   if (o.type === 'draad') return DRAAD_KLEUR[o.kleur]
   if (o.type === 'led') return LED_KLEUR_HEX[o.kleur]
+  if (o.type === 'rgb-led') return 'conic-gradient(#ff3b3b, #2fd27a, #3d8bff, #ff3b3b)'
+  if (o.type === 'module') return o.model === 'lcd1602' ? '#9fd13a' : '#f1f0ea'
   return o.type === 'weerstand' ? '#9fc2e8' : '#5b5e66'
 }
 
@@ -161,13 +163,9 @@ export default function Bouwtafel({ staat, verdieping, mini = false, bouwen, voo
   useEffect(() => {
     const tafel = tafelRef.current
     if (!tafel || fase === 'vallen') return
-    const helder = new Map<string, number>()
-    for (const pad of analyse.stroompaden) {
-      const h = helderheid(rekenPad(pad).mA)
-      for (const s of pad.stappen) if (s.soort === 'onderdeel' && s.onderdeel.type === 'led') helder.set(s.onderdeel.id, Math.max(helder.get(s.onderdeel.id) ?? 0, h))
-    }
+    const helder = helderheden(analyse.stroompaden)
     const lijnen = modus === 'uit' ? [] : stroomLijnen(analyse, (o, van, naar) => tafel.model(o.id)?.doorgang(van, naar) ?? [], les.bordKolom ?? 22)
-    tafel.zetStroom(lijnen, helder, modus !== 'uit' && kringDicht, ingedrukt)
+    tafel.zetStroom(lijnen, helder, modus !== 'uit' && kringDicht, ingedrukt, analyse.toestand.beeld)
   }, [analyse, kringDicht, modus, fase, ingedrukt, les.bordKolom])
 
   // De kring is net dicht: meld dat, want dan kan er in het echt stroom gaan lopen.
@@ -354,6 +352,7 @@ export default function Bouwtafel({ staat, verdieping, mini = false, bouwen, voo
             {steekplan(o).map((s, i) => (
               <span key={i} className="steek-gat" data-tip={`${s.wat}: ${puntNaam(s.punt)}`}>
                 {o.type === 'led' && <i>{s.wat.startsWith('lange') ? '+' : '−'}</i>}
+                {o.type === 'rgb-led' && <i>{['R', '−', 'G', 'B'][i]}</i>}
                 {puntKort(s.punt)}
               </span>
             ))}

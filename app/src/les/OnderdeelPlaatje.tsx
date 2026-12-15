@@ -7,6 +7,7 @@ import { kleurcode } from '../hardware/onderdelen'
 import { LED_KLEUR_HEX } from '../model/elektriciteit'
 import type { Draad, LedKleur } from '../model/types'
 import { DRAAD_KLEUR, RING_HEX } from '../weergave/kleuren'
+import { KIT_TEKENINGEN } from '../weergave/kitTekeningen'
 
 export type Plaatje =
   | { soort: 'esp32' | 'breadboard' | 'usb' | 'knop' }
@@ -14,6 +15,8 @@ export type Plaatje =
   | { soort: 'weerstand'; ohm: number }
   | { soort: 'draad'; kleuren: Draad['kleur'][] }
   | { soort: 'chip'; opdruk: string }
+  /** Een tekening uit de kit (zie weergave/kitTekeningen.tsx), op sleutel. */
+  | { soort: 'kit'; sleutel: string }
 
 const METAAL = '#9aa0a8'
 const reeks = (n: number) => Array.from({ length: n }, (_, i) => i)
@@ -29,6 +32,7 @@ export function PlaatjeVlak({ groot, children }: { groot?: boolean; children: Re
 
 function Tekening({ p }: { p: Plaatje }) {
   switch (p.soort) {
+    case 'kit': return <>{KIT_TEKENINGEN[p.sleutel]}</>
     case 'esp32': return (
       <>
         <rect x="5" y="9" width="54" height="30" rx="3" fill="#1b1d22" />

@@ -101,7 +101,7 @@ while True:
         led.value(0)
 `,
     idee: {
-      kort: { simpel: 'De ESP32 controleert steeds opnieuw, heel snel: is de knop ingedrukt? Ja: LED aan. Nee: LED uit. Dat gaat zo vaak per seconde dat het lijkt alsof de knop de LED direct aanzet.' },
+      kort: { simpel: 'De ESP32 is als een portier die steeds door het kijkgaatje kijkt: staat er iemand op de knop? Ja: licht aan. Nee: licht uit. Hij kijkt duizenden keren per seconde, dus het voelt alsof de knop de LED zelf aanzet.' },
       stappen: [
         { titel: 'Eén pin leest, één pin stuurt', regels: [4, 5], simpel: 'Pin 14 is een ingang voor de knop, pin 26 een uitgang voor de LED.' },
         { titel: 'Steeds opnieuw lezen', regels: [7, 8, 9, 10, 11, 12, 13, 14], simpel: 'In de lus: lees de knop. Is hij 1 (ingedrukt), dan LED aan, anders uit.' },

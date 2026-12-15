@@ -100,8 +100,8 @@ export function SchuifregisterSpeeltuin() {
         </g>
 
         {/* Rijlabels */}
-        <text x="168" y={RIJ_TREIN - 30} className="sr-rijlabel">Schuifregister · binnenkomende bits</text>
-        <text x="168" y={RIJ_PERRON - 30} className="sr-rijlabel">Opslagregister · naar de uitgangen</text>
+        <text x="168" y={RIJ_TREIN - 30} className="sr-rijlabel">Schuifregister · de trein</text>
+        <text x="168" y={RIJ_PERRON - 30} className="sr-rijlabel">Opslagregister · het perron</text>
 
         {Array.from({ length: 8 }, (_, i) => (
           <g key={i}>
@@ -143,7 +143,7 @@ export function SchuifregisterSpeeltuin() {
             <button className={ds ? 'actief' : ''} onClick={() => setDs(true)} disabled={bezig}>DS = 1 · aan</button>
           </div>
           <button className="knop-wissel" onClick={() => schuif(ds)} disabled={bezig}><span>→</span> Schuif <code>SHcp</code></button>
-          <button className="knop-wissel knop-wissel--fluit" onClick={fluit} disabled={bezig}><span>↓</span> Doorzetten <code>STcp</code></button>
+          <button className="knop-wissel knop-wissel--fluit" onClick={fluit} disabled={bezig}><span>♪</span> Fluitsignaal <code>STcp</code></button>
           <button className="link" onClick={leegmaken} disabled={bezig}>Leegmaken</button>
         </div>
         <div className="sr-knoppen">
@@ -162,8 +162,8 @@ export function SchuifregisterSpeeltuin() {
             : gelukt
               ? 'Gelukt. Alleen Q0 en Q7 branden. In bits is dat 10000001, en dat is het getal 129.'
               : wachtOpFluit
-                ? 'Het schuifregister wijkt af van de uitgangen, maar de LEDs veranderen pas bij een puls op STcp.'
-                : 'Kies aan of uit op DS en druk op Schuif. Elke puls schuift alle bits één plek op.'}
+                ? 'De trein is anders bezet dan het perron. De LEDs veranderen pas bij het fluitsignaal: een puls op STcp.'
+                : 'Kies aan of uit op DS en druk op Schuif. Elke puls schuift de trein één wagon door.'}
         </p>
       </div>
     </div>

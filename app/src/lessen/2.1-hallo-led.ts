@@ -76,9 +76,9 @@ while True:
     time.sleep(0.5)
 `,
     idee: {
-      kort: { simpel: 'Het programma zet één pin aan, wacht even, zet hem uit, wacht weer. Dat herhaalt het eindeloos. Zo knippert de LED.' },
+      kort: { simpel: 'Een pin is een kraantje voor stroom. Het programma draait het open, telt tot een halve seconde, draait het dicht en telt weer. Dat blijft het doen, zoals een metronoom die nooit stopt. Zo knippert de LED.' },
       stappen: [
-        { titel: 'Modules laden', regels: [1, 2], simpel: 'Eerst twee modules laden: één voor de pinnen, één voor tijd.' },
+        { titel: 'Modules laden', regels: [1, 2], simpel: 'Eerst de gereedschapskisten pakken: machine voor de pinnen, time voor de klok.' },
         { titel: 'Welke pin?', regels: [4], simpel: 'Pin 26 wordt een uitgang: daar zit de LED aan.' },
         { titel: 'Aan, wachten, uit, wachten', regels: [6, 7, 8, 9, 10], simpel: 'Een lus die nooit stopt. Hoe lang aan en hoe lang uit, bepaal je met de getallen in sleep.' },
       ],

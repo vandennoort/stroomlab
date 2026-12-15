@@ -5,7 +5,7 @@ export const schuifregisterKaart: OnderdeelKaart = {
   type: 'chip',
   inHandleiding: ['2.4', '2.5', '6.6'],
   naam: '74HC595',
-  beeldspraak: 'Een rij van 8 vakjes: je vult ze één voor één, en met één signaal worden ze allemaal tegelijk zichtbaar',
+  beeldspraak: 'Een treintje met 8 wagons: de passagiers stappen één voor één in, en bij het fluitsignaal stappen ze allemaal tegelijk uit op het perron',
   soort: 'chip',
   richting: {
     heeft: true,
@@ -18,15 +18,15 @@ export const schuifregisterKaart: OnderdeelKaart = {
       'De 74HC595 is een 8-bits schuifregister met serieel in, parallel uit. Bits komen binnen via DS en schuiven één plaats op bij elke stijgende flank van SHcp. Een stijgende flank van STcp kopieert het schuifregister naar het opslagregister, dat direct op de uitgangen Q0–Q7 zit. Via Q7′ koppel je meerdere chips achter elkaar.',
   },
   speeltuin: {
-    titel: 'Bits inschuiven',
+    titel: 'Laad de trein',
     opdracht: 'Kies aan of uit, schuif de bit de chip in en zet het resultaat door met STcp. Lukt het om alleen de eerste en de laatste LED aan te krijgen? Of laat de ESP32 zelf een patroon versturen.',
   },
   herkennen: [
     { id: 'inkeping', label: 'Inkeping en pin 1', uitleg: 'De halve maan aan de korte kant is de bovenkant. Pin 1 zit links ernaast; daarna tel je tegen de klok in rond tot pin 16.' },
     { id: 'uitgangen', label: 'Uitgangen Q0–Q7', uitleg: 'De 8 uitgangen. Hier komen de LEDs aan. Q0 zit apart, op pin 15; Q1 tot en met Q7 op pin 1 tot en met 7.' },
     { id: 'ds', label: 'DS: data', uitleg: 'Hier zet de ESP32 de volgende bit klaar: aan (1) of uit (0).' },
-    { id: 'shcp', label: 'SHcp: schuiven', uitleg: 'Elke puls schuift alle bits één plek op en neemt de nieuwe bit van DS op.' },
-    { id: 'stcp', label: 'STcp: doorzetten (latch)', uitleg: 'Eén puls en alle 8 bits gaan tegelijk naar de uitgangen: de LEDs veranderen.' },
+    { id: 'shcp', label: 'SHcp: schuiven', uitleg: 'Elke puls schuift alle bits één plek op en neemt de nieuwe bit van DS op. (De trein schuift één wagon door.)' },
+    { id: 'stcp', label: 'STcp: doorzetten (latch)', uitleg: 'Eén puls en alle 8 bits gaan tegelijk naar de uitgangen: de LEDs veranderen. (Het fluitsignaal: iedereen stapt uit.)' },
     { id: 'q7s', label: "Q7′: doorgeven", uitleg: 'De bit die er aan het eind uit schuift, komt hier naar buiten. Zo koppel je een tweede chip voor 16 LEDs.' },
     { id: 'stuur', label: 'OE en MR: vastzetten', uitleg: 'OE aan GND betekent "uitgangen aan". MR aan 3,3 V betekent "niet wissen". In de kit zet je ze zo vast.' },
     { id: 'voeding', label: 'VCC en GND', uitleg: 'De voeding: pin 16 naar 3,3 V, pin 8 naar GND.' },

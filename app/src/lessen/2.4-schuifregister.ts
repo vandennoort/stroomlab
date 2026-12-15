@@ -165,21 +165,21 @@ for i in range(16):
     idee: {
       kort: {
         simpel:
-          'De chip heeft 8 plekken, één voor elke LED. De ESP32 heeft maar één datadraad voor "aan" of "uit", dus hij kan de 8 standen niet tegelijk doorgeven. Daarom schuift hij ze één voor één de chip in. Pas als alle 8 op hun plek staan, geeft hij het signaal om ze door te zetten, en dan gaan alle LEDs tegelijk aan of uit. Dat doet hij 16 keer, met steeds een ander patroon. Zo zie je een lichtslinger.',
+          'Zie de chip als een treintje met 8 wagons, één per LED, dat langs een perron staat. De ESP32 heeft maar één deur om passagiers in te laten: "aan" of "uit". Dus stapt er telkens één in, en de hele trein schuift een wagon door om plaats te maken. Pas als alle 8 wagons gevuld zijn, klinkt het fluitsignaal, en iedereen stapt tegelijk uit op het perron. Dat perron, dat zijn de LEDs. Zo zie je nooit een half gevulde trein, alleen het eindresultaat. Dat herhaalt de ESP32 16 keer met steeds een andere bezetting, en zo ontstaat een lichtslinger.',
         verdieping:
           'Serieel in, parallel uit: met 3 pinnen bestuur je 8 uitgangen. DS is de data, SHcp de schuifklok, STcp de latch die het hele rijtje in één keer naar Q0–Q7 doorzet.',
       },
       stappen: [
         {
-          titel: 'Drie pinnen klaarzetten',
+          titel: 'De deur, de schuifknop en het fluitsignaal',
           regels: [5, 6, 7],
-          simpel: 'Eén pin voor de data (aan of uit), één voor "schuif op" en één voor "nu doorzetten".',
+          simpel: 'Drie pinnen, drie rollen: de deur waar de passagier instapt (data), de knop die de trein een wagon laat doorschuiven (schuifklok) en het fluitsignaal (latch).',
         },
         {
-          titel: 'Eén patroon naar de chip sturen',
+          titel: 'Eén trein vullen',
           regels: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
           simpel:
-            'Deze functie heet hc595_shift. Eerst zet hij de latch laag: nog niets laten zien. Dan gaat hij 8 keer rond: zet aan of uit op de datadraad en geef een puls op "schuif op". Bij elke puls schuiven alle bits in de chip één plek door en komt de nieuwe bit op de eerste plek. Na 8 pulsen staat alles goed, en dan zet de latch het patroon door.',
+            'Deze functie heet hc595_shift en vult één trein. Eerst gaat het perron dicht: nog niemand stapt uit. Dan acht keer: zet een passagier bij de deur (aan of uit) en laat de trein één wagon doorschuiven. Wie het eerst instapte, zit na acht keer helemaal achterin. Zijn alle wagons vol, dan het fluitsignaal: iedereen stapt tegelijk uit en de LEDs tonen het nieuwe patroon.',
           verdieping:
             'De bits gaan van hoog (7) naar laag (0) erin: wat het eerst binnenkomt, wordt het verst doorgeschoven en eindigt op Q7. 1 & (dat >> bit) pakt precies één bit uit het getal.',
         },
@@ -187,27 +187,27 @@ for i in range(16):
           titel: 'Het patroon: eerst erbij, dan eraf',
           regels: [26, 27, 28, 29, 30, 31, 32, 33],
           simpel:
-            'Het getal num is het patroon, als enen (aan) en nullen (uit): 00000001, 00000011, 00000111 … tot 11111111. Daarna gaan ze er één voor één weer af: 11111110, 11111100 … tot 00000000. Zestien patronen in totaal.',
+            'Het getal num is de bezetting van de trein, in enen (aan) en nullen (uit): 00000001, 00000011, 00000111 … tot 11111111, een volle trein. Daarna lopen de wagons weer leeg: 11111110, 11111100 … tot 00000000. Zestien ritten in totaal.',
           verdieping: '(num << 1) + 1 schuift alle bits een plek op en zet er een 1 achter. (num & 0b01111111) << 1 gooit het hoogste bit weg en zet er een 0 achter.',
         },
         {
           titel: 'Laten zien, even wachten, volgende',
           regels: [34, 35, 36],
-          simpel: 'Stuur het patroon naar de chip, toon het als enen en nullen in Thonny, wacht 0,2 seconde. Dan het volgende patroon. Zo ontstaat een animatie.',
+          simpel: 'Stuur de trein weg, schrijf de bezetting op in de uitvoer en wacht 0,2 seconde. Dan de volgende rit. Net als bij een flipboekje wordt een reeks stilstaande beelden zo een bewegend licht.',
         },
       ],
       vragen: [
         {
           vraag: 'Waarom gaan de LEDs één voor één aan, en niet allemaal in één keer?',
           simpel:
-            'Er gebeuren twee dingen die op elkaar lijken. Eén: binnen elk patroon moet de ESP32 de 8 standen één voor één de chip in schuiven, want er is maar één datadraad. Maar dat schuiven zie je niet: de chip houdt alles vast tot het latch-signaal, en dan springen alle 8 tegelijk naar het nieuwe patroon. Het schuiven duurt nog geen duizendste seconde. Twee: het oplopende licht dat je wél ziet, is een keuze van het programma. Het toont 16 patronen na elkaar met steeds één LED meer of minder, omdat dat een mooi effect geeft. Wil je alle 8 tegelijk aan? Dan stuur je één keer hc595_shift(0b11111111).',
+            'Er lopen twee dingen door elkaar. Het instappen gaat inderdaad één voor één, want er is maar één deur (één datadraad). Maar dat zie je niet: de passagiers blijven in de trein tot het fluitsignaal, en dan stappen ze alle 8 tegelijk uit. Het instappen duurt bovendien nog geen duizendste seconde. Het oplopende licht dat je wél ziet, is iets anders: dat is de dienstregeling van het programma. Het laat 16 ritten na elkaar rijden, met steeds één passagier meer of minder, omdat dat een mooi effect geeft. Wil je alle 8 tegelijk aan? Dan stuur je één volle trein: hc595_shift(0b11111111).',
           verdieping:
             'In de chip zitten twee registers: het schuifregister (gevuld via DS en SHcp) en het opslagregister dat aan de pootjes Q0–Q7 zit. STcp kopieert het eerste in één keer naar het tweede. Daarom flikkert er niets tijdens het schuiven.',
         },
         {
           vraag: 'Waarom een chip, en niet gewoon 8 pinnen van de ESP32?',
           simpel:
-            'Dat kan ook, maar dan heb je 8 pinnen en 8 draden nodig. Met de chip zijn het er 3. En je kunt meer chips achter elkaar zetten voor 16 of 24 LEDs, nog steeds met dezelfde 3 draden.',
+            'Dat kan ook, maar dan heb je 8 pinnen en 8 draden nodig. Met de chip zijn het er 3. En je kunt meer treinen achter elkaar koppelen: wie uit de laatste wagon schuift, stapt de volgende trein in. Zo stuur je 16 of 24 LEDs, nog steeds met dezelfde 3 draden.',
         },
       ],
     },

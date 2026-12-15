@@ -1,0 +1,105 @@
+/**
+ * Klopt de bedrading met het schakelschema uit de handleiding?
+ *
+ * Per les staat hier de netlijst zoals die uit `_images/circuit_<les>.png` is afgelezen: welke
+ * pootjes en bordpinnen met elkaar verbonden zijn. Die moet precies gelijk zijn aan de netten die de
+ * analyse uit de breadboardplaatsing berekent. Zo controleert het schema de breadboardtekening:
+ * twee onafhankelijke bronnen. Draden tellen niet mee; netten met maar één pootje (een vrije pin) ook niet.
+ */
+import { describe, expect, it } from 'vitest'
+import { LESSEN } from '../lessen'
+import { analyseer } from './netten'
+import type { Les } from './types'
+
+const LED_KRING = [['IO26', 'r1.a'], ['r1.b', 'led1.anode'], ['GND', 'led1.kathode']]
+
+interface Schakelschema {
+  bron: string
+  netten: string[][]
+  /** Weerstandswaarden zoals in het schema. */
+  ohm?: Record<string, number>
+}
+
+const R220 = (...ids: string[]) => Object.fromEntries(ids.map((id) => [id, 220]))
+
+const SCHAKELSCHEMAS: Record<string, Schakelschema> = {
+  '2.1': { bron: 'circuit_2.1_led.png', netten: LED_KRING, ohm: R220('r1') },
+  '2.2': { bron: 'circuit_2.1_led.png', netten: LED_KRING, ohm: R220('r1') },
+  '2.3': {
+    bron: 'circuit_2.3_rgb.png',
+    netten: [
+      ['IO27', 'r1.b'], ['r1.a', 'rgb1.rood'],
+      ['IO26', 'r2.b'], ['r2.a', 'rgb1.groen'],
+      ['IO25', 'r3.b'], ['r3.a', 'rgb1.blauw'],
+      ['GND', 'rgb1.kathode'],
+    ],
+    ohm: R220('r1', 'r2', 'r3'),
+  },
+  '2.4': {
+    bron: 'circuit_2.4_74hc595_led.png',
+    netten: [
+      ['3V3', 'ic1.VCC', 'ic1.MR'],
+      ['GND', 'ic1.GND', 'ic1.OE', ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `led${i}.kathode`)],
+      ['IO25', 'ic1.DS'], ['IO27', 'ic1.STcp'], ['IO26', 'ic1.SHcp'],
+      ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((q) => [[`ic1.Q${q}`, `r${q + 1}.b`], [`r${q + 1}.a`, `led${q + 1}.anode`]]),
+    ],
+    ohm: R220('r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7', 'r8'),
+  },
+  '2.5': {
+    bron: 'circuit_2.5_74hc595_7_segment.png',
+    netten: [
+      ['3V3', 'ic1.VCC', 'ic1.MR'],
+      ['GND', 'ic1.GND', 'ic1.OE', 'r1.a'],
+      ['r1.b', 'seg1.com1', 'seg1.com2'],
+      ['IO25', 'ic1.DS'], ['IO27', 'ic1.STcp'], ['IO26', 'ic1.SHcp'],
+      ['ic1.Q0', 'seg1.a'], ['ic1.Q1', 'seg1.b'], ['ic1.Q2', 'seg1.c'], ['ic1.Q3', 'seg1.d'],
+      ['ic1.Q4', 'seg1.e'], ['ic1.Q5', 'seg1.f'], ['ic1.Q6', 'seg1.g'], ['ic1.Q7', 'seg1.dp'],
+    ],
+    ohm: R220('r1'),
+  },
+  '2.6': {
+    bron: 'circuit_2.6_lcd.png',
+    netten: [['GND', 'lcd1.GND'], ['5V', 'lcd1.VCC'], ['IO21', 'lcd1.SDA'], ['IO22', 'lcd1.SCL']],
+  },
+  '2.7': {
+    bron: 'circuit_2.7_ws2812.png',
+    netten: [['GND', 'strip1.GND'], ['IO14', 'strip1.DIN'], ['5V', 'strip1.5V']],
+  },
+  '5.1': {
+    bron: 'circuit_5.1_button.png',
+    netten: [
+      ['IO26', 'r2.b'], ['r2.a', 'led1.anode'], ['GND', 'led1.kathode', 'r1.a'],
+      ['3V3', 'knop1.b1', 'knop1.b2'], ['IO14', 'knop1.a1', 'knop1.a2', 'r1.b'],
+    ],
+    ohm: { r1: 10_000, r2: 220 },
+  },
+}
+
+/** Elk net als gesorteerde lijst; de lijst van netten ook gesorteerd, zodat de volgorde niet uitmaakt. */
+function netlijst(netten: string[][]) {
+  return netten.filter((n) => n.length > 1).map((n) => [...n].sort().join(' · ')).sort()
+}
+
+function berekend(les: Les) {
+  return netlijst(
+    analyseer(les).netten.map((n) => [
+      ...n.bordPinnen,
+      ...n.aansluitingen.filter((a) => a.onderdeel.type !== 'draad').map((a) => a.sleutel),
+    ]),
+  )
+}
+
+describe.each(Object.entries(SCHAKELSCHEMAS))('les %s volgt het schakelschema', (nummer, schema) => {
+  it(`verbindt precies wat ${schema.bron} verbindt`, () => {
+    const les = LESSEN.find((l) => l.nummer === nummer)
+    expect(les, `les ${nummer} bestaat niet`).toBeDefined()
+    expect(berekend(les!)).toEqual(netlijst(schema.netten))
+    const ohm = Object.fromEntries(les!.onderdelen.flatMap((o) => (o.type === 'weerstand' ? [[o.id, o.ohm]] : [])))
+    expect(ohm).toEqual(schema.ohm ?? {})
+  })
+})
+
+it('elke les heeft een afgelezen schakelschema', () => {
+  const zonder = LESSEN.map((l) => l.nummer).filter((n) => !(n in SCHAKELSCHEMAS))
+  expect(zonder).toEqual([])
+})

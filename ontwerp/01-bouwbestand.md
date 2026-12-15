@@ -252,3 +252,8 @@ Getest met de bouwbestanden van **2.2 t/m 2.7**. Wat erbij kwam:
 - `model/bouwbestanden.test.ts` controleert elke les: geen fouten of onbedoelde waarschuwingen, elk
   onderdeel in precies één bouwstap, annotaties alleen op regels met code, speelknoppen op een regel
   waar hun waarde staat, en koppelingen alleen naar pinnen die gebruikt worden.
+- `model/schakelschemas.test.ts` legt per les de netlijst vast zoals die uit het schakelschema
+  (`_images/circuit_<les>.png`) is afgelezen, plus de weerstandswaarden. De netten die de analyse uit de
+  breadboardplaatsing berekent, moeten daar precies mee overeenkomen. Zo controleren twee onafhankelijke
+  bronnen elkaar: een verkeerd gaatje in de breadboardtekening valt op tegen het schema. Een nieuwe les
+  is pas af als haar schakelschema in deze test staat.

@@ -1,3 +1,5 @@
+@import './ui/ui.css';
+
 /* ── Tokens ─────────────────────────────────────────────────────────────────── */
 :root {
   --bg: #f6f6f4;
@@ -6,8 +8,10 @@
   --rand: #e4e4df;
   --tekst: #18181b;
   --tekst-2: #5b5b63;
-  --tekst-3: #8d8d95;
-  --accent: #0e9f8e;
+  --tekst-3: #6e6e76;
+  --accent: #0b7f72;
+  /* Tekst en iconen op een vlak in de accentkleur */
+  --op-accent: #ffffff;
   --accent-zacht: color-mix(in oklab, var(--accent) 14%, transparent);
   --stroom: #ffb020;
   --fout: #d93d42;
@@ -37,8 +41,9 @@
     --rand: #2a2b30;
     --tekst: #ececef;
     --tekst-2: #a4a5ad;
-    --tekst-3: #6f7078;
+    --tekst-3: #8a8b94;
     --accent: #2dd4bf;
+    --op-accent: #04231f;
     --bb-plaat: #e9e8e3;
     --bb-rand: #cfcdc5;
     color-scheme: dark;
@@ -60,25 +65,17 @@ h1, h2, h3, h4 { margin: 0; letter-spacing: -0.01em; }
 
 /* ── Pagina ─────────────────────────────────────────────────────────────────── */
 .balk {
-  position: sticky; top: 0; z-index: 10;
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  padding: 12px clamp(16px, 4vw, 40px);
-  background: color-mix(in oklab, var(--bg) 80%, transparent);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--rand);
+  position: sticky; top: 0; z-index: 10; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px;
+  height: calc(var(--k-h) + 17px); padding: 0 clamp(16px, 4vw, 40px); border-bottom: 1px solid var(--rand);
+  background: color-mix(in oklab, var(--bg) 80%, transparent); backdrop-filter: blur(12px);
 }
-.merk { display: flex; align-items: center; gap: 10px; font-weight: 600; }
-.merk-teken {
-  width: 18px; height: 18px; border-radius: 6px;
-  background: conic-gradient(from 200deg, var(--accent), var(--stroom), var(--accent));
-}
-.merk-sub { color: var(--tekst-3); font-weight: 500; padding-left: 10px; border-left: 1px solid var(--rand); }
-.les-kiezer select {
-  background: var(--vlak); border: 1px solid var(--rand); border-radius: 10px;
-  padding: 6px 10px; color: var(--tekst); font-size: 13px;
-}
+/* Telefoon: het menu schuift naar rechts, zodat de naam past. */
+@media (max-width: 560px) { .balk { grid-template-columns: minmax(0, 1fr) auto; } .balk-ruimte { display: none; } }
+.merk { justify-self: start; display: flex; align-items: center; gap: 9px; font-weight: 600; }
+.merk-teken { width: 16px; height: 16px; border-radius: 5px; background: conic-gradient(from 200deg, var(--accent), var(--stroom), var(--accent)); }
 
-main { max-width: 1440px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 40px) 64px; }
+main { max-width: 1180px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 40px) 64px; box-sizing: content-box; }
+.pagina--breed main { max-width: 1440px; box-sizing: border-box; }
 .intro { margin-bottom: 24px; max-width: 720px; }
 .intro h1 { font-size: clamp(28px, 4vw, 40px); font-weight: 700; margin: 4px 0 8px; }
 .intro-tekst { color: var(--tekst-2); margin: 0; }
@@ -222,7 +219,7 @@ path.raakvlak { fill: none; }
   font-size: 12px; font-weight: 600; background: var(--vlak-2); color: var(--tekst-2); border: 1px solid var(--rand);
   transition: background 0.25s, color 0.25s, transform 0.3s var(--veer);
 }
-.stap--actief .stap-nr { background: var(--accent); color: #fff; border-color: transparent; transform: scale(1.08); }
+.stap--actief .stap-nr { background: var(--accent); color: var(--op-accent); border-color: transparent; transform: scale(1.08); }
 .stap--klaar .stap-nr { background: color-mix(in oklab, var(--ok) 16%, transparent); color: var(--ok); border-color: transparent; }
 .stap-tekst { display: grid; gap: 2px; font-size: 13.5px; color: var(--tekst-2); }
 .stap-tekst strong { color: var(--tekst); font-weight: 600; font-size: 14px; }
@@ -264,85 +261,70 @@ code { font-size: 11.5px; background: var(--vlak-2); border: 1px solid var(--ran
 .kaart--bouw .canvas { padding-top: 52px; }
 
 /* ══ Ronde 2: navigatie, verzameling, onderdelenkaart ══════════════════════════ */
-.hoofdnav button { padding: 6px 14px; }
-.balk-ruimte { width: 120px; }
-@media (max-width: 640px) {
-  .balk { flex-wrap: wrap; row-gap: 8px; padding-top: 10px; padding-bottom: 10px; }
-  .balk-ruimte { display: none; }
-  .hoofdnav { order: 3; width: 100%; }
-  .hoofdnav button { flex: 1; padding: 6px 6px; font-size: 13px; }
-  .les-kiezer select { max-width: 56vw; }
-}
-
-.terug {
-  border: 0; background: transparent; color: var(--tekst-2); cursor: pointer; padding: 6px 0; margin-bottom: 16px;
-  display: inline-flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 500;
-  transition: color 0.2s, transform 0.2s var(--veer);
-}
-.terug:hover { color: var(--tekst); transform: translateX(-3px); }
 .link { border: 0; background: transparent; color: var(--accent); cursor: pointer; font-weight: 600; font-size: 13px; padding: 0; }
 .link:hover { text-decoration: underline; }
 
 /* ── Verzameling ── */
-.voortgangsbalk { position: relative; height: 6px; border-radius: 99px; background: var(--vlak-2); border: 1px solid var(--rand); overflow: hidden; margin-top: 20px; }
-.voortgangsbalk > div { position: absolute; inset: 0 auto 0 0; border-radius: 99px; transition: width 0.8s var(--zacht); }
-.voortgangsbalk-ontdekt { background: color-mix(in oklab, var(--accent) 35%, transparent); }
-.voortgangsbalk-begrepen { background: var(--accent); }
-.voortgang-tekst { font-size: 13px; color: var(--tekst-2); margin: 8px 0 0; }
-.voortgang-tekst strong { color: var(--tekst); }
+.vz-kop { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 40px; flex-wrap: wrap; }
+.vz-kop h1 { font-size: var(--t-groot); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.vz-kop p { margin: 4px 0 0; color: var(--tekst-2); }
+.vz-voortgang { display: grid; gap: 6px; width: 220px; font-size: var(--t-basis); font-weight: 500; color: var(--tekst-2); }
+.vz-baan { display: block; height: 3px; border-radius: 3px; background: var(--rand); overflow: hidden; }
+.vz-baan i { display: block; height: 100%; background: var(--accent); transform-origin: 0 0; transition: scale var(--schuif); }
 
-.tegels { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.tegels { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.tegels li { display: flex; }
+.tegels li > div { width: 100%; display: flex; }
 .tegel {
-  width: 100%; height: 100%; min-height: 128px; text-align: left; display: flex; flex-direction: column; gap: 6px;
-  padding: 16px; border-radius: 14px; border: 1px solid var(--rand); background: var(--vlak); cursor: pointer;
-  box-shadow: var(--schaduw); animation: opkomen 0.45s var(--zacht) both;
-  transition: transform 0.25s var(--veer), border-color 0.2s, box-shadow 0.25s;
+  width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: var(--kaart-r); border: 1px solid var(--rand); background: var(--vlak);
+  text-align: left; cursor: pointer; transition: border-color var(--wissel), scale var(--druk); -webkit-tap-highlight-color: transparent;
 }
-.tegel .icoon { width: 26px; height: 26px; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; margin-bottom: auto; transition: transform 0.3s var(--veer); }
-.tegel--open:hover { transform: translateY(-3px); border-color: color-mix(in oklab, var(--accent) 45%, var(--rand)); box-shadow: 0 14px 30px -16px color-mix(in oklab, var(--accent) 60%, transparent); }
-.tegel--open:hover .icoon { transform: scale(1.12) rotate(-4deg); }
-.tegel--open:active { transform: scale(0.98); }
-.tegel--dicht { cursor: default; background: transparent; box-shadow: none; border-style: dashed; }
-.tegel--dicht .icoon { stroke: var(--tekst-3); opacity: 0.5; }
-.tegel--dicht .tegel-naam { color: var(--tekst-3); }
-.tegel-naam { font-weight: 600; font-size: 14px; line-height: 1.3; }
-.tegel-status { font-size: 11.5px; font-weight: 500; color: var(--tekst-3); text-transform: uppercase; letter-spacing: 0.05em; }
-.tegel--open .tegel-status { color: var(--accent); }
-.tegel--begrepen .tegel-status { color: var(--tekst); }
+.tegel:hover { border-color: color-mix(in oklab, var(--accent) 45%, var(--rand)); }
+.tegel:active { scale: 0.98; }
+.tegel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tegel .ld-plaatje svg { transition: scale var(--schuif); }
+.tegel:hover .ld-plaatje svg { scale: 1.08; }
+.tegel-tekst { display: grid; gap: 3px; min-width: 0; }
+.tegel-naam { font-size: var(--t-kop); font-weight: 600; line-height: 1.3; }
+.tegel-status { display: inline-flex; align-items: center; gap: 5px; font-size: var(--t-basis); font-weight: 500; color: var(--accent); }
+.tegel-status .ik { width: 14px; height: 14px; }
+.tegel--begrepen .tegel-status { color: var(--ok); }
+.vz-later-kop { margin: 32px 0 10px; font-size: var(--t-basis); font-weight: 600; color: var(--tekst-3); }
+.vz-later { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px 20px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.vz-later li { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--t-basis); font-weight: 500; color: var(--tekst-2); line-height: 1.3; }
+@media (max-width: 560px) { .vz-later { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; } }
 
 /* ── Onderdelenkaart ── */
-.onderdeelkaart { max-width: 980px; margin: 0 auto; }
-.kaart-held { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; flex-wrap: wrap; margin-bottom: 36px; }
-.kaart-held-tekst { max-width: 640px; animation: opkomen 0.5s var(--zacht) both; }
-.kaart-held h1 { font-size: clamp(34px, 5vw, 52px); font-weight: 700; margin: 4px 0 6px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; letter-spacing: -0.02em; }
+.onderdeelkaart { max-width: 900px; margin: 0 auto; }
+.kaart-terug { margin: 0 0 14px -10px; }
+.kaart-held { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.kaart-held-tekst { flex: 1 1 260px; min-width: 0; }
+.kaart-held h1 { font-size: var(--t-groot); font-weight: 600; line-height: 1.2; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; letter-spacing: -0.02em; }
 .begrepen-badge {
-  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; font-size: 13px; font-weight: 600; letter-spacing: 0;
-  background: var(--vlak); border: 1px solid var(--rand); color: var(--tekst); animation: plaatsen 0.6s var(--veer) both;
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 8px; border-radius: 99px; font-size: var(--t-klein); line-height: 18px; font-weight: 500; letter-spacing: 0;
+  background: var(--vlak); border: 1px solid var(--rand); color: var(--tekst);
 }
-.begrepen-badge span { color: var(--ok); }
-.beeldspraak { font-size: 19px; color: var(--tekst-2); margin: 0 0 20px; line-height: 1.45; }
-.richting { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--rand); background: var(--vlak); max-width: 560px; }
-.richting-icoon { flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; font-size: 17px; }
-.richting--ja .richting-icoon { background: color-mix(in oklab, var(--stroom) 20%, transparent); color: color-mix(in oklab, var(--stroom) 70%, var(--tekst)); animation: richting-duw 2.4s var(--zacht) infinite; }
+.begrepen-badge .ik { width: 14px; height: 14px; color: var(--ok); }
+.beeldspraak { font-size: var(--t-kop); color: var(--tekst-2); margin: 2px 0 0; line-height: 1.45; text-wrap: pretty; }
+.richting { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px 10px 10px; border-radius: var(--kaart-r); border: 1px solid var(--rand); background: var(--vlak); margin-bottom: 32px; }
+.richting-icoon { flex: none; width: 28px; height: 28px; border-radius: var(--k-r); display: grid; place-items: center; }
+.richting--ja .richting-icoon { background: color-mix(in oklab, var(--stroom) 20%, transparent); color: color-mix(in oklab, var(--stroom) 60%, var(--tekst)); }
 .richting--nee .richting-icoon { background: var(--accent-zacht); color: var(--accent); }
+.richting p { margin: 0; padding-top: 4px; font-size: var(--t-basis); color: var(--tekst-2); }
+.richting strong { margin-right: 8px; font-weight: 600; color: var(--tekst); }
 @keyframes richting-duw { 0%, 60%, 100% { transform: none; } 30% { transform: translateX(3px); } }
-.richting div { display: grid; gap: 2px; font-size: 13.5px; color: var(--tekst-2); }
-.richting strong { color: var(--tekst); font-size: 14px; }
-.diepte { display: flex; align-items: center; gap: 10px; }
-.diepte-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tekst-3); }
 
-.kaart-sectie { margin-bottom: 40px; animation: opkomen 0.5s var(--zacht) both; }
-.sectie-kop { display: flex; align-items: baseline; gap: 12px; font-size: 20px; font-weight: 650; margin-bottom: 12px; }
-.sectie-kop > span:first-child { font: 500 12px 'JetBrains Mono', monospace; color: var(--accent); }
+.kaart-sectie { margin-bottom: 32px; }
+.sectie-kop { display: flex; align-items: baseline; gap: 12px; font-size: 17px; font-weight: 600; margin-bottom: 8px; }
 .sectie-kop .link { margin-left: auto; }
-.sectie-intro { color: var(--tekst-2); margin: 0 0 16px; font-size: 14.5px; }
-.lead { font-size: 17px; line-height: 1.6; margin: 0; max-width: 760px; }
-.verdieping-tekst { margin: 12px 0 0; padding: 12px 14px; border-left: 2px solid var(--accent); background: var(--vlak); border-radius: 0 10px 10px 0; color: var(--tekst-2); font-size: 14.5px; animation: opkomen 0.35s var(--zacht) both; max-width: 760px; }
+.sectie-intro { color: var(--tekst-2); margin: 0 0 12px; font-size: 14px; }
+.lead { font-size: var(--t-kop); line-height: 1.6; margin: 0; max-width: 70ch; }
+.verdieping-tekst { margin: 12px 0 0; padding: 12px 14px; border-left: 2px solid var(--accent); background: var(--vlak); border-radius: 0 10px 10px 0; color: var(--tekst-2); font-size: 14px; animation: opkomen 0.35s var(--zacht) both; max-width: 70ch; }
 .kaart-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
 @media (max-width: 800px) { .kaart-duo { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 
 /* ── Speeltuin ── */
-.speeltuin-kader { background: var(--vlak); border: 1px solid var(--rand); border-radius: 18px; padding: 20px; }
+.speeltuin-kader { background: var(--vlak); border: 1px solid var(--rand); border-radius: var(--kaart-r); padding: 20px; }
 .speeltuin { display: grid; gap: 18px; }
 .speeltuin-svg { width: 100%; height: auto; display: block; max-height: 260px; }
 .kring-draad { fill: none; stroke: var(--tekst-3); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.6; }
@@ -422,7 +404,7 @@ input[type='range']:focus-visible { box-shadow: 0 0 0 3px var(--accent-zacht); }
 /* ── Tekeningen met herkenpunten ── */
 .herkennen { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: center; }
 @media (max-width: 800px) { .herkennen { grid-template-columns: minmax(0, 1fr); } }
-.herkennen-tekening { background: var(--vlak); border: 1px solid var(--rand); border-radius: 18px; padding: 20px; display: grid; place-items: center; }
+.herkennen-tekening { background: var(--vlak); border: 1px solid var(--rand); border-radius: var(--kaart-r); padding: 20px; display: grid; place-items: center; }
 .tekening { width: 100%; max-height: 340px; height: auto; overflow: visible; }
 .tekening-poot { stroke: var(--poot); stroke-linecap: round; fill: none; transition: stroke 0.25s; }
 .tekening-kraag { fill: #e0484c; transition: fill 0.25s; }
@@ -451,7 +433,7 @@ path.tekening-kraag.tekening-nadruk, .tekening-binnen.tekening-nadruk path { fil
 .herkennen-lijst button:hover { background: var(--vlak); }
 .herkennen-lijst button.actief { background: var(--vlak); border-color: var(--rand); box-shadow: var(--schaduw); }
 .herkennen-lijst .nr { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; border: 1.5px solid var(--accent); color: var(--accent); transition: background 0.2s, color 0.2s; }
-.herkennen-lijst button.actief .nr { background: var(--accent); color: #fff; }
+.herkennen-lijst button.actief .nr { background: var(--accent); color: var(--op-accent); }
 .herken-tekst { display: grid; gap: 4px; font-size: 14px; }
 .herken-tekst span { color: var(--tekst-2); font-size: 13.5px; animation: opkomen 0.3s var(--zacht) both; }
 
@@ -498,8 +480,6 @@ td { border-bottom: 1px solid var(--rand); padding: 6px 8px; font-variant-numeri
 .gebruikt-in li:not(.uitgewerkt) { background: transparent; border-style: dashed; color: var(--tekst-3); font-weight: 400; }
 .gebruikt-in li:not(.uitgewerkt) .les-nr { background: var(--vlak-2); color: var(--tekst-3); }
 .gebruikt-in li.uitgewerkt { border-color: color-mix(in oklab, var(--accent) 35%, var(--rand)); }
-.tegels li { display: flex; }
-.tegels li > div { width: 100%; display: flex; }
 
 /* ── Quiz-golf en beloning ── */
 .quiz-golf { border-radius: 18px; }
@@ -510,10 +490,11 @@ td { border-bottom: 1px solid var(--rand); padding: 6px 8px; font-variant-numeri
   display: grid; justify-items: center; gap: 6px; text-align: center; padding: 32px 28px; border-radius: 20px;
   background: var(--vlak); border: 1px solid var(--rand); box-shadow: var(--schaduw);
 }
-.beloning-kaart h3 { font-size: 22px; font-weight: 700; }
+.beloning-kaart h3 { font-size: var(--t-titel); font-weight: 600; }
 .beloning-kaart p:not(.bovenschrift) { margin: 0 0 12px; color: var(--tekst-2); font-size: 14.5px; }
+.beloning-vink .ik { width: 22px; height: 22px; }
 .beloning-vink {
-  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 24px; font-weight: 700; margin-bottom: 6px;
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 6px;
   background: color-mix(in oklab, var(--ok) 16%, transparent); color: var(--ok); box-shadow: 0 0 0 6px color-mix(in oklab, var(--ok) 8%, transparent);
 }
 

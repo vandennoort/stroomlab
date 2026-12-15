@@ -5,6 +5,10 @@ import { SPEELTUINEN, TEKENINGEN } from '../kaarten/demos'
 import type { OnderdeelKaart, Vraag } from '../model/kaart'
 import type { Les } from '../model/types'
 import { t } from '../taal'
+import { Icoon } from '../ui/Icoon'
+import { Knop } from '../ui/Knop'
+import { Segment } from '../ui/Segment'
+import { KitPlaatje } from './KitPlaatje'
 
 interface Props {
   kaart: OnderdeelKaart
@@ -27,46 +31,43 @@ export function Kaart({ kaart, lessen, verdieping, begrepen, onVerdieping, onBeg
 
   return (
     <article className="onderdeelkaart">
-      {onTerug && <button className="terug" onClick={onTerug}><span aria-hidden>←</span> {terugNaar}</button>}
+      {onTerug && <Knop className="kaart-terug" icoon="terug" onClick={onTerug}>{terugNaar}</Knop>}
 
       <header className="kaart-held">
+        <KitPlaatje sleutel={kaart.sleutel} groot />
         <div className="kaart-held-tekst">
-          <p className="bovenschrift">{t.kaart.soort[kaart.soort]}</p>
           <h1>
             {kaart.naam}
             {begrepen && (
               <BorderBeam size="sm" duration={3.2} strength={0.9}>
-                <span className="begrepen-badge"><span aria-hidden>✓</span> {t.kaart.begrepen}</span>
+                <span className="begrepen-badge"><Icoon naam="vink" />{t.kaart.begrepen}</span>
               </BorderBeam>
             )}
           </h1>
           <p className="beeldspraak">{kaart.beeldspraak}</p>
-          <div className={`richting richting--${kaart.richting.heeft ? 'ja' : 'nee'}`}>
-            <span className="richting-icoon" aria-hidden>{kaart.richting.heeft ? '→' : '↔'}</span>
-            <div>
-              <strong>{kaart.richting.heeft ? t.kaart.heeftRichting : t.kaart.geenRichting}</strong>
-              <span>{kaart.richting.uitleg}</span>
-            </div>
-          </div>
         </div>
-        <div className="diepte" role="radiogroup" aria-label={t.kaart.uitleg}>
-          <span className="diepte-label">{t.kaart.uitleg}</span>
-          <div className="segment">
-            <button role="radio" aria-checked={!verdieping} className={!verdieping ? 'actief' : ''} onClick={() => onVerdieping(false)}>{t.kaart.simpel}</button>
-            <button role="radio" aria-checked={verdieping} className={verdieping ? 'actief' : ''} onClick={() => onVerdieping(true)}>{t.kaart.metVerdieping}</button>
-          </div>
+        <div className="balkje diepte">
+          <Segment naam={t.kaart.uitleg} waarde={verdieping ? 'verdieping' : 'simpel'} onKies={(v) => onVerdieping(v === 'verdieping')} opties={[
+            { id: 'simpel', label: t.kaart.simpel },
+            { id: 'verdieping', label: t.kaart.metVerdieping },
+          ]} />
         </div>
       </header>
 
+      <div className={`richting richting--${kaart.richting.heeft ? 'ja' : 'nee'}`}>
+        <span className="richting-icoon"><Icoon naam={kaart.richting.heeft ? 'richting' : 'beide'} /></span>
+        <p><strong>{kaart.richting.heeft ? t.kaart.heeftRichting : t.kaart.geenRichting}</strong>{kaart.richting.uitleg}</p>
+      </div>
+
       <section className="kaart-sectie">
-        <h2 className="sectie-kop"><span>01</span>{t.kaart.inHetKort}</h2>
+        <h2 className="sectie-kop">{t.kaart.inHetKort}</h2>
         <p className="lead">{kaart.inHetKort.simpel}</p>
         {verdieping && kaart.inHetKort.verdieping && <p className="verdieping-tekst">{kaart.inHetKort.verdieping}</p>}
       </section>
 
       {Speeltuin && (
         <section className="kaart-sectie">
-          <h2 className="sectie-kop"><span>02</span>{t.kaart.speeltuin(kaart.speeltuin.titel)}</h2>
+          <h2 className="sectie-kop">{t.kaart.speeltuin(kaart.speeltuin.titel)}</h2>
           <p className="sectie-intro">{kaart.speeltuin.opdracht}</p>
           <BorderBeam size="pulse-inner" duration={4} strength={0.5}>
             <div className="speeltuin-kader"><Speeltuin /></div>
@@ -76,7 +77,7 @@ export function Kaart({ kaart, lessen, verdieping, begrepen, onVerdieping, onBeg
 
       {Tekening && (
         <section className="kaart-sectie">
-          <h2 className="sectie-kop"><span>03</span>{t.kaart.herkennen}</h2>
+          <h2 className="sectie-kop">{t.kaart.herkennen}</h2>
           <div className="herkennen">
             <div className="herkennen-tekening"><Tekening punten={kaart.herkennen} actief={punt} onKies={setPunt} /></div>
             <ol className="herkennen-lijst">
@@ -98,13 +99,13 @@ export function Kaart({ kaart, lessen, verdieping, begrepen, onVerdieping, onBeg
 
       <div className="kaart-duo">
         <section className="kaart-sectie">
-          <h2 className="sectie-kop"><span>04</span>{t.kaart.letOp}</h2>
+          <h2 className="sectie-kop">{t.kaart.letOp}</h2>
           <ul className="let-op">{kaart.letOp.map((regel, i) => <li key={i}>{regel}</li>)}</ul>
         </section>
 
         <section className={`kaart-sectie verdieping-sectie${verdieping ? ' open' : ''}`}>
           <h2 className="sectie-kop">
-            <span>05</span>{t.kaart.verdieping}
+            {t.kaart.verdieping}
             {!verdieping && <button className="link" onClick={() => onVerdieping(true)}>{t.kaart.toon}</button>}
           </h2>
           {verdieping ? (
@@ -131,12 +132,12 @@ export function Kaart({ kaart, lessen, verdieping, begrepen, onVerdieping, onBeg
       </div>
 
       <section className="kaart-sectie">
-        <h2 className="sectie-kop"><span>06</span>{t.kaart.testJezelf}</h2>
+        <h2 className="sectie-kop">{t.kaart.testJezelf}</h2>
         <Quiz naam={kaart.naam} vragen={kaart.vragen} begrepen={begrepen} onKlaar={onBegrepen} />
       </section>
 
       <section className="kaart-sectie">
-        <h2 className="sectie-kop"><span>07</span>{t.kaart.gebruiktIn}</h2>
+        <h2 className="sectie-kop">{t.kaart.gebruiktIn}</h2>
         <ul className="gebruikt-in">
           {kaart.inHandleiding.map((nr) => {
             const les = lessen.find((l) => l.nummer === nr)
@@ -207,11 +208,11 @@ function Quiz({ naam, vragen, begrepen, onKlaar }: { naam: string; vragen: Vraag
     <div className="beloning">
       <BorderBeam size="md" duration={3.6} active={onthuld}>
         <div className="beloning-kaart">
-          <span className="beloning-vink" aria-hidden>✓</span>
+          <span className="beloning-vink"><Icoon naam="vink" /></span>
           <p className="bovenschrift">{t.kaart.begrepen}</p>
           <h3>{t.kaart.inVerzameling(naam)}</h3>
           <p>{t.kaart.allesGoed}</p>
-          <button className="knop-wissel" onClick={opnieuw}>{t.kaart.nogEenKeer}</button>
+          <Knop soort="zacht" icoon="opnieuw" onClick={opnieuw}>{t.kaart.nogEenKeer}</Knop>
         </div>
       </BorderBeam>
     </div>

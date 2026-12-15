@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { KAARTEN, gebruiktIn } from '../kaarten'
 import { LESSEN } from '../lessen'
 import { t } from '../taal'
+import { Knop } from '../ui/Knop'
 import type { Voortgang } from '../voortgang'
 import { Kaart } from './Kaart'
 import './kaartoverlay.css'
@@ -44,9 +45,7 @@ function Venster({ sleutel, voortgang, wijzig, onSluit }: Props & { sleutel: str
       <motion.div className="ko-venster" tabIndex={-1}
         initial={{ y: 36, scale: 0.97 }} animate={{ y: 0, scale: 1 }} exit={{ y: 20, scale: 0.98 }}
         transition={{ type: 'spring', stiffness: 320, damping: 32 }}>
-        <button className="ko-sluit" autoFocus onClick={onSluit} aria-label={t.kaart.sluiten}>
-          <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-        </button>
+        <Knop className="ko-sluit" soort="zacht" icoon="sluit" autoFocus onClick={onSluit} aria-label={t.kaart.sluiten} />
         <div className="ko-inhoud">
           <Kaart kaart={kaart} lessen={gebruiktIn(kaart.type, LESSEN)} verdieping={voortgang.verdieping}
             begrepen={voortgang.begrepen.includes(sleutel)}

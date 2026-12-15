@@ -52,8 +52,31 @@ export interface BreadboardModel {
   groep: Group
   /** Materialen die doorzichtig worden in röntgenmodus. */
   huid: MeshStandardMaterial[]
+  /** Tot welke x (wereld) het breadboard doorzichtig is; schuift van `van` naar `tot` bij röntgen. */
+  scan: { x: { value: number }; van: number; tot: number }
   /** De metalen stripjes binnenin. */
   strips: Group
+}
+
+/**
+ * Röntgen loopt als een scanlijn over het breadboard: links van de lijn is het materiaal doorzichtig
+ * (`rest` is wat er overblijft), rechts nog dicht. Op de lijn zelf gloeit het.
+ */
+function metScan(mat: MeshStandardMaterial, rest: number, x: { value: number }) {
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uScan = x
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vScanX;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvScanX = (modelMatrix * vec4(transformed, 1.0)).x;')
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uScan;\nvarying float vScanX;')
+      .replace('#include <opaque_fragment>', `
+        float scanAf = vScanX - uScan;
+        float lijn = exp(-abs(scanAf) * 2.2);
+        diffuseColor.a *= max(mix(${rest.toFixed(2)}, 1.0, smoothstep(-0.3, 0.3, scanAf)), lijn);
+        outgoingLight = mix(outgoingLight, vec3(0.05, 1.5, 1.2), lijn * 0.9);
+        #include <opaque_fragment>`)
+  }
 }
 
 export function maakBreadboard(): BreadboardModel {
@@ -146,7 +169,13 @@ export function maakBreadboard(): BreadboardModel {
   strips.visible = false
   groep.add(strips)
 
-  return { groep, huid: [lichaamMat, bovenMat], strips }
+  const van = wereldX(-0.5) - 4
+  const tot = wereldX(breedte - 0.5) + 4
+  const x = { value: van }
+  metScan(lichaamMat, 0.08, x)
+  metScan(bovenMat, 0.22, x)
+
+  return { groep, huid: [lichaamMat, bovenMat], scan: { x, van, tot }, strips }
 }
 
 // ── Uitbreidingsbord met ESP32 ────────────────────────────────────────────────

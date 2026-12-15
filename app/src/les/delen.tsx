@@ -5,8 +5,7 @@
  * is een weergave of een lade binnen die stap (de technische tekening bij Bouwen, "Hoe werkt het?"
  * bij Code), geen extra stap. Zie ontwerp/05-lespagina.md.
  */
-import { BorderBeam } from 'border-beam'
-import { AnimatePresence, motion, MotionConfig } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CHIP_NAAM } from '../hardware/chips'
 import { formatOhm } from '../hardware/onderdelen'
@@ -15,6 +14,8 @@ import { pythonGetal } from '../model/speelknoppen'
 import type { CodeAnnotatie, Les, Onderdeel } from '../model/types'
 import { DRAAD_KLEUR } from '../weergave/kleuren'
 import { t } from '../taal'
+import { Icoon } from '../ui/Icoon'
+import { Knop } from '../ui/Knop'
 import { OnderdeelPlaatje, type Plaatje } from './OnderdeelPlaatje'
 import type { LesStaat } from './staat'
 import './les.css'
@@ -31,17 +32,6 @@ export function isDeel(x: string | null): x is DeelId {
   return !!x && DELEN.some((d) => d.id === x)
 }
 
-/** Klein icoon per deel, in dezelfde lijnstijl als de verzameling. */
-export function DeelIcoon({ id }: { id: DeelId }) {
-  const paden: Record<DeelId, string> = {
-    missie: 'M5 21V4m0 0h11l-2 4 2 4H5',
-    onderdelen: 'M4 7h16v12H4zM9 7V4h6v3M4 12h16',
-    bouwen: 'M3 17h18M5 17V9h14v8M8 9V6M12 9V6M16 9V6',
-    code: 'M9 7l-5 5 5 5M15 7l5 5-5 5',
-  }
-  return <svg viewBox="0 0 24 24" className="deel-icoon" aria-hidden><path d={paden[id]} /></svg>
-}
-
 function tekst(u: { simpel: string; verdieping?: string }, verdieping: boolean) {
   return (
     <>
@@ -51,28 +41,38 @@ function tekst(u: { simpel: string; verdieping?: string }, verdieping: boolean) 
   )
 }
 
+// ── Het paneel: een vaste kop en voet, alleen het midden scrolt ─────────────────
+
+export function Paneel({ kop, voet, className, children }: { kop: ReactNode; voet?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <section className={`paneel${className ? ` ${className}` : ''}`}>
+      <header className="paneel-kop">{kop}</header>
+      <div className="paneel-rol ld">{children}</div>
+      {voet && <footer className="paneel-voet">{voet}</footer>}
+    </section>
+  )
+}
+
 // ── Missie ────────────────────────────────────────────────────────────────────
 
 export function MissieDeel({ les, verdieping, actie }: { les: Les; verdieping: boolean; actie?: ReactNode }) {
   return (
-    <section className={`ld ld-missie`}>
-      <p className="ld-boven">{t.missie.boven(t.hoofdstuk[les.hoofdstuk], les.nummer, les.duurMinuten)}</p>
-      <h1 className="ld-titel">{les.titel}</h1>
-      <p className="ld-lead">{tekst(les.missie, verdieping)}</p>
-      <div className="ld-missie-raster">
-        <div className="ld-blok">
-          <h2 className="ld-kop">{t.missie.ditLeerJe}</h2>
-          <ul className="ld-doelen">
-            {les.leerdoelen.map((d) => <li key={d}>{d}</li>)}
-          </ul>
-        </div>
-        <div className="ld-blok ld-blok--resultaat">
-          <h2 className="ld-kop">{t.missie.aanHetEind}</h2>
-          <p>{tekst(les.verwachting, verdieping)}</p>
-        </div>
+    <Paneel voet={actie} kop={<p>{t.missie.boven(t.hoofdstuk[les.hoofdstuk], les.duurMinuten)}</p>}>
+      <div>
+        <h1 className="ld-titel">{les.titel}</h1>
+        <p className="ld-lead">{tekst(les.missie, verdieping)}</p>
       </div>
-      {actie && <div className="ld-actie">{actie}</div>}
-    </section>
+      <div className="ld-blok">
+        <h2 className="ld-kop">{t.missie.ditLeerJe}</h2>
+        <ul className="ld-doelen">
+          {les.leerdoelen.map((d) => <li key={d}>{d}</li>)}
+        </ul>
+      </div>
+      <div className="ld-blok ld-blok--resultaat">
+        <h2 className="ld-kop">{t.missie.aanHetEind}</h2>
+        <p>{tekst(les.verwachting, verdieping)}</p>
+      </div>
+    </Paneel>
   )
 }
 
@@ -114,9 +114,11 @@ export function kitVoor(les: Les): KitRegel[] {
     if (regel.sleutel === 'draad') {
       const kleuren = delen.map((d) => (d.type === 'draad' ? d.kleur : 'zwart'))
       regel.plaatje = { soort: 'draad', kleuren }
+      const perKleur = new Map<(typeof kleuren)[number], number>()
+      for (const k of kleuren) perKleur.set(k, (perKleur.get(k) ?? 0) + 1)
       regel.detail = (
-        <span className="ld-draadkleuren">
-          {kleuren.map((k, i) => <i key={i} style={{ background: DRAAD_KLEUR[k] }} title={t.kleur[k]} />)}
+        <span className="kit-kleuren">
+          {[...perKleur].map(([k, n]) => <span key={k}><i style={{ background: DRAAD_KLEUR[k] }} aria-hidden />{t.onderdelen.aantalKleur(n, t.kleur[k])}</span>)}
         </span>
       )
     }
@@ -127,96 +129,63 @@ export function kitVoor(les: Les): KitRegel[] {
 
 const veerkracht = { type: 'spring', stiffness: 480, damping: 18 } as const
 
-/** Eén regel van de lijst. Aanvinken: het vinkje tekent zich, het plaatje veert en er loopt één keer licht omheen. */
+/** Eén regel van de lijst. Aanvinken: het vinkje tekent zich en het plaatje veert. */
 function KitKnop({ regel, klaar, onWissel }: { regel: KitRegel; klaar: boolean; onWissel(): void }) {
-  const [glans, setGlans] = useState(false)
-  useEffect(() => {
-    if (!glans) return
-    const timer = setTimeout(() => setGlans(false), 1500)
-    return () => clearTimeout(timer)
-  }, [glans])
   return (
-    <BorderBeam size="md" theme="auto" colorVariant="forest" duration={1.5} active={glans && klaar} borderRadius={14}>
-      <motion.button className={`ld-kit-regel${klaar ? ' is-klaar' : ''}`} aria-pressed={klaar} whileTap={{ scale: 0.98 }}
-        onClick={() => { setGlans(!klaar); onWissel() }}>
-        <motion.span className="ld-kit-beeld" initial={false} animate={klaar ? { scale: [1, 1.22, 1], rotate: [0, -7, 0] } : { scale: 1, rotate: 0 }} transition={{ duration: 0.45, ease: 'easeOut' }}>
-          <OnderdeelPlaatje plaatje={regel.plaatje} />
-        </motion.span>
-        <span className="ld-kit-aantal">{regel.aantal}×</span>
-        <span className="ld-kit-naam">{regel.naam}{regel.detail}</span>
-        <span className="ld-vink" aria-hidden>
-          <AnimatePresence initial={false}>
-            {klaar && (
-              <motion.span className="ld-vink-vol" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={veerkracht}>
-                <svg viewBox="0 0 24 24"><motion.path d="M5.5 12.5l4.2 4.2 8.8-9.4" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.28, delay: 0.1 }} /></svg>
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </span>
-      </motion.button>
-    </BorderBeam>
+    <button type="button" className="kit-knop" aria-pressed={klaar} onClick={onWissel}>
+      <span className="ld-vink" aria-hidden>
+        <AnimatePresence initial={false}>
+          {klaar && (
+            <motion.span className="ld-vink-vol" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={veerkracht}>
+              <svg viewBox="0 0 24 24"><motion.path d="M5.5 12.5l4.2 4.2 8.8-9.4" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.28, delay: 0.1 }} /></svg>
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </span>
+      <motion.span className="kit-beeld" initial={false} animate={klaar ? { scale: [1, 1.22, 1], rotate: [0, -7, 0] } : { scale: 1, rotate: 0 }} transition={{ duration: 0.45, ease: 'easeOut' }}>
+        <OnderdeelPlaatje plaatje={regel.plaatje} />
+      </motion.span>
+      <span className="kit-aantal">{regel.aantal}×</span>
+      <span className="kit-naam">{regel.naam}{regel.detail}</span>
+    </button>
   )
 }
 
-export function OnderdelenDeel({ les, begrepen, onKaart, actie }: {
-  les: Les; begrepen: string[]; onKaart(sleutel: string): void; actie?: ReactNode
+export function OnderdelenDeel({ les, klaargelegd, onWissel, onKaart, actie }: {
+  les: Les
+  /** Sleutels van wat al klaarligt. Bewaard bij je voortgang. */
+  klaargelegd: string[]
+  onWissel(sleutel: string): void
+  onKaart(sleutel: string): void
+  actie?: ReactNode
 }) {
   const kit = useMemo(() => kitVoor(les), [les])
-  const [klaar, setKlaar] = useState<Set<string>>(() => new Set())
-  const wissel = (s: string) => setKlaar((oud) => {
-    const nieuw = new Set(oud)
-    if (nieuw.has(s)) nieuw.delete(s)
-    else nieuw.add(s)
-    return nieuw
-  })
-  const metKaart = [...new Map(kit.flatMap((k) => (k.kaart ? [[k.kaart, k.plaatje] as const] : []))).entries()]
-  const alles = klaar.size === kit.length
+  const aantal = kit.filter((k) => klaargelegd.includes(k.sleutel)).length
+  const alles = aantal === kit.length
+  const voet = (
+    <>
+      <span className="kit-baan" aria-hidden><i style={{ scale: `${aantal / kit.length} 1` }} /></span>
+      <p className={`kit-teller${alles ? ' is-alles' : ''}`} aria-live="polite">
+        {alles && <Icoon naam="vink" />}{alles ? t.onderdelen.allesKlaar : t.onderdelen.klaar(aantal, kit.length)}
+      </p>
+      {actie}
+    </>
+  )
   return (
-    <MotionConfig reducedMotion="user">
-      <section className={`ld ld-onderdelen`}>
-        <p className="ld-boven">{t.onderdelen.boven}</p>
-        <h1 className="ld-titel">{t.onderdelen.titel}</h1>
-        <p className="ld-lead">{t.onderdelen.lead}</p>
-        <div className="ld-onderdelen-raster">
-          <div className="ld-kit-vak">
-            <ul className="ld-kit">
-              {kit.map((k) => <li key={k.sleutel}><KitKnop regel={k} klaar={klaar.has(k.sleutel)} onWissel={() => wissel(k.sleutel)} /></li>)}
-            </ul>
-            <BorderBeam size="md" theme="auto" duration={3.6} strength={0.9} active={alles} borderRadius={14}>
-              <div className={`ld-teller${alles ? ' is-alles' : ''}`}>
-                <p aria-live="polite">{alles ? t.onderdelen.allesKlaar : t.onderdelen.klaar(klaar.size, kit.length)}</p>
-                <span className="ld-teller-baan" aria-hidden>
-                  <motion.span initial={false} animate={{ scaleX: klaar.size / kit.length }} transition={{ type: 'spring', stiffness: 220, damping: 24 }} />
-                </span>
-              </div>
-            </BorderBeam>
-          </div>
-          {metKaart.length > 0 && (
-            <div className="ld-blok">
-              <h2 className="ld-kop">{t.onderdelen.kenJeZe}</h2>
-              <ul className="ld-kaartjes">
-                {metKaart.map(([s, plaatje]) => {
-                  const k = KAARTEN[s]
-                  return (
-                    <li key={s}>
-                      <motion.button className="ld-kaartje" aria-haspopup="dialog" onClick={() => onKaart(s)} whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-                        <OnderdeelPlaatje plaatje={plaatje} groot />
-                        <span className="ld-kaartje-tekst">
-                          <strong>{k.naam}{begrepen.includes(s) && <span className="ld-badge">{t.onderdelen.begrepen}</span>}</strong>
-                          <span>{k.beeldspraak}</span>
-                          <span className="ld-kaartje-open">{t.onderdelen.meerOver(k.naam)}</span>
-                        </span>
-                      </motion.button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          )}
-        </div>
-        {actie && <div className="ld-actie">{actie}</div>}
-      </section>
-    </MotionConfig>
+    <Paneel voet={voet} kop={<h1>{t.onderdelen.titel}</h1>}>
+      <p className="ld-lead">{t.onderdelen.lead}</p>
+      <ul className="kit">
+        {kit.map((k) => {
+          const klaar = klaargelegd.includes(k.sleutel)
+          return (
+            <li key={k.sleutel} className={klaar ? 'is-klaar' : undefined}>
+              <KitKnop regel={k} klaar={klaar} onWissel={() => onWissel(k.sleutel)} />
+              {k.kaart && <Knop icoon="info" tip={t.onderdelen.meerOver(KAARTEN[k.kaart].naam)} aria-haspopup="dialog" onClick={() => onKaart(k.kaart!)} />}
+            </li>
+          )
+        })}
+      </ul>
+    </Paneel>
   )
 }
 
@@ -245,37 +214,32 @@ function Regel({ bron, speelbaar }: { bron: string; speelbaar?: string }) {
   return <>{delen.length ? delen : ' '}</>
 }
 
-/** Het idee achter de code in gewone taal. Tik op een stap en de regels lichten op in de code. */
-export function CodeIdeeBlok({ les, verdieping, gekozen, onKies }: {
-  les: Les; verdieping: boolean; gekozen: number | null; onKies(i: number | null): void
-}) {
+/** Wat je ziet in "Hoe werkt het?": het idee, één van de stappen, of de vragen. */
+export type IdeeKeuze = 'idee' | 'vragen' | `${number}`
+
+/** Het idee achter de code in gewone taal, één stap tegelijk. Bij een stap lichten de regels op in de code. */
+export function CodeIdee({ les, verdieping, keuze }: { les: Les; verdieping: boolean; keuze: IdeeKeuze }) {
   const idee = les.code.idee
   if (!idee) return null
-  return (
-    <div className="ld-blok ld-idee">
-      <h2 className="ld-kop">{t.code.eerstHetIdee}</h2>
-      <p className="ld-idee-kort">{tekst(idee.kort, verdieping)}</p>
-      <ol className="ld-idee-stappen">
-        {idee.stappen.map((st, i) => (
-          <li key={st.titel}>
-            <button className={gekozen === i ? 'is-gekozen' : ''} aria-pressed={gekozen === i} onClick={() => onKies(gekozen === i ? null : i)}>
-              <span className="ld-idee-nr" aria-hidden>{i + 1}</span>
-              <span className="ld-idee-tekst">
-                <strong>{st.titel}</strong>
-                <span>{tekst(st, verdieping)}</span>
-                <small>{gekozen === i ? t.code.lichtOp : t.code.toonInCode(st.regels[0], st.regels.length > 1 ? st.regels[st.regels.length - 1] : undefined)}</small>
-              </span>
-            </button>
-          </li>
+  if (keuze === 'idee') return <p>{tekst(idee.kort, verdieping)}</p>
+  if (keuze === 'vragen') {
+    return (
+      <>
+        {idee.vragen?.map((v, i) => (
+          <details key={v.vraag} name="idee-vraag" className="uitklap" open={i === 0}>
+            <summary>{v.vraag}<Icoon naam="verder" /></summary>
+            <p>{tekst(v, verdieping)}</p>
+          </details>
         ))}
-      </ol>
-      {idee.vragen?.map((v) => (
-        <details key={v.vraag} className="ld-idee-vraag">
-          <summary>{v.vraag}</summary>
-          <p>{tekst(v, verdieping)}</p>
-        </details>
-      ))}
-    </div>
+      </>
+    )
+  }
+  const st = idee.stappen[Number(keuze)]
+  return (
+    <>
+      <h3>{st.titel}<span>{t.code.regels(st.regels[0], st.regels.at(-1)!)}</span></h3>
+      <p>{tekst(st, verdieping)}</p>
+    </>
   )
 }
 
@@ -314,7 +278,9 @@ export function CodeBeeld({ staat, verdieping, markeer }: { staat: LesStaat; ver
     <div className="ld-code">
       <div className="ld-code-kop">
         <span className="ld-bestand">{les.code.bestand}</span>
-        <span className="ld-code-tip">{t.code.tikVoorUitleg}</span>
+        {knoppen.some((k, i) => staat.waarden[i] !== k.waarde)
+          ? <Knop icoon="opnieuw" onClick={staat.herstelWaarden}>{t.code.zoalsInBoek}</Knop>
+          : <span className="ld-code-tip">{t.code.tikVoorUitleg}</span>}
       </div>
       <ol className="ld-regels" ref={doek}>
         {regels.map((r, i) => {

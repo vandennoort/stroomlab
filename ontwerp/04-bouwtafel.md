@@ -70,14 +70,14 @@ speeltuinen.
 
 ### Kijken
 
-- **Overzicht / Zoals de tekening / Dichtbij.** *Zoals de tekening* kijkt recht van boven, net als de handleiding. De
-  camera volgt de bouwstappen, tot je zelf gaat draaien.
+- **Volg de stap / Overzicht / Van boven.** De camera volgt de bouwstappen, tot je zelf gaat draaien of een
+  ander standpunt kiest. Zie [ronde 10](10-interface.md).
 - **Hele bord (H).** Laat in één keer het voltooide bord zien, met stroom, terwijl je ergens middenin
   zit. Je stap blijft bewaard: met *Terug naar stap …* (of Esc) sta je weer precies waar je was. Zo
   zie je tijdens het bouwen waar je naartoe werkt. De les telt hierdoor niet als gebouwd.
   Bij het openen gaat er een golf (`distortion-waves`, type *center*) vanaf de knop over het hele
   paneel, die ook het live 3D-beeld meebuigt.
-- **Röntgen (R).** Het breadboard wordt doorzichtig en je ziet de koperen stripjes binnenin. Dat is
+- **Röntgen (R).** Een scanlijn trekt over het breadboard: het wordt doorzichtig en je ziet de koperen stripjes binnenin. Dat is
   hét moment waarop "waarom zitten f25 en j25 aan elkaar vast?" ineens duidelijk wordt.
 - **Aanwijzen.** Wijs je een onderdeel aan, dan zie je zijn naam en pootjes, en lichten alle
   gaatjes op die elektrisch met hem verbonden zijn.

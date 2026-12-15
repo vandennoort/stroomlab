@@ -76,7 +76,7 @@ while True:
     time.sleep(0.5)
 `,
     idee: {
-      kort: { simpel: 'Een pin is een kraantje voor stroom. Het programma draait het open, telt tot een halve seconde, draait het dicht en telt weer. Dat blijft het doen, zoals een metronoom die nooit stopt. Zo knippert de LED.' },
+      kort: { simpel: 'Een pin is een kraantje voor stroom. Het programma draait het open, telt 1 seconde, draait het dicht en telt een halve seconde. Dat blijft het doen, zoals een metronoom die nooit stopt. Zo knippert de LED.' },
       stappen: [
         { titel: 'Modules laden', regels: [1, 2], simpel: 'Eerst de gereedschapskisten pakken: machine voor de pinnen, time voor de klok.' },
         { titel: 'Welke pin?', regels: [4], simpel: 'Pin 26 wordt een uitgang: daar zit de LED aan.' },

@@ -6,15 +6,20 @@
  * Geen scrollen buiten de code zelf.
  */
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { bordje, useBordje } from '../bordje/bordje'
-import { CodeBeeld, CodeIdeeBlok } from './delen'
+import { CodeBeeld, CodeIdee, type IdeeKeuze } from './delen'
 import { CodeEditor } from './CodeEditor'
 import type { LesStaat } from './staat'
 import { foutRegel, gewijzigdeRegels } from '../model/eigenCode'
 import { pythonGetal } from '../model/speelknoppen'
 import type { Les } from '../model/types'
 import { t } from '../taal'
+import { Icoon } from '../ui/Icoon'
+import { Knop } from '../ui/Knop'
+import { Meegroei } from '../ui/Meegroei'
+import { Segment } from '../ui/Segment'
+import { BordMelding } from './BordMelding'
 
 const veer = { type: 'spring', stiffness: 420, damping: 34 } as const
 const zacht = { type: 'spring', stiffness: 260, damping: 30 } as const
@@ -27,7 +32,7 @@ export function Codewerkplek({ staat, verdieping }: { staat: LesStaat; verdiepin
   const [lade, setLade] = useState<'idee' | 'hulp' | null>(null)
   const ideeOpen = lade === 'idee'
   const hulpOpen = lade === 'hulp'
-  const [ideeStap, setIdeeStap] = useState<number | null>(null)
+  const [ideeKeuze, setIdeeKeuze] = useState<IdeeKeuze>('idee')
   const gewijzigd = useMemo(() => (staat.eigen !== null ? gewijzigdeRegels(basis.code.bron, staat.eigen) : new Set<number>()), [basis.code.bron, staat.eigen])
 
   // Een fout van de ESP32 op jouw code: die regel markeren tot je iets verandert.
@@ -56,43 +61,53 @@ export function Codewerkplek({ staat, verdieping }: { staat: LesStaat; verdiepin
   }, [staat.actieveCode, eigen])
 
   const knoppen = les.code.speelknoppen ?? []
-  const markeer = !eigen && ideeOpen && ideeStap !== null ? les.code.idee?.stappen[ideeStap]?.regels : undefined
+  const markeer = !eigen && ideeOpen ? les.code.idee?.stappen[Number(ideeKeuze)]?.regels : undefined
 
   return (
-    <div className={`cw${eigen ? ' cw--eigen' : ''}`}>
+    <div className={`cw donker${eigen ? ' cw--eigen' : ''}`}>
       <div className="cw-balk">
-        <Segment
-          waarde={eigen ? 'eigen' : 'boek'}
-          opties={[{ id: 'boek', label: t.code.uitHetBoek }, { id: 'eigen', label: t.code.jouwVersie, stip: gewijzigd.size > 0 }]}
-          onKies={(v) => staat.zetVersie(v as 'boek' | 'eigen')}
-        />
+        <div className="balkje">
+          <Segment naam={t.code.welkeVersie} waarde={eigen ? 'eigen' : 'boek'} onKies={staat.zetVersie} opties={[
+            { id: 'boek', label: t.code.uitHetBoek },
+            { id: 'eigen', label: t.code.jouwVersie, extra: gewijzigd.size > 0 && <i className="cw-stip" aria-label={t.code.aangepast} /> },
+          ]} />
+        </div>
         {!eigen && les.code.idee && (
-          <motion.button className={`cw-knop-licht${ideeOpen ? ' aan' : ''}`} whileTap={{ scale: 0.95 }} onClick={() => setLade(ideeOpen ? null : 'idee')} aria-expanded={ideeOpen} title={t.code.hoeWerktHet}>
-            <span className="cw-i" aria-hidden>i</span> <span className="cw-lang">{t.code.hoeWerktHet}</span>
-          </motion.button>
+          <Knop icoon="info" aan={ideeOpen} aria-expanded={ideeOpen} aria-label={t.code.hoeWerktHet} tip={t.code.hoeWerktHet} onClick={() => setLade(ideeOpen ? null : 'idee')}>
+            <span className="cw-lang">{t.code.hoeWerktHet}</span>
+          </Knop>
         )}
         {eigen && <TerugNaarBoek aangepast={gewijzigd.size > 0} onTerug={staat.naarBoek} />}
-        <motion.button className={`cw-knop-licht${hulpOpen ? ' aan' : ''}`} whileTap={{ scale: 0.95 }} onClick={() => setLade(hulpOpen ? null : 'hulp')} aria-expanded={hulpOpen} aria-label={t.code.werktHetNiet} title={t.code.werktHetNiet}>
-          <span className="cw-i cw-i--hulp" aria-hidden>?</span> <span className="cw-lang">{t.code.werktHetNiet}</span>
-        </motion.button>
+        <Knop icoon="vraag" aan={hulpOpen} aria-expanded={hulpOpen} aria-label={t.code.werktHetNiet} tip={t.code.werktHetNiet} onClick={() => setLade(hulpOpen ? null : 'hulp')}>
+          <span className="cw-lang">{t.code.werktHetNiet}</span>
+        </Knop>
         <span className="cw-ruimte" />
         <RunKnoppen code={staat.actieveCode} />
       </div>
 
       <AnimatePresence initial={false}>
         {!eigen && ideeOpen && les.code.idee && (
-          <motion.div className="cw-idee" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={zacht}>
-            <div className="cw-idee-binnen">
-              <CodeIdeeBlok les={les} verdieping={verdieping} gekozen={ideeStap} onKies={setIdeeStap} />
+          <motion.div key="idee" className="cw-lade" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={zacht}>
+            <div className="cw-lade-kop">
+              <Segment<IdeeKeuze> naam={t.code.hoeWerktHet} waarde={ideeKeuze} onKies={setIdeeKeuze} opties={[
+                { id: 'idee', label: t.code.hetIdee },
+                ...les.code.idee.stappen.map((st, i) => ({ id: `${i}` as const, label: `${i + 1}`, tip: t.code.stap(i + 1, st.titel) })),
+                ...(les.code.idee.vragen?.length ? [{ id: 'vragen' as const, label: t.code.vragen }] : []),
+              ]} />
+              <Knop icoon="sluit" tip={t.werkplek.ladeSluiten} onClick={() => setLade(null)} />
             </div>
+            <Meegroei className="cw-lade-rol">
+              <div key={ideeKeuze} className="cw-lade-tekst" aria-live="polite"><CodeIdee les={les} verdieping={verdieping} keuze={ideeKeuze} /></div>
+            </Meegroei>
           </motion.div>
         )}
-      </AnimatePresence>
-
-      <AnimatePresence initial={false}>
         {hulpOpen && (
-          <motion.div className="cw-idee" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={zacht}>
-            <div className="cw-idee-binnen"><Hulp les={les} verdieping={verdieping} /></div>
+          <motion.div key="hulp" className="cw-lade" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={zacht}>
+            <div className="cw-lade-kop">
+              <h2>{t.code.werktHetNiet}</h2>
+              <Knop icoon="sluit" tip={t.werkplek.ladeSluiten} onClick={() => setLade(null)} />
+            </div>
+            <Meegroei className="cw-lade-rol"><div className="cw-lade-tekst"><Hulp les={les} verdieping={verdieping} /></div></Meegroei>
           </motion.div>
         )}
       </AnimatePresence>
@@ -100,19 +115,19 @@ export function Codewerkplek({ staat, verdieping }: { staat: LesStaat; verdiepin
       <AnimatePresence initial={false}>
         {!eigen && knoppen.length > 0 && (
           <motion.div className="cw-schuifjes" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={zacht}>
-            {knoppen.map((k, i) => (
-              <label key={k.regel} className="cw-schuif">
-                <span>{k.label}</span>
-                <input type="range" min={k.bereik[0]} max={k.bereik[1]} step={k.stap ?? 0.1} value={staat.waarden[i]}
-                  onChange={(e) => staat.zetWaarde(i, Number(e.target.value))} />
-                <motion.output key={staat.waarden[i]} initial={{ scale: 1.25, color: 'var(--stroom)' }} animate={{ scale: 1, color: 'var(--let-op)' }} transition={veer}>
-                  {pythonGetal(staat.waarden[i])}
-                </motion.output>
-              </label>
-            ))}
-            {knoppen.some((k, i) => staat.waarden[i] !== k.waarde) && (
-              <button className="cw-tekstknop" onClick={staat.herstelWaarden}>{t.code.zoalsInBoek}</button>
-            )}
+            <div>
+              {knoppen.map((k, i) => {
+                const deel = (staat.waarden[i] - k.bereik[0]) / (k.bereik[1] - k.bereik[0])
+                return (
+                  <label key={k.regel} className="cw-schuif">
+                    <span>{k.label}</span>
+                    <input type="range" min={k.bereik[0]} max={k.bereik[1]} step={k.stap ?? 0.1} value={staat.waarden[i]} style={{ '--deel': deel } as CSSProperties}
+                      onChange={(e) => staat.zetWaarde(i, Number(e.target.value))} />
+                    <output>{pythonGetal(staat.waarden[i])}</output>
+                  </label>
+                )
+              })}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -147,51 +162,34 @@ function Hulp({ les, verdieping }: { les: Les; verdieping: boolean }) {
   const b = useBordje()
   const verbonden = b.status !== 'niet-ondersteund' && b.status !== 'los' && b.status !== 'verbinden'
   return (
-    <div className="cw-hulp">
+    <>
       <p><b>{t.code.zoHoortHet}</b> {verdieping && les.verwachting.verdieping ? les.verwachting.verdieping : les.verwachting.simpel}</p>
-      {les.probleemoplossing.map((p) => (
-        <div key={p.symptoom}>
-          <h3>{p.symptoom}</h3>
-          <ul>{p.controleer.map((c) => <li key={c}>{c}</li>)}</ul>
-        </div>
-      ))}
-      {b.status === 'los' && (
-        <div>
-          <h3>{t.werkplek.verbindKop}</h3>
-          <p>{t.esp.verbindUitleg}</p>
-        </div>
-      )}
       <div>
-        <h3>{t.werkplek.thonnyKop}</h3>
-        <ol>
-          <li>{t.code.thonny1}</li>
-          <li>{t.code.thonny2}</li>
-          <li>{t.code.thonny3(les.code.bestand)}</li>
-        </ol>
-        {b.status === 'niet-ondersteund' && <p>{t.code.directKanOok}</p>}
-        {verbonden && <p>{t.werkplek.verbreekUitleg} <button className="cw-hulp-knop" onClick={() => void bordje.verbreek()}>{t.esp.verbreek}</button></p>}
+        {les.probleemoplossing.map((p) => (
+          <HulpRegel key={p.symptoom} kop={p.symptoom}><ul>{p.controleer.map((c) => <li key={c}>{c}</li>)}</ul></HulpRegel>
+        ))}
+        {b.status === 'los' && <HulpRegel kop={t.werkplek.verbindKop}><p>{t.esp.verbindUitleg}</p></HulpRegel>}
+        <HulpRegel kop={t.werkplek.thonnyKop}>
+          <ol>
+            <li>{t.code.thonny1}</li>
+            <li>{t.code.thonny2}</li>
+            <li>{t.code.thonny3(les.code.bestand)}</li>
+          </ol>
+          {b.status === 'niet-ondersteund' && <p>{t.code.directKanOok}</p>}
+          {verbonden && <p>{t.werkplek.verbreekUitleg} <Knop soort="zacht" onClick={() => void bordje.verbreek()}>{t.esp.verbreek}</Knop></p>}
+        </HulpRegel>
       </div>
-    </div>
+    </>
   )
 }
 
-/** Een segment met een glijdend blokje onder de gekozen optie. */
-export function Segment({ waarde, opties, onKies, klein }: {
-  waarde: string
-  opties: { id: string; label: string; stip?: boolean }[]
-  onKies(id: string): void
-  klein?: boolean
-}) {
-  const id = useId()
+/** Eén regel die openklapt; er staat er steeds maar één open. */
+function HulpRegel({ kop, children }: { kop: string; children: ReactNode }) {
   return (
-    <div className={`cw-segment${klein ? ' cw-segment--klein' : ''}`} role="radiogroup">
-      {opties.map((o) => (
-        <button key={o.id} role="radio" aria-checked={waarde === o.id} className={waarde === o.id ? 'actief' : ''} onClick={() => onKies(o.id)}>
-          {waarde === o.id && <motion.span layoutId={id} className="cw-segment-blok" transition={veer} />}
-          <span className="cw-segment-label">{o.label}{o.stip && <i className="cw-stip" aria-label={t.code.aangepast} />}</span>
-        </button>
-      ))}
-    </div>
+    <details name="code-hulp" className="uitklap">
+      <summary>{kop}<Icoon naam="verder" /></summary>
+      {children}
+    </details>
   )
 }
 
@@ -214,41 +212,22 @@ export function RunKnoppen({ code }: { code: string }) {
         </motion.span>}
       </AnimatePresence>
       {los ? (
-        <motion.button layout className="cw-hoofdknop" whileTap={{ scale: 0.95 }} onClick={() => void bordje.verbind()} disabled={b.status === 'verbinden'}>
-          <UsbIcoon /> <span>{t.esp.verbind} <span className="cw-lang">{t.esp.esp32}</span></span>
-        </motion.button>
+        <Knop soort="hoofd" icoon="usb" onClick={() => void bordje.verbind()} disabled={b.status === 'verbinden'}>
+          <span>{t.esp.verbind} <span className="cw-lang">{t.esp.esp32}</span></span>
+        </Knop>
       ) : (
         <>
-          <AnimatePresence initial={false}>
-            {draait && (
-              <motion.button key="opnieuw" className="cw-rondknop" title={t.esp.opnieuwStarten} aria-label={t.esp.opnieuwStarten}
-                initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={veer}
-                whileTap={{ rotate: -180, scale: 0.9 }} onClick={() => void bordje.run(code)}>
-                <svg viewBox="0 0 24 24" aria-hidden><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
-              </motion.button>
-            )}
-          </AnimatePresence>
-          <motion.button layout className={`cw-hoofdknop${draait ? ' cw-hoofdknop--stop' : ''}`} whileTap={{ scale: 0.95 }}
-            disabled={b.status === 'bezig'} onClick={() => void (draait ? bordje.stop() : bordje.run(code))}>
+          {draait && <Knop soort="zacht" icoon="opnieuw" tip={t.esp.opnieuwStarten} onClick={() => void bordje.run(code)} />}
+          <Knop soort="hoofd" className={`cw-runknop${draait ? ' cw-runknop--stop' : ''}`} disabled={b.status === 'bezig'} onClick={() => void (draait ? bordje.stop() : bordje.run(code))}>
             <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span key={draait ? 'stop' : 'run'} className="cw-hoofdknop-inhoud"
-                initial={{ opacity: 0, scale: 0.5, rotate: -90 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: 0.5, rotate: 90 }} transition={veer}>
-                {draait
-                  ? <><svg viewBox="0 0 24 24" aria-hidden><rect x="6" y="6" width="12" height="12" rx="2" /></svg> {t.esp.stop}</>
-                  : <><svg viewBox="0 0 24 24" aria-hidden><path d="M8 5.5v13l11-6.5z" /></svg> {t.esp.runKort}</>}
+              <motion.span key={draait ? 'stop' : 'run'} initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.5 }} transition={veer}>
+                <Icoon naam={draait ? 'stop' : 'run'} vol />{draait ? t.esp.stop : t.esp.runKort}
               </motion.span>
             </AnimatePresence>
-          </motion.button>
+          </Knop>
         </>
       )}
-      <AnimatePresence>
-        {b.melding && (
-          <motion.div className="cw-melding" role="alert" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={veer}>
-            <span>{b.melding}</span>
-            <button onClick={bordje.sluitMelding} aria-label={t.werkplek.meldingSluiten}>×</button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <BordMelding />
     </div>
   )
 }
@@ -274,17 +253,19 @@ function Console() {
   const laatsteRegel = laatste?.tekst.trim().split('\n').at(-1) ?? ''
   return (
     <div className={`cw-console${open ? ' open' : ''}${fout ? ' is-fout' : ''}`}>
-      <button className="cw-console-kop" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <motion.span className="cw-console-pijl" animate={{ rotate: open ? 90 : 0 }} transition={veer} aria-hidden>›</motion.span>
-        <span>{t.esp.uitvoer}</span>
-        {!open && laatsteRegel && (
-          <motion.span key={b.uitvoer.length + laatsteRegel} className={`cw-console-laatste u-${laatste!.soort}`}
-            initial={{ opacity: 0.35 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
-            {laatsteRegel}
-          </motion.span>
-        )}
-        {open && b.uitvoer.length > 0 && <span className="cw-console-wis" role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); bordje.wis() }}>{t.esp.wis}</span>}
-      </button>
+      <div className="cw-console-kop">
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+          <Icoon naam="verder" />
+          <span>{t.esp.uitvoer}</span>
+          {!open && laatsteRegel && (
+            <motion.span key={b.uitvoer.length + laatsteRegel} className={`cw-console-laatste u-${laatste!.soort}`}
+              initial={{ opacity: 0.35 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
+              {laatsteRegel}
+            </motion.span>
+          )}
+        </button>
+        {open && b.uitvoer.length > 0 && <Knop onClick={bordje.wis}>{t.esp.wis}</Knop>}
+      </div>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0 }} animate={{ height: 168 }} exit={{ height: 0 }} transition={zacht} style={{ overflow: 'hidden' }}>
@@ -312,11 +293,9 @@ function AiVeld() {
   return (
     <div className="cw-ai-vak">
       <form className="cw-ai" onSubmit={(e) => { e.preventDefault(); if (tekst.trim()) setMelding(true) }}>
-        <span className="cw-ai-vonk" aria-hidden>✦</span>
+        <Icoon naam="vonk" />
         <input value={tekst} onChange={(e) => setTekst(e.target.value)} placeholder={t.werkplek.aiPlaceholder} aria-label={t.werkplek.aiLabel} />
-        <motion.button type="submit" className="cw-ai-stuur" disabled={!tekst.trim()} whileTap={{ scale: 0.9 }} aria-label={t.werkplek.versturen}>
-          <svg viewBox="0 0 24 24" aria-hidden><path d="M5 12h13M13 6l6 6-6 6" /></svg>
-        </motion.button>
+        <Knop type="submit" soort="zacht" icoon="stuur" tip={t.werkplek.versturen} disabled={!tekst.trim()} />
       </form>
       <AnimatePresence>
         {melding && (
@@ -338,24 +317,12 @@ function TerugNaarBoek({ aangepast, onTerug }: { aangepast: boolean; onTerug(): 
     return () => clearTimeout(timer)
   }, [zeker])
   return (
-    <AnimatePresence mode="popLayout" initial={false}>
-      {zeker ? (
-        <motion.button key="zeker" className="cw-knop-licht cw-knop-gevaar" onClick={onTerug} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
-          {t.code.gooiWeg}
-        </motion.button>
-      ) : (
-        <motion.button key="terug" className="cw-knop-licht" onClick={() => (aangepast ? setZeker(true) : onTerug())} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          ↺ {t.code.terugNaarBoek}
-        </motion.button>
-      )}
-    </AnimatePresence>
-  )
-}
-
-function UsbIcoon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden>
-      <path d="M12 3v14M12 3l-2.5 3M12 3l2.5 3M7 10v2.5l5 3M17 8v3l-5 3" /><circle cx="12" cy="19" r="2" />
-    </svg>
+    zeker
+      ? <Knop className="cw-gevaar" onClick={onTerug}>{t.code.gooiWeg}</Knop>
+      : (
+        <Knop icoon="opnieuw" tip={t.code.terugNaarBoek} aria-label={t.code.terugNaarBoek} onClick={() => (aangepast ? setZeker(true) : onTerug())}>
+          <span className="cw-lang">{t.code.terugNaarBoek}</span>
+        </Knop>
+      )
   )
 }

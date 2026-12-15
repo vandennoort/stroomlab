@@ -1,0 +1,127 @@
+/* ── De bouwstenen van de interface: balk, knop, segment, tip ─────────────────
+   Maten staan hier één keer. Alles wat naast elkaar staat, is daardoor even hoog. */
+:root {
+  --k-h: 32px;           /* knophoogte */
+  --k-r: 8px;            /* ronding van een knop */
+  --balk-pad: 3px;
+  --balk-r: 11px;        /* knop + pad, zodat de rondingen samenvallen */
+  --kaart-r: 14px;
+  --balk-h: calc(var(--k-h) + 2 * var(--balk-pad) + 2px);
+
+  /* Letters: vijf maten */
+  --t-mini: 11px;
+  --t-klein: 12px;
+  --t-basis: 13px;
+  --t-kop: 15px;
+  --t-titel: 20px;
+  --t-groot: 28px;       /* alleen de titel van een hele pagina */
+
+  /* Beweging: indrukken, wisselen van kleur, verschuiven */
+  --druk: 120ms cubic-bezier(0.2, 0, 0, 1);
+  --wissel: 200ms cubic-bezier(0.2, 0, 0, 1);
+  --schuif: 420ms var(--zacht);
+
+  --b-vlak: var(--vlak);
+  --b-rand: var(--rand);
+  --b-tekst: var(--tekst);
+  --b-tekst-2: var(--tekst-2);
+  --b-gekozen: var(--vlak-2);
+  --b-zacht: var(--vlak-2);
+  --b-accent: var(--accent);
+  --b-op-accent: var(--op-accent);
+  --b-accent-zacht: var(--accent-zacht);
+}
+/* Op een aanraakscherm: hogere knoppen. De rest schaalt mee. */
+@media (pointer: coarse) { :root { --k-h: 40px; } }
+
+/* Op de donkere tafel en bij de code, ook in het lichte thema. */
+.donker {
+  --b-vlak: rgb(22 24 29 / 0.9);
+  --b-rand: rgb(255 255 255 / 0.1);
+  --b-tekst: #f1f2f5;
+  --b-tekst-2: #b3b6bf;
+  --b-gekozen: rgb(255 255 255 / 0.13);
+  --b-zacht: rgb(255 255 255 / 0.08);
+  --b-accent: #2dd4bf;
+  --b-op-accent: #04231f;
+  --b-accent-zacht: rgb(45 212 191 / 0.16);
+}
+
+.ik { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.ik--vol { fill: currentColor; }
+
+.k {
+  position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  height: var(--k-h); min-width: var(--k-h); padding: 0 10px; border: 0; border-radius: var(--k-r);
+  background: transparent; color: var(--b-tekst-2); font: 500 var(--t-basis) / 1 Inter, ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: color var(--wissel), background var(--wissel), scale var(--druk), opacity var(--wissel);
+}
+.k--icoon { width: var(--k-h); padding: 0; }
+.k:hover { color: var(--b-tekst); }
+.k:active:not(:disabled) { scale: 0.96; }
+.k:disabled { opacity: 0.55; cursor: default; }
+.k:focus-visible { outline: 2px solid var(--b-accent); outline-offset: 1px; }
+.k--aan { background: var(--b-accent-zacht); color: var(--b-accent); }
+.k--aan:hover { color: var(--b-accent); }
+.k--zacht { background: var(--b-zacht); color: var(--b-tekst); }
+.k--zacht:hover { background: var(--b-gekozen); }
+.k--hoofd, .k--hoofd:hover { background: var(--b-accent); color: var(--b-op-accent); font-weight: 600; }
+.k--hoofd:hover:not(:disabled) { background: color-mix(in oklab, var(--b-accent) 88%, white); }
+/* Tikdoel van 44 px, ook al is de knop zelf iets lager. */
+@media (pointer: coarse) {
+  .k::after { content: ''; position: absolute; inset: -2px 0; }
+  .k--icoon { width: 44px; }
+}
+
+.balkje {
+  display: inline-flex; align-items: center; padding: var(--balk-pad); border-radius: var(--balk-r);
+  background: var(--b-vlak); border: 1px solid var(--b-rand); transition: background var(--wissel), border-color var(--wissel);
+}
+.balkje.donker { backdrop-filter: blur(16px) saturate(1.3); }
+.streep { flex: none; width: 1px; height: 16px; margin: 0 5px; background: var(--b-rand); }
+
+.segm { position: relative; display: inline-flex; }
+.segm-blok {
+  position: absolute; left: 0; top: 0; border-radius: var(--k-r); background: var(--b-gekozen); opacity: 0; pointer-events: none;
+  transition: translate var(--schuif), width var(--schuif), opacity var(--wissel);
+}
+.segm .k[data-actief='true'] { color: var(--b-tekst); }
+
+.toets {
+  display: inline-block; min-width: 16px; padding: 0 4px; border-radius: 4px; text-align: center;
+  font: 500 var(--t-mini) / 16px 'JetBrains Mono', ui-monospace, monospace; background: rgb(255 255 255 / 0.14);
+}
+.toets[hidden] { display: none; }
+.k--hoofd .toets { background: color-mix(in oklab, currentColor 16%, transparent); }
+@media (pointer: coarse) { .k .toets { display: none; } }
+
+.tip {
+  position: fixed; left: 0; top: 0; z-index: 60; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 7px;
+  background: #08090b; color: #f1f2f5; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1); font: 500 var(--t-klein) / 16px Inter, ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 120ms;
+}
+.tip[data-open='true'] { opacity: 1; }
+.tip[data-schuif='true'] { transition: opacity 120ms, translate 200ms var(--zacht); }
+
+.meegroei { overflow: hidden auto; scrollbar-width: none; transition: height var(--schuif); }
+
+/* Een groepje dat wegvouwt als het even niet van toepassing is. */
+.vouw { display: grid; grid-template-columns: 1fr; transition: grid-template-columns var(--schuif), opacity var(--wissel), visibility 0s; }
+.vouw > div { display: flex; align-items: center; min-width: 0; overflow: hidden; }
+.vouw--dicht { grid-template-columns: 0fr; opacity: 0; visibility: hidden; transition: grid-template-columns var(--schuif), opacity var(--wissel), visibility 0s 200ms; }
+.vouw .k:focus-visible { outline-offset: -2px; }
+
+/* Een regel die openklapt (details). */
+.uitklap { border-top: 1px solid var(--b-rand); font-size: var(--t-basis); line-height: 1.45; color: var(--b-tekst-2); }
+.uitklap summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: var(--k-h); cursor: pointer; font-weight: 500; list-style: none; transition: color var(--wissel); -webkit-tap-highlight-color: transparent; }
+.uitklap summary::-webkit-details-marker { display: none; }
+.uitklap summary:hover, .uitklap[open] summary { color: var(--b-tekst); }
+.uitklap summary .ik { transition: rotate var(--wissel); }
+.uitklap[open] summary .ik { rotate: 90deg; }
+.uitklap > :not(summary) { margin: 0; padding-bottom: 10px; }
+.uitklap ul, .uitklap ol { padding-left: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .k, .segm-blok, .tip, .meegroei, .vouw, .balkje { transition: none !important; }
+}

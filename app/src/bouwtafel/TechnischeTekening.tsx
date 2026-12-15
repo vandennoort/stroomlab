@@ -46,7 +46,7 @@ export function TechnischeTekening({ staat, deel, structuur, actueel, verdieping
           markering={markering} onMarkeer={setHover} ingedrukt={staat.ingedrukt} onDruk={staat.druk} />
       </div>
       <div className="tafel-tekening-tekst">
-        {nogBezig && <p className="tafel-tekening-stap">{t.tekening.nogBezig(staat.stap + 1, les.bouwstappen.length)}</p>}
+        {nogBezig && <p className="tafel-tekening-stap">{t.tekening.nogBezig}</p>}
         <SchemaUitleg les={deel} analyse={structuur} markering={markering} stroom={actueel.stroompaden.length > 0}
           kringGesloten={structuur.stroompaden.length > 0} verdieping={verdieping} heeftKnop={les.onderdelen.some((o) => o.type === 'knop')} />
       </div>

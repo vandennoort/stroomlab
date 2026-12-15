@@ -7,15 +7,23 @@ import { KIT } from '../kaarten'
 import { DELEN, isDeel } from '../les/delen'
 import { HOOFDSTUKKEN, OVERZICHT, type LesKort } from '../lessen/overzicht'
 import { t } from '../taal'
+import type { Les, Onderdeel } from '../model/types'
+import { Icoon } from '../ui/Icoon'
 import type { Voortgang } from '../voortgang'
+import { KitPlaatje } from './KitPlaatje'
 import './overzicht.css'
 
-function status(l: LesKort, v: Voortgang): 'gebouwd' | 'bezig' | 'open' | 'later' {
-  if (!l.les) return 'later'
+type MetLes = LesKort & { les: Les }
+const speelbaar = (l: LesKort): l is MetLes => !!l.les
+
+function status(l: MetLes, v: Voortgang): 'gebouwd' | 'bezig' | 'open' {
   if (v.gebouwd.includes(l.les.id)) return 'gebouwd'
   if ((v.delen[l.les.id] ?? []).length > 0) return 'bezig'
   return 'open'
 }
+
+/** De sleutel van een onderdeel in de kit, voor zijn plaatje. */
+const kitSleutel = (o: Onderdeel) => (o.type === 'chip' ? o.model : o.type)
 
 function DeelStippen({ gezien: bewaard }: { gezien: string[] }) {
   // In de opslag kunnen nog stappen staan die er niet meer zijn (Snappen, Verder).
@@ -37,7 +45,6 @@ export function Lessenoverzicht({ voortgang, onOpen, onWerk }: { voortgang: Voor
     <div className="overzicht">
       <section className="ov-held">
         <div className="ov-held-tekst">
-          <p className="bovenschrift">{t.overzicht.boven}</p>
           <h1>{t.overzicht.titel}</h1>
           <p className="intro-tekst">{t.overzicht.intro}</p>
           <div className="ov-tellers">
@@ -50,11 +57,10 @@ export function Lessenoverzicht({ voortgang, onOpen, onWerk }: { voortgang: Voor
           <BorderBeam size="md" duration={6} strength={0.7}>
             <button className="ov-verder" onClick={() => onOpen(eerste.les!.id)}>
               <span className="ov-verder-boven">{laatste ? t.overzicht.verderWaarJeWas : t.overzicht.beginHier}</span>
-              <span className="ov-verder-nr">{eerste.nummer}</span>
-              <span className="ov-verder-titel">{eerste.titel}</span>
+              <span className="ov-verder-titel"><span className="ov-nr">{eerste.nummer}</span>{eerste.titel}</span>
               <span className="ov-verder-wat">{eerste.wat}</span>
               {laatste && <DeelStippen gezien={voortgang.delen[eerste.les.id] ?? []} />}
-              <span className="ov-verder-knop">{laatste ? t.overzicht.verder : t.overzicht.start} <span aria-hidden>→</span></span>
+              <span className="k k--hoofd ov-verder-knop">{laatste ? t.overzicht.verder : t.overzicht.start}<Icoon naam="verder" /></span>
             </button>
           </BorderBeam>
         )}
@@ -66,33 +72,41 @@ export function Lessenoverzicht({ voortgang, onOpen, onWerk }: { voortgang: Voor
         return (
           <section key={h.id} className="ov-hoofdstuk">
             <header className="ov-hoofdstuk-kop">
-              <span className="ov-hoofdstuk-nr">{h.nummer}</span>
-              <div>
-                <h2>{h.titel}</h2>
-                <p>{h.kort}</p>
-              </div>
+              <h2><span className="ov-nr">{h.nummer}</span>{h.titel}</h2>
+              <p>{h.kort}</p>
               <span className="ov-hoofdstuk-teller">{klaar}/{lessen.length}</span>
             </header>
-            <ul className="ov-lessen">
-              {lessen.map((l) => {
-                const s = status(l, voortgang)
-                return (
-                  <li key={l.nummer}>
-                    <button className={`ov-les ov-les--${s}`} disabled={s === 'later'} onClick={() => l.les && onOpen(l.les.id)}>
-                      <span className="ov-les-kop">
-                        <span className="ov-les-nr">{l.nummer}</span>
-                        <span className="ov-les-status">
-                          {t.overzicht.status[s]}
+            {lessen.some(speelbaar) && (
+              <ul className="ov-lessen">
+                {lessen.filter(speelbaar).map((l) => {
+                  const s = status(l, voortgang)
+                  return (
+                    <li key={l.nummer}>
+                      <button className={`ov-les ov-les--${s}`} onClick={() => onOpen(l.les.id)}>
+                        <span className="ov-les-kop">
+                          <span className="ov-nr">{l.nummer}</span>
+                          <span className="ov-les-status">{s === 'gebouwd' && <Icoon naam="vink" />}{t.overzicht.status[s]}</span>
                         </span>
-                      </span>
-                      <span className="ov-les-titel">{l.titel}</span>
-                      <span className="ov-les-wat">{l.wat}</span>
-                      {s === 'bezig' && l.les && <DeelStippen gezien={voortgang.delen[l.les.id] ?? []} />}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+                        <span className="ov-les-titel">{l.titel}</span>
+                        <span className="ov-les-wat">{l.wat}</span>
+                        <span className="ov-les-voet">
+                          <span className="ov-les-delen">{[...new Set(l.les.onderdelen.map(kitSleutel))].map((k) => <KitPlaatje key={k} sleutel={k} />)}</span>
+                          {s === 'bezig' && <DeelStippen gezien={voortgang.delen[l.les.id] ?? []} />}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {lessen.some((l) => !l.les) && (
+              <div className="ov-later">
+                <h3>{t.overzicht.komtNog}</h3>
+                <ul>
+                  {lessen.filter((l) => !l.les).map((l) => <li key={l.nummer}><span className="ov-nr">{l.nummer}</span><span>{l.titel}</span></li>)}
+                </ul>
+              </div>
+            )}
           </section>
         )
       })}

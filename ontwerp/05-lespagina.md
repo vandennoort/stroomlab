@@ -8,10 +8,13 @@ Elke les, ook elke nieuwe, heeft dezelfde vier stappen in dezelfde volgorde:
 
 | Stap | Vraag | Wat je ziet | Komt uit het bouwbestand |
 |---|---|---|---|
-| **1. Missie** | Wat ga je maken? | Doel, leerdoelen, hoe het straks werkt | `missie`, `leerdoelen`, `verwachting` |
-| **2. Onderdelen** | Wat heb je nodig? | Afvinklijst met plaatjes, meer informatie als overlay | berekend uit `onderdelen` |
+| **1. Missie** | Wat ga je maken? | Doel, leerdoelen, en het werkende eindresultaat op de tafel | `missie`, `leerdoelen`, `verwachting` |
+| **2. Onderdelen** | Wat heb je nodig? | Afvinklijst met plaatjes die je vinkjes bewaart, meer informatie als overlay | berekend uit `onderdelen` |
 | **3. Bouwen** | Waar zit alles? | De tafel, met twee weergaven: **3D** en **Technische tekening** | `onderdelen`, `bouwstappen` |
 | **4. Code** | Wat doet het? | Uit het boek, Jouw versie, hulp, en straks de AI-assistent | `code`, `gedrag`, `probleemoplossing`, `uitdagingen` |
+
+De stappen staan bovenin de kopbalk, op een smal scherm onderaan ([ronde 10](10-interface.md)). Waar
+hieronder een rail links staat, is dat de geschiedenis.
 
 Regels die daarbij horen:
 

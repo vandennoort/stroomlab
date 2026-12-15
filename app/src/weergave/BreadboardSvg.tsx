@@ -1,6 +1,6 @@
 import { DRAAD_KLEUR } from './kleuren'
 import { t } from '../taal'
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { KOLOMMEN, RAILS, RIJEN_BOVEN, RIJEN_ONDER, railGatBestaat, stripVan } from '../hardware/breadboard'
 import { HEADER_J3, HEADER_J6, type Esp32Pin } from '../hardware/esp32'
 import { aansluitingenVan, gebruiktBreadboard, kleurcode } from '../hardware/onderdelen'
@@ -8,8 +8,8 @@ import { RING_HEX } from './kleuren'
 import type { Analyse, Net } from '../model/netten'
 import { CHIP_NAAM, chipGaatjes } from '../hardware/chips'
 import { SEGMENTEN, cijferGaatjes } from '../hardware/cijfer'
-import { MODULES, STRIP_PIXELS } from '../hardware/modules'
-import { helderheden } from '../model/elektriciteit'
+import { MODULES, STRIP_PIXELS, isMotor } from '../hardware/modules'
+import { draairichting, helderheden } from '../model/elektriciteit'
 import type { Aansluitpunt, Chip, Cijferdisplay, Draad, Knop, Led, Les, Module, ModuleBeeld, Onderdeel, RgbLed, Transistor, Weerstand, Zoemer } from '../model/types'
 import {
   BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, HEADER_START_KOLOM, J3_Y, J6_Y, KANAAL_Y, P,
@@ -186,7 +186,7 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
           case 'cijfer':
             return <CijferVorm key={o.id} c={o} x={x} y={y} helder={helder} {...props} />
           case 'module':
-            return <ModuleVorm key={o.id} m={o} x={x} y={y} bk={bk} aan={(helder.get(o.id) ?? 0) > 0} beeld={analyse.toestand.beeld.get(o.id)} {...props} />
+            return <ModuleVorm key={o.id} m={o} x={x} y={y} bk={bk} aan={(helder.get(o.id) ?? 0) > 0} draai={draairichting(helder, o.id)} beeld={analyse.toestand.beeld.get(o.id)} {...props} />
           case 'transistor':
             return <TransistorVorm key={o.id} tr={o} x={x} y={y} {...props} />
           case 'zoemer':
@@ -434,24 +434,32 @@ function CijferVorm({ c, x, y, pos, helder, ...g }: VormProps & { c: Cijferdispl
   )
 }
 
-function ModuleVorm({ m, x, y, pos, bk, aan, beeld, ...g }: VormProps & { m: Module; bk: number; aan: boolean; beeld?: ModuleBeeld }) {
+function ModuleVorm({ m, x, y, pos, bk, aan, draai, beeld, ...g }: VormProps & { m: Module; bk: number; aan: boolean; draai: number; beeld?: ModuleBeeld }) {
   const def = MODULES[m.model]
   const hoek = moduleHoek(m.model, bk)
   const [x1, y1] = [x(hoek.kolom), y(hoek.y)]
   const [b, h] = [def.breedte * P, def.hoogte * P]
   const pinnen = def.pinnen.map((p) => ({ naam: p.naam, q: pos(`mod:${m.model}:${p.naam}`)! }))
-  return (
-    <g {...g} data-onderdeel={m.id}>
-      {m.model === 'lcd1602' ? (
+  // Punt binnen de module, in gaatjes vanaf de linkerbovenhoek.
+  const px = (k: number) => x1 + k * P
+  const py = (k: number) => y1 + k * P
+  const draaiKlasse = draai ? ` draait${draai < 0 ? ' draait--linksom' : ''}` : ''
+  let lijf: ReactNode
+  switch (m.model) {
+    case 'lcd1602':
+      lijf = (
         <>
           <rect x={x1} y={y1} width={b} height={h} rx={P * 0.3} className="lcd-print" />
           <rect x={x1 + P * 2} y={y1 + P * 2.1} width={b - P * 3.4} height={h - P * 4.2} rx={P * 0.2} className="lcd-rand" />
           <rect x={x1 + P * 2.6} y={y1 + P * 3.2} width={b - P * 4.6} height={h - P * 6.4} rx={P * 0.1} className={`lcd-scherm${aan ? ' lcd-scherm--aan' : ''}`} />
           {aan && [0, 1].map((r) => (
-            <text key={r} className="lcd-tekst" x={x1 + P * 3.1} y={y1 + P * (5.2 + r * 3.2)} textLength={undefined}>{(beeld?.regels?.[r] ?? '').replace(/ /g, ' ')}</text>
+            <text key={r} className="lcd-tekst" x={x1 + P * 3.1} y={y1 + P * (5.2 + r * 3.2)} textLength={undefined}>{(beeld?.regels?.[r] ?? '').replace(/ /g, '\u00a0')}</text>
           ))}
         </>
-      ) : (
+      )
+      break
+    case 'ws2812':
+      lijf = (
         <>
           <rect x={x1} y={y1} width={b} height={h} rx={P * 0.2} className="strip-band" />
           {Array.from({ length: STRIP_PIXELS }, (_, i) => {
@@ -466,12 +474,64 @@ function ModuleVorm({ m, x, y, pos, bk, aan, beeld, ...g }: VormProps & { m: Mod
             )
           })}
         </>
-      )}
+      )
+      break
+    case 'motor':
+      // Van boven: lipjes links (geel kapje), het grijze lijf, de as en een propeller rechts.
+      lijf = (
+        <>
+          <rect x={px(0.6)} y={py(1.6)} width={P * 1.8} height={P * 5.8} rx={P * 0.4} className="motor-kap" />
+          <rect x={px(2.2)} y={py(1)} width={P * 7.6} height={P * 7} rx={P * 1.2} className="motor-lijf" />
+          <path d={`M${px(2.8)},${py(2.2)} h${P * 6.4}`} className="motor-glans" />
+          <rect x={px(9.8)} y={py(4.2)} width={P * 1.8} height={P * 0.6} className="motor-as" />
+          <g className={`propeller${draaiKlasse}`} style={{ transformOrigin: `${px(12.4)}px ${py(4.5)}px` }}>
+            {[0, 120, 240].map((a) => (
+              <ellipse key={a} cx={px(12.4)} cy={py(2.7)} rx={P * 0.9} ry={P * 1.8} className="propeller-blad" transform={`rotate(${a} ${px(12.4)} ${py(4.5)})`} />
+            ))}
+            <circle cx={px(12.4)} cy={py(4.5)} r={P * 0.6} className="propeller-naaf" />
+          </g>
+        </>
+      )
+      break
+    case 'pomp':
+      // Een dompelpompje op zijn kant: zwart lijf, uitloop rechts. Loopt hij, dan spuit er water uit.
+      lijf = (
+        <>
+          <rect x={px(1.4)} y={py(1.5)} width={P * 9.6} height={P * 7} rx={P * 1.6} className="pomp-lijf" />
+          <rect x={px(10.6)} y={py(2.6)} width={P * 1.4} height={P * 4.8} rx={P * 0.3} className="pomp-kop" />
+          <rect x={px(12)} y={py(4.3)} width={P * 3.2} height={P * 1.4} rx={P * 0.3} className="pomp-uitloop" />
+          {aan && [0, 1, 2].map((i) => (
+            <circle key={i} cx={px(15.6)} cy={py(5)} r={P * 0.45} className={`pomp-druppel${draaiKlasse}`} style={{ animationDelay: `${i * 0.25}s` }} />
+          ))}
+        </>
+      )
+      break
+    case 'servo': {
+      // Van boven: blauw huisje met lipjes, de witte arm draait om de as. 0° wijst naar rechts, 180° naar links.
+      const graden = beeld?.hoek ?? 90
+      const [ax, ay] = [px(9.6), py(4.5)]
+      lijf = (
+        <>
+          <rect x={px(0.6)} y={py(3.8)} width={P * 13} height={P * 1.4} rx={P * 0.3} className="servo-lip" />
+          <rect x={px(2)} y={py(1.6)} width={P * 10.2} height={P * 5.8} rx={P * 0.4} className="servo-lijf" />
+          <circle cx={ax} cy={ay} r={P * 1.5} className="servo-kop" />
+          <g className="servo-arm" style={{ transform: `rotate(${-graden}deg)`, transformOrigin: `${ax}px ${ay}px` }}>
+            <path d={`M${ax - P * 0.7},${ay - P * 0.55} L${ax + P * 4.6},${ay - P * 0.3} A${P * 0.3},${P * 0.3} 0 0 1 ${ax + P * 4.6},${ay + P * 0.3} L${ax - P * 0.7},${ay + P * 0.55} Z`} className="servo-armpje" />
+            <circle cx={ax} cy={ay} r={P * 0.35} className="servo-schroef" />
+          </g>
+        </>
+      )
+      break
+    }
+  }
+  return (
+    <g {...g} data-onderdeel={m.id}>
+      {lijf}
       {pinnen.map(({ naam, q }) => (
         <g key={naam}>
           <line x1={x(q.kolom)} y1={y(q.y)} x2={x1 + P * 0.3} y2={y(q.y)} className="poot" strokeWidth={P * 0.14} />
           <rect x={x(q.kolom) - P * 0.25} y={y(q.y) - P * 0.25} width={P * 0.5} height={P * 0.5} className="header-pin header-pin--bezet" />
-          <text className="module-pin" x={x1 + P * 0.5} y={y(q.y) + P * 0.15}>{naam}</text>
+          {!isMotor(m.model) && <text className="module-pin" x={x1 + P * 0.5} y={y(q.y) + P * 0.15}>{naam}</text>}
         </g>
       ))}
       <rect x={x1 - P} y={y1} width={b + P} height={h} className="raakvlak" />

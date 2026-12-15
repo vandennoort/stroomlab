@@ -20,7 +20,7 @@ export type Gat = `${Rij}${number}` | `${Rail}:${number}`
 /** Een pin op de header van het ESP32-uitbreidingsbord (`esp32:IO26`). */
 export type BordPin = `esp32:${Esp32Pin}`
 
-export type ModuleModel = 'lcd1602' | 'ws2812'
+export type ModuleModel = 'lcd1602' | 'ws2812' | 'motor' | 'pomp' | 'servo'
 
 /**
  * Een pin van een losse module die met draden direct aan de ESP32 hangt (`mod:lcd1602:SDA`).
@@ -78,7 +78,7 @@ export interface Knop extends OnderdeelBasis {
   pootjes: { a1: Aansluitpunt; a2: Aansluitpunt; b1: Aansluitpunt; b2: Aansluitpunt }
 }
 
-export type ChipModel = '74hc595'
+export type ChipModel = '74hc595' | 'l293d'
 
 export interface Chip extends OnderdeelBasis {
   type: 'chip'
@@ -240,10 +240,12 @@ export interface Beeld {
   toon?: number
 }
 
-/** Wat een module laat zien: tekst op een scherm, of een kleur per pixel (`#rrggbb`). */
+/** Wat een module laat zien: tekst op een scherm, een kleur per pixel (`#rrggbb`), of de stand van een servo. */
 export interface ModuleBeeld {
   regels?: string[]
   pixels?: string[]
+  /** Hoek van de arm van een servo, in graden (0–180). */
+  hoek?: number
 }
 
 /**

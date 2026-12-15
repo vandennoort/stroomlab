@@ -41,7 +41,8 @@ export const STANDAARD_WAARDEN = [10, 22, 47, 100, 150, 220, 330, 470, 1000, 220
 
 /** Spanning van een bron in volt. */
 export function bronSpanning(bron: Bron): number {
-  return bron.soort === 'pin' && bron.pin === '5V' ? 5 : 3.3
+  if (bron.soort === 'chip') return bron.spanning ?? 3.3
+  return bron.pin === '5V' ? 5 : 3.3
 }
 
 /**
@@ -71,6 +72,15 @@ export function rekenPad(pad: Stroompad): { mA: number; piek: number; spanning: 
   return { mA: vol === Infinity || vol === 0 ? vol : vol * duty, piek: vol, spanning }
 }
 
+/** Achtervoegsel in `helderheden` voor een motor die linksom draait: `m1:linksom`. */
+export const LINKSOM = ':linksom'
+
+/** Draait een motor (sleutel = onderdeel-id), en welke kant op? 1 rechtsom, −1 linksom, 0 stil. Hoe snel: × duty. */
+export function draairichting(helder: Map<string, number>, id: string): number {
+  const h = helder.get(id) ?? 0
+  return helder.has(`${id}${LINKSOM}`) ? -h : h
+}
+
 /** Helderheid per lichtgevende brug (`led1`, `rgb1.rood`, `seg1.a`) voor alle stroompaden. */
 export function helderheden(paden: Stroompad[]): Map<string, number> {
   const uit = new Map<string, number>()
@@ -80,8 +90,15 @@ export function helderheden(paden: Stroompad[]): Map<string, number> {
     for (const s of pad.stappen) {
       if (s.soort === 'onderdeel' && s.brug.licht) uit.set(s.brug.sleutel, Math.max(uit.get(s.brug.sleutel) ?? 0, h))
       // Een module die stroom krijgt, staat aan (scherm verlicht, ledstrip klaar voor kleuren); een zoemer zoemt.
-      if (s.soort === 'onderdeel' && (s.brug.onderdeel.type === 'module' || s.brug.geluid)) uit.set(s.brug.sleutel, 1)
+      if (s.soort === 'onderdeel' && (s.brug.onderdeel.type === 'module' || s.brug.geluid)) uit.set(s.brug.sleutel, pad.duty ?? 1)
     }
+    // Een motor: welke kant draait hij op? Stroom van `naar` naar `van` is linksom (zie draairichting).
+    pad.stappen.forEach((s, i) => {
+      if (s.soort !== 'onderdeel' || !s.brug.draait) return
+      const voor = pad.stappen[i - 1]
+      const vooruit = voor?.soort === 'net' && voor.net.aansluitingen.some((a) => a.sleutel === s.brug.van)
+      if (!vooruit) uit.set(`${s.brug.sleutel}${LINKSOM}`, 1)
+    })
   }
   return uit
 }

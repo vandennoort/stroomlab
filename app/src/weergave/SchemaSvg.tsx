@@ -9,12 +9,12 @@ import {
 import { leesIngang } from '../model/simulatie'
 import type { LedKleur, Les, Onderdeel } from '../model/types'
 import type { Brug } from '../hardware/onderdelen'
-import { MODULES } from '../hardware/modules'
+import { MODULES, isMotor } from '../hardware/modules'
 import type { Markering } from './BreadboardSvg'
 import { t } from '../taal'
 
 const komma = t.getal
-const INGANG_VOLGORDE = ['DS', 'SHcp', 'STcp', 'MR', 'OE']
+const INGANG_VOLGORDE = ['DS', 'SHcp', 'STcp', 'MR', 'OE', 'EN12', '1A', '2A', 'EN34', '3A', '4A']
 
 interface Props {
   schema: Schema
@@ -75,6 +75,7 @@ function naamVan(o: Onderdeel, verdieping: boolean, ingedrukt: boolean, brug?: B
       return verdieping ? [`${o.id.toUpperCase()} · ${seg}`, t.schema.drempel(t.kleur.rood, komma(DREMPEL.rood))] : [t.schema.onderdeel.cijfer, t.schema.segment(seg)]
     }
     case 'module': {
+      if (isMotor(o.model)) return [t.schema.module[o.model], verdieping ? t.schema.motorVerdieping : t.schema.draait]
       const data = MODULES[o.model].pinnen.filter((p) => p.soort === 'data').map((p) => p.naam).join(', ')
       return [t.schema.module[o.model] ?? MODULES[o.model].naam, verdieping ? t.schema.data(data) : t.schema.moduleSub]
     }
@@ -107,7 +108,7 @@ function Kopjes({ baan, verdieping }: { baan: Baan; verdieping: boolean }) {
           </g>
         )
       })}
-      <text x={baan.gndX + GND_BREEDTE / 2 - 4} y="0" className="schema-naam">GND</text>
+      <text x={baan.gndX + GND_BREEDTE / 2 - 4} y="0" className="schema-naam">{baan.eind ?? 'GND'}</text>
     </g>
   )
 }
@@ -123,16 +124,16 @@ function ChipBlok({ c, schema, baanY, lopend, geplaatst, actief, onMarkeer }: {
     <g className={`schema-chip${geplaatst ? '' : ' schema-onderdeel--spook'}${actief ? ' schema-chip--actief' : ''}`} onMouseEnter={onMarkeer}>
       <rect x={CHIP_X} y={y1} width={CHIP_BREEDTE} height={y2 - y1} rx="6" className="schema-chip-lijf" />
       <text x={CHIP_X + CHIP_BREEDTE / 2} y={y1 - 8} className="schema-naam">{CHIP_NAAM[c.chip.model]}</text>
-      <text x={CHIP_X + 8} y={y1 + 16} className="schema-chip-pin" textAnchor="start">VCC · 3,3 V</text>
+      <text x={CHIP_X + 8} y={y1 + 16} className="schema-chip-pin" textAnchor="start">{c.chip.model === 'l293d' ? 'VCC · 5 V' : 'VCC · 3,3 V'}</text>
       <text x={CHIP_X + 8} y={y2 - 8} className="schema-chip-pin" textAnchor="start">GND</text>
       {ingangen.map((ing, k) => {
         const y = y1 + 34 + k * stap
-        const voeding = ing.pin === '3V3' || ing.pin === 'GND'
+        const voeding = ing.pin === '3V3' || ing.pin === '5V' || ing.pin === 'GND'
         return (
           <g key={ing.naam}>
             <line x1={voeding ? 66 : 78} x2={CHIP_X} y1={y} y2={y} className="schema-chip-draad" />
             {voeding
-              ? <text x="60" y={y + 4} className="schema-chip-vast" textAnchor="end">{ing.pin === 'GND' ? 'GND' : '3,3 V'}</text>
+              ? <text x="60" y={y + 4} className="schema-chip-vast" textAnchor="end">{ing.pin === 'GND' ? 'GND' : ing.pin === '5V' ? '5 V' : '3,3 V'}</text>
               : <g className="schema-pin schema-pin--klein" transform={`translate(0, ${y})`}>
                   <path d="M0,-11 H64 L78,0 L64,11 H0 Z" />
                   <text x="34" y="4">{ing.pin ?? '—'}</text>
@@ -259,7 +260,9 @@ function BaanTekening({ baan, loopt, duty, compact, verdieping, geplaatst, deelA
             <rect x="0" y="-22" width={s.breedte} height="44" className="schema-raak" />
             {o.type === 'weerstand' && <WeerstandSymbool breedte={s.breedte} />}
             {licht && <LedSymbool breedte={s.breedte} kleur={LED_KLEUR_HEX[licht]} licht={loopt ? baanLicht : 0} />}
-            {o.type === 'module' && <ModuleSymbool breedte={s.breedte} aan={loopt} />}
+            {o.type === 'module' && (isMotor(o.model)
+              ? <MotorSymbool breedte={s.breedte} aan={loopt} linksom={s.in !== s.brug.van} />
+              : <ModuleSymbool breedte={s.breedte} aan={loopt} />)}
             {o.type === 'transistor' && <TransistorSymbool breedte={s.breedte} basis={s.brug.sleutel.endsWith('.be')} />}
             {o.type === 'zoemer' && <ZoemerSymbool breedte={s.breedte} aan={loopt} />}
             {o.type === 'knop' && <KnopSymbool breedte={s.breedte} ingedrukt={isIn} />}
@@ -269,15 +272,27 @@ function BaanTekening({ baan, loopt, duty, compact, verdieping, geplaatst, deelA
         )
       })}
 
-      {/* GND */}
-      <g className="schema-gnd" transform={`translate(${baan.gndX}, 0)`}>
-        <line x1="0" x2="14" y1="0" y2="0" />
-        <line x1="14" x2="14" y1="-16" y2="16" />
-        <line x1="21" x2="21" y1="-10" y2="10" />
-        <line x1="28" x2="28" y1="-5" y2="5" />
-        {!compact && <text x={GND_BREEDTE / 2 - 4} y="40" className="schema-naam">GND</text>}
-        {!compact && <text x={GND_BREEDTE / 2 - 4} y="55" className="schema-onder">{verdieping ? '0 V' : 'terug naar min'}</text>}
-      </g>
+      {/* GND, of een lage uitgang van de motordriver: daar gaat de stroom via de chip naar GND. */}
+      {baan.eind ? (
+        <g className="schema-eind" transform={`translate(${baan.gndX}, 0)`}>
+          <line x1="0" x2="10" y1="0" y2="0" />
+          <g className="schema-pin schema-pin--klein" transform="translate(10, 0)">
+            <path d="M0,0 L12,-11 H46 V11 H12 Z" />
+            <text x="28" y="4">{baan.eind}</text>
+          </g>
+          {!compact && <text x={GND_BREEDTE / 2 - 4} y="40" className="schema-naam">{baan.eind}</text>}
+          {!compact && <text x={GND_BREEDTE / 2 - 4} y="55" className="schema-onder">{t.schema.eindLaag}</text>}
+        </g>
+      ) : (
+        <g className="schema-gnd" transform={`translate(${baan.gndX}, 0)`}>
+          <line x1="0" x2="14" y1="0" y2="0" />
+          <line x1="14" x2="14" y1="-16" y2="16" />
+          <line x1="21" x2="21" y1="-10" y2="10" />
+          <line x1="28" x2="28" y1="-5" y2="5" />
+          {!compact && <text x={GND_BREEDTE / 2 - 4} y="40" className="schema-naam">GND</text>}
+          {!compact && <text x={GND_BREEDTE / 2 - 4} y="55" className="schema-onder">{verdieping ? '0 V' : 'terug naar min'}</text>}
+        </g>
+      )}
 
       {/* Stroom: puntjes over de hele baan. Bij aanzetten vult de draad zich eerst van links naar rechts. */}
       {loopt && (
@@ -344,6 +359,25 @@ function ModuleSymbool({ breedte, aan }: { breedte: number; aan: boolean }) {
       <rect x="12" y="-16" width={lijf} height="32" rx="4" className={`schema-lijf schema-module${aan ? ' schema-module--aan' : ''}`} />
       <path d={`M20,-7 h${lijf - 16} M20,0 h${lijf - 16} M20,7 h${lijf - 28}`} className="schema-module-regels" />
       <line x1={12 + lijf} x2={breedte} y1="0" y2="0" />
+    </g>
+  )
+}
+
+/** Motor: een cirkel met een M. Draait hij, dan draait er een pijl omheen, de kant op van de stroom. */
+function MotorSymbool({ breedte, aan, linksom }: { breedte: number; aan: boolean; linksom: boolean }) {
+  const m = breedte / 2
+  return (
+    <g className="schema-symbool">
+      <line x1="0" x2={m - 17} y1="0" y2="0" />
+      <circle cx={m} cy="0" r="17" className={`schema-lijf schema-module${aan ? ' schema-module--aan' : ''}`} />
+      <text x={m} y="6" className="schema-motor-m">M</text>
+      {aan && (
+        <g className={`schema-motor-draai${linksom ? ' schema-motor-draai--linksom' : ''}`} style={{ transformOrigin: `${m}px 0px` }}>
+          <path d={`M${m + 17},-14 A22,22 0 0 0 ${m - 14},-17`} className="schema-pad" fill="none" />
+          <path d={linksom ? `M${m - 14},-17 l7,-4 l-1,7 Z` : `M${m + 17},-14 l-1,-8 l-5,6 Z`} className="schema-pad schema-pijl" />
+        </g>
+      )}
+      <line x1={m + 17} x2={breedte} y1="0" y2="0" />
     </g>
   )
 }

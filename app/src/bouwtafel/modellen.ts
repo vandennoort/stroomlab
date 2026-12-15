@@ -14,6 +14,7 @@ import { kleurcode } from '../hardware/onderdelen'
 import { LED_KLEUR_HEX } from '../model/elektriciteit'
 import { SEGMENTEN, cijferGaatjes } from '../hardware/cijfer'
 import { MODULES, STRIP_PIXELS } from '../hardware/modules'
+import { draairichting } from '../model/elektriciteit'
 import type { Aansluitpunt, Chip, Cijferdisplay, Draad, Knop, Led, Module, ModuleBeeld, Onderdeel, RgbLed, Transistor, Weerstand, Zoemer } from '../model/types'
 import { BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, KANAAL_Y, moduleHoek, railY, rijY } from '../weergave/geometrie'
 import { DRAAD_KLEUR, RING_HEX } from '../weergave/kleuren'
@@ -583,7 +584,14 @@ export function maakOnderdeel(o: Onderdeel, bordKolom: number, baan?: DraadBaan)
     case 'chip': return maakChip(o, bordKolom)
     case 'rgb-led': return maakRgbLed(o, bordKolom)
     case 'cijfer': return maakCijfer(o, bordKolom)
-    case 'module': return o.model === 'lcd1602' ? maakLcd(o, bordKolom) : maakStrip(o, bordKolom)
+    case 'module':
+      switch (o.model) {
+        case 'lcd1602': return maakLcd(o, bordKolom)
+        case 'ws2812': return maakStrip(o, bordKolom)
+        case 'motor': return maakMotor(o, bordKolom)
+        case 'pomp': return maakPomp(o, bordKolom)
+        case 'servo': return maakServo(o, bordKolom)
+      }
     case 'transistor': return maakTransistor(o, bordKolom)
     case 'zoemer': return maakZoemer(o, bordKolom)
   }
@@ -934,5 +942,155 @@ export function maakStrip(o: Module, bordKolom: number): OnderdeelModel {
     doorgang: moduleDoorgang(o, bordKolom),
     helderheid(h) { if ((h > 0) !== aan) { aan = h > 0; zet() } },
     beeld(b) { kleuren = b?.pixels ?? []; zet() },
+  }
+}
+
+/** Een punt van een module in de wereld: `k` en `r` in gaatjes vanaf de linkerbovenhoek. */
+function moduleWereld(o: Module, bordKolom: number) {
+  const hoek = moduleHoek(o.model, bordKolom)
+  return (k: number, r: number) => [wereldX(hoek.kolom + k), wereldZ(hoek.y + r)] as const
+}
+
+/** De tafel onder een losse module. */
+const MODULE_VOET = PCB_TOP - 0.4
+
+/** Een liggende cilinder langs de x-as, van `x1` tot `x2`. */
+function liggend(straal: number, x1: number, x2: number, mat: Material, segmenten = 32) {
+  const m = new Mesh(new CylinderGeometry(straal, straal, x2 - x1, segmenten).rotateZ(Math.PI / 2), mat)
+  m.position.x = (x1 + x2) / 2
+  return m
+}
+
+/** Een gelijkstroommotortje op zijn kant, met een propeller op de as. Draait de kant op van de stroom. */
+export function maakMotor(o: Module, bordKolom: number): OnderdeelModel {
+  const groep = new Group()
+  const w = moduleWereld(o, bordKolom)
+  const r = 3.5
+  const [, z] = w(0, 4.5)
+  const y = MODULE_VOET + r
+  const lijfMat = new MeshStandardMaterial({ color: '#b9bec6', metalness: 0.7, roughness: 0.35 })
+  const lijf = liggend(r, w(2.2, 0)[0], w(9.8, 0)[0], lijfMat)
+  const kap = liggend(r * 0.82, w(0.6, 0)[0], w(2.4, 0)[0], new MeshStandardMaterial({ color: '#f2c200', roughness: 0.5 }))
+  const as = liggend(0.3, w(9.8, 0)[0], w(12.8, 0)[0], metaal, 12)
+  for (const m of [lijf, kap, as]) { m.position.y = y; m.position.z = z; groep.add(m) }
+  // Twee koperen lipjes achterop.
+  for (const dz of [-1.6, 1.6]) {
+    const lip = new Mesh(new BoxGeometry(0.9, 1.2, 0.5), new MeshStandardMaterial({ color: '#d08a4a', metalness: 0.8, roughness: 0.3 }))
+    lip.position.set(w(0.2, 0)[0], y + 1.2, z + dz)
+    groep.add(lip)
+  }
+  // De propeller: drie bladen in het vlak loodrecht op de as.
+  const propeller = new Group()
+  propeller.position.set(w(12.4, 0)[0], y, z)
+  const bladMat = new MeshStandardMaterial({ color: '#f4f4f2', roughness: 0.45, transparent: true, opacity: 0.95 })
+  for (let i = 0; i < 3; i++) {
+    const blad = new Mesh(new BoxGeometry(0.25, 2.9, 1.1), bladMat)
+    blad.position.y = 1.6
+    blad.rotation.y = 0.35
+    const arm = new Group()
+    arm.rotation.x = (i * 2 * Math.PI) / 3
+    arm.add(blad)
+    propeller.add(arm)
+  }
+  propeller.add(liggend(0.6, -0.4, 0.4, new MeshStandardMaterial({ color: '#d92d2d', roughness: 0.5 }), 16))
+  groep.add(propeller)
+
+  const punten = modulePinnen(o, bordKolom, groep)
+  let snelheid = 0
+  let doel = 0
+  return {
+    onderdeel: o, groep: markeer(groep, o.id), gaatjes: punten, midden: new Vector3(w(8, 0)[0], 0, z),
+    doorgang: moduleDoorgang(o, bordKolom),
+    helderheid(_h, alle) { doel = draairichting(alle, o.id) },
+    tik(dt) {
+      // Een motor heeft tijd nodig om op gang te komen en uit te lopen.
+      snelheid += (doel - snelheid) * Math.min(1, dt * 3)
+      propeller.rotation.x += snelheid * dt * 18
+    },
+  }
+}
+
+/** Een dompelpompje op zijn kant. Loopt hij, dan spuiten er druppels uit de uitloop. */
+export function maakPomp(o: Module, bordKolom: number): OnderdeelModel {
+  const groep = new Group()
+  const w = moduleWereld(o, bordKolom)
+  const r = 3.5
+  const [, z] = w(0, 5)
+  const y = MODULE_VOET + r
+  const zwart = new MeshStandardMaterial({ color: '#3a3d44', roughness: 0.6 })
+  const lijf = liggend(r, w(1.4, 0)[0], w(10.6, 0)[0], zwart)
+  const kop = liggend(r * 0.75, w(10.6, 0)[0], w(12, 0)[0], new MeshStandardMaterial({ color: '#50545c', roughness: 0.55 }))
+  const buisMat = new MeshStandardMaterial({ color: '#c6d9e8', roughness: 0.2, transparent: true, opacity: 0.85 })
+  const uitloop = liggend(0.7, w(12, 0)[0], w(15.2, 0)[0], buisMat, 16)
+  for (const m of [lijf, kop, uitloop]) { m.position.y = y; m.position.z = z; groep.add(m) }
+
+  const dropMat = new MeshBasicMaterial({ color: '#3d8bff', transparent: true, opacity: 0.9, toneMapped: false })
+  const druppels = Array.from({ length: 8 }, () => {
+    const d = new Mesh(new SphereGeometry(0.35, 10, 6), dropMat)
+    d.userData.geenSchaduw = true
+    d.visible = false
+    groep.add(d)
+    return d
+  })
+  const tuit = new Vector3(w(15.2, 0)[0], y, z)
+  const punten = modulePinnen(o, bordKolom, groep)
+  let aan = 0
+  let fase = 0
+  return {
+    onderdeel: o, groep: markeer(groep, o.id), gaatjes: punten, midden: new Vector3(w(8, 0)[0], 0, z),
+    doorgang: moduleDoorgang(o, bordKolom),
+    helderheid(_h, alle) { aan = Math.abs(draairichting(alle, o.id)) },
+    tik(dt) {
+      fase = (fase + dt * 1.4) % 1
+      druppels.forEach((d, i) => {
+        d.visible = aan > 0
+        if (!aan) return
+        const u = (fase + i / druppels.length) % 1
+        // Een straaltje: vooruit en naar beneden, als een worp.
+        d.position.set(tuit.x + u * 5 * aan, tuit.y + u * 1.2 - u * u * 4.4, tuit.z)
+      })
+    },
+  }
+}
+
+/** Een SG90-servo rechtop, met een wit armpje dat naar de hoek uit de code draait (0° rechts, 180° links). */
+export function maakServo(o: Module, bordKolom: number): OnderdeelModel {
+  const groep = new Group()
+  const w = moduleWereld(o, bordKolom)
+  const hoogte = 8
+  const blauw = new MeshStandardMaterial({ color: '#2f74e6', roughness: 0.4 })
+  const [cx, cz] = w(7.1, 4.5)
+  const lijf = new Mesh(new RoundedBoxGeometry(10.2, hoogte, 5.8, 2, 0.3), blauw)
+  lijf.position.set(cx, MODULE_VOET + hoogte / 2, cz)
+  const lip = new Mesh(new BoxGeometry(13, 0.5, 4.6), new MeshStandardMaterial({ color: '#2763c9', roughness: 0.45 }))
+  lip.position.set(cx, MODULE_VOET + hoogte * 0.72, cz)
+  const [ax, az] = w(9.6, 4.5)
+  const top = MODULE_VOET + hoogte
+  const kop = new Mesh(new CylinderGeometry(1.5, 1.5, 0.9, 28), new MeshStandardMaterial({ color: '#2763c9', roughness: 0.45 }))
+  kop.position.set(ax, top + 0.45, az)
+  groep.add(lijf, lip, kop)
+
+  const arm = new Group()
+  arm.position.set(ax, top + 1.2, az)
+  const wit = new MeshStandardMaterial({ color: '#f6f6f4', roughness: 0.5 })
+  const balk = new Mesh(new RoundedBoxGeometry(5.6, 0.45, 1.1, 2, 0.2), wit)
+  balk.position.x = 2.1
+  const naaf = new Mesh(new CylinderGeometry(0.9, 0.9, 0.7, 20), wit)
+  const schroef = new Mesh(new CylinderGeometry(0.3, 0.3, 0.75, 12), metaal)
+  arm.add(balk, naaf, schroef)
+  groep.add(arm)
+
+  const punten = modulePinnen(o, bordKolom, groep)
+  let doel = Math.PI / 2
+  arm.rotation.y = doel
+  return {
+    onderdeel: o, groep: markeer(groep, o.id), gaatjes: punten, midden: new Vector3(cx, 0, cz),
+    doorgang: moduleDoorgang(o, bordKolom),
+    beeld(b) { if (b?.hoek !== undefined) doel = (b.hoek * Math.PI) / 180 },
+    tik(dt) {
+      // Een servo draait snel, maar niet meteen: ± 0,1 s per 60°.
+      const stap = Math.min(Math.abs(doel - arm.rotation.y), dt * 10)
+      arm.rotation.y += Math.sign(doel - arm.rotation.y) * stap
+    },
   }
 }

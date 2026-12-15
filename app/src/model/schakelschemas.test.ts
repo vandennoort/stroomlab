@@ -14,6 +14,12 @@ import type { Les } from './types'
 /** IO14 → 1 kΩ → basis; 3,3 V → zoemer → collector; emitter → GND. */
 const ZOEMER_KRING = [['IO14', 'r1.a'], ['r1.b', 't1.b'], ['3V3', 'z1.plus'], ['z1.min', 't1.c'], ['GND', 't1.e']]
 
+/** L293D: 5 V naar VCC1, VCC2 en EN12; GND (vier pinnen, binnenin verbonden); IO13 → 1A, IO14 → 2A; de motor tussen 1Y en 2Y. */
+const motorKring = (m: string, a: string, b: string) => [
+  ['5V', 'ic1.VCC1', 'ic1.VCC2', 'ic1.EN12'], ['GND', 'ic1.GND4', 'ic1.GND5', 'ic1.GND12', 'ic1.GND13'],
+  ['IO13', 'ic1.1A'], ['IO14', 'ic1.2A'], ['ic1.1Y', `${m}.${a}`], ['ic1.2Y', `${m}.${b}`],
+]
+
 const LED_KRING = [['IO26', 'r1.a'], ['r1.b', 'led1.anode'], ['GND', 'led1.kathode']]
 
 interface Schakelschema {
@@ -70,6 +76,12 @@ const SCHAKELSCHEMAS: Record<string, Schakelschema> = {
   },
   '3.1': { bron: 'circuit_3.1_buzzer.png', netten: ZOEMER_KRING, ohm: { r1: 1000 } },
   '3.2': { bron: 'circuit_3.1_buzzer.png', netten: ZOEMER_KRING, ohm: { r1: 1000 } },
+  '4.1': { bron: 'circuit_4.1_motor_l293d.png', netten: motorKring('m1', 'A', 'B') },
+  '4.2': { bron: 'circuit_4.1_motor_l293d.png', netten: motorKring('p1', 'zwart', 'rood') },
+  '4.3': {
+    bron: 'circuit_4.3_servo.png',
+    netten: [['IO25', 's1.SIG'], ['5V', 's1.VCC'], ['GND', 's1.GND']],
+  },
   '5.1': {
     bron: 'circuit_5.1_button.png',
     netten: [

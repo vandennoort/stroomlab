@@ -233,8 +233,15 @@ export class Tafel {
       this.onderdelen.set(o.id, m)
       this.laag.add(m.groep)
     }
-    if (metBreadboard) this.overzicht = { midden: new Vector3(0, -1, 1.5), breedte: 74 }
-    else {
+    const modules = les.onderdelen.filter((o) => o.type === 'module').map((o) => this.onderdelen.get(o.id)!.groep)
+    if (metBreadboard && !modules.length) this.overzicht = { midden: new Vector3(0, -1, 1.5), breedte: 74 }
+    else if (metBreadboard) {
+      // Breadboard plus een motor of pomp ernaast: het overzicht schuift op en wordt breder.
+      const kader = new Box3().setFromObject(this.bb.groep)
+      for (const g of modules) kader.union(new Box3().setFromObject(g))
+      const midden = kader.getCenter(new Vector3()).setY(-1).setZ(1.5)
+      this.overzicht = { midden, breedte: Math.max(74, kader.max.x - kader.min.x + 4) }
+    } else {
       const kader = new Box3().setFromObject(this.bord.groep)
       for (const m of this.onderdelen.values()) kader.union(new Box3().setFromObject(m.groep))
       const midden = kader.getCenter(new Vector3()).setY(-1)
@@ -462,14 +469,14 @@ export class Tafel {
   /** Schuin overzicht dat precies om deze onderdelen past. */
   passend(ids: string[], duur = 1.4) {
     // Zonder breadboard zijn er geen gaatjes om op te richten; dan telt de hele vorm (een module is groot).
-    const ms = this.bb.groep.visible
-      ? ids.flatMap((id) => this.onderdelen.get(id)?.gaatjes ?? [])
-      : ids.flatMap((id) => {
-          const g = this.onderdelen.get(id)?.groep
-          if (!g) return []
-          const k = new Box3().setFromObject(g)
-          return k.isEmpty() ? [] : [k.min, k.max]
-        })
+    // Een module (motor, servo) ligt naast het bord: daar telt ook de hele vorm.
+    const ms = ids.flatMap((id) => {
+      const m = this.onderdelen.get(id)
+      if (!m) return []
+      if (this.bb.groep.visible && m.onderdeel.type !== 'module') return m.gaatjes
+      const k = new Box3().setFromObject(m.groep)
+      return k.isEmpty() ? [] : [k.min, k.max]
+    })
     if (!ms.length) return this.aanzicht('schuin', undefined, duur)
     const xs = ms.map((v) => v.x)
     const zs = ms.map((v) => v.z)

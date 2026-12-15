@@ -4,7 +4,7 @@
  */
 import type { Esp32Pin } from '../hardware/esp32'
 import { rekenPad } from './elektriciteit'
-import { analyseer, legeToestand, type Analyse, type Toestand } from './netten'
+import { aanPinnen, analyseer, legeToestand, type Analyse, type Toestand } from './netten'
 import type { Beeld, Les } from './types'
 
 export type StroomModus = 'uit' | 'aan' | 'code'
@@ -21,15 +21,14 @@ export function leesIngang(analyse: Analyse, pin: Esp32Pin): boolean {
  * `ingedrukt` zijn de knoppen die je nu vasthoudt.
  */
 export function toestandVoor(les: Les, modus: StroomModus, stap: number, ingedrukt: Set<string>): Toestand {
-  const uitgangen = les.signalen.filter((s) => s.richting === 'uit').map((s) => s.pin)
   const chips = les.onderdelen.filter((o) => o.type === 'chip').map((o) => o.id)
   const basis = legeToestand({ ingedrukt, chips: new Map(chips.map((id) => [id, 0])) })
   if (modus === 'uit') return basis
   const g = les.gedrag
   if (modus === 'aan') {
-    // Alles aan; een scherm of ledstrip laat het eerste beeld uit de code zien.
+    // Alles aan (een motor één kant op); een scherm, ledstrip of servo laat het eerste beeld uit de code zien.
     const eerste = g.soort === 'reeks' ? g.beelden[0] : undefined
-    return { ...basis, hoog: new Set(uitgangen), chips: new Map(chips.map((id) => [id, 0xff])), beeld: modulesVan(eerste) }
+    return { ...basis, hoog: aanPinnen(les), chips: new Map(chips.map((id) => [id, 0xff])), beeld: modulesVan(eerste) }
   }
 
   switch (g.soort) {

@@ -3,9 +3,9 @@
  * Elektrisch gedrag is bewust simpel (aan/uit): we bepalen alleen óf er stroom loopt, niet hoeveel.
  */
 import type { Aansluitpunt, LedKleur, Onderdeel } from '../model/types'
-import { CHIP_PINNEN, chipGaatjes } from './chips'
+import { CHIP_PINNEN, GND_L293D, chipGaatjes } from './chips'
 import { CIJFER_PINNEN, SEGMENTEN, cijferGaatjes } from './cijfer'
-import { MODULES } from './modules'
+import { MODULES, isMotor } from './modules'
 import { t } from '../taal'
 
 export interface Aansluiting {
@@ -54,6 +54,7 @@ export function interneVerbindingen(o: Onderdeel): [string, string][] {
     case 'draad': return [[`${o.id}.van`, `${o.id}.naar`]]
     case 'knop': return [[`${o.id}.a1`, `${o.id}.a2`], [`${o.id}.b1`, `${o.id}.b2`]]
     case 'cijfer': return [[`${o.id}.com1`, `${o.id}.com2`]]
+    case 'chip': return o.model === 'l293d' ? GND_L293D.slice(1).map((g) => [`${o.id}.${GND_L293D[0]}`, `${o.id}.${g}`]) : []
     default: return []
   }
 }
@@ -79,13 +80,12 @@ export interface Brug {
   drempel?: number
   /** Maakt geluid als er stroom loopt (een zoemer). */
   geluid?: true
+  /** Draait als er stroom loopt (een motor): van `van` naar `naar` is rechtsom, andersom linksom. */
+  draait?: true
 }
 
 /** Een zoemer als belasting: ± 30 mA bij 3,3 V, zoals een kleine magnetische zoemer. */
 const ZOEMER_OHM = 100
-
-/** Een module als belasting: ongeveer de stroom die hij in het echt trekt. */
-const MODULE_OHM: Record<string, number> = { lcd1602: 250, ws2812: 100 }
 
 export function bruggenVan(o: Onderdeel, ingedrukt = true): Brug[] {
   switch (o.type) {
@@ -105,9 +105,14 @@ export function bruggenVan(o: Onderdeel, ingedrukt = true): Brug[] {
       }))
     case 'module': {
       const pinnen = MODULES[o.model].pinnen
+      const ohm = MODULES[o.model].ohm
+      // Een motor heeft geen plus of min: de stroom mag beide kanten op, en dan draait hij ook andersom.
+      if (isMotor(o.model)) {
+        return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.${pinnen[0].naam}`, naar: `${o.id}.${pinnen[1].naam}`, richting: 'beide', ohm, draait: true }]
+      }
       const plus = pinnen.find((p) => p.soort === 'voeding')!
       const min = pinnen.find((p) => p.soort === 'gnd')!
-      return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.${plus.naam}`, naar: `${o.id}.${min.naam}`, richting: 'een', ohm: MODULE_OHM[o.model] }]
+      return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.${plus.naam}`, naar: `${o.id}.${min.naam}`, richting: 'een', ohm }]
     }
     case 'transistor':
       // Basis → emitter is altijd een weg (± 0,7 V). Collector → emitter alleen als de transistor open staat
@@ -152,7 +157,7 @@ export function kitSleutel(o: Onderdeel): string {
   switch (o.type) {
     case 'chip': return o.model
     case 'cijfer': return '7-segment'
-    case 'module': return o.model === 'lcd1602' ? 'lcd' : 'ws2812'
+    case 'module': return MODULES[o.model].kit
     case 'zoemer': return 'buzzer'
     default: return o.type
   }

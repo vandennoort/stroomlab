@@ -7,6 +7,7 @@
  */
 import { AnimatePresence, motion } from 'motion/react'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { MODULES } from '../hardware/modules'
 import { CHIP_NAAM } from '../hardware/chips'
 import { formatOhm, gebruiktBreadboard } from '../hardware/onderdelen'
 import { KAARTEN } from '../kaarten'
@@ -89,7 +90,7 @@ function plaatjeVan(o: Onderdeel): Plaatje {
     case 'chip': return { soort: 'chip', opdruk: CHIP_NAAM[o.model] }
     case 'rgb-led': return { soort: 'kit', sleutel: 'rgb-led' }
     case 'cijfer': return { soort: 'kit', sleutel: '7-segment' }
-    case 'module': return { soort: 'kit', sleutel: o.model === 'lcd1602' ? 'lcd' : 'ws2812' }
+    case 'module': return { soort: 'kit', sleutel: MODULES[o.model].kit }
     case 'transistor': return { soort: 'kit', sleutel: 'transistor' }
     case 'zoemer': return { soort: 'kit', sleutel: 'buzzer' }
   }
@@ -113,7 +114,7 @@ export function kitVoor(les: Les): KitRegel[] {
       : o.type === 'knop' ? ['knop', t.onderdelen.knop, undefined]
       : o.type === 'rgb-led' ? ['rgb-led', t.onderdelen.rgbLed, 'rgb-led']
       : o.type === 'cijfer' ? ['7-segment', t.onderdelen.cijfer, '7-segment']
-      : o.type === 'module' ? [`module-${o.model}`, t.onderdelen.module[o.model], o.model === 'lcd1602' ? 'lcd' : 'ws2812']
+      : o.type === 'module' ? [`module-${o.model}`, t.onderdelen.module[o.model], MODULES[o.model].kit]
       : o.type === 'transistor' ? ['transistor', t.onderdelen.transistor, 'transistor']
       : o.type === 'zoemer' ? [`zoemer-${o.soort}`, t.onderdelen.zoemer[o.soort], 'buzzer']
       : [`chip-${o.model}`, t.onderdelen.chip(CHIP_NAAM[o.model]), o.model]

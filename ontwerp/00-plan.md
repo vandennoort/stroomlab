@@ -16,7 +16,7 @@ op tafel is het werk.
 | Levend schema | [03](03-levend-schema.md) | Werkt. |
 | 3D-bouwtafel | [04](04-bouwtafel.md) | Werkt (v0.2). |
 | Voortgang bewaren | | Werkt, lokaal in de browser. |
-| Lessen | | 10 van de 34: hoofdstuk 2 en 3 compleet (2.1–2.7, 3.1–3.2) en 5.1. |
+| Lessen | | 13 van de 34: hoofdstuk 2, 3 en 4 compleet (2.1–2.7, 3.1–3.2, 4.1–4.3) en 5.1. |
 
 ## Wat er schuurt
 

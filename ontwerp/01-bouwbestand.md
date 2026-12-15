@@ -274,3 +274,26 @@ Getest met **3.1 Piep!** en **3.2 Eigen melodie**.
   op zijn eigen toon (± 2,3 kHz); een passieve alleen op de toon uit het gedrag (`Beeld.toon`, in Hz).
   Bij "Aan" blijft het stil, anders piept het continu.
 - Zonder breadboard (alleen modules) verbergen de tafel en de tekening het breadboard.
+
+## Uitbreiding (15 december): hoofdstuk 4, beweging
+
+Getest met **4.1 Kleine ventilator**, **4.2 Pompen** en **4.3 Zwaaiende servo**.
+
+- **L293D** (`type: 'chip'`, `model: 'l293d'`): pinnen `EN12 1A 1Y GND4 GND5 2Y 2A VCC2 EN34 3A 3Y GND12
+  GND13 4Y 4A VCC1`. De vier GND-pinnen zitten binnenin aan elkaar. Per kanaal (xA → xY, met de EN van
+  het paar aan 5 V): ingang hoog → uitgang is een bron op de spanning van VCC2 (5 V); ingang laag →
+  uitgang is een "put": daar eindigt een stroompad, net als bij GND (`Stroompad.eind`). In het schema
+  eindigt zo'n baan bij een pijltje met de uitgang (`2Y`) in plaats van het GND-teken.
+- Controles voor de L293D: VCC1, VCC2 en GND moeten aangesloten zijn (fout); de EN van een kanaal
+  waar iets aan hangt moet aan 5 V (fout); de ingang van zo'n kanaal hoort aan een ESP32-pin
+  (waarschuwing).
+- **Alle richtingen**: de analyse "met alles aan" (`volleToestand`, voor het schema en de controles)
+  laat elke uitgang van een motordriver tegelijk bron én put zijn. Het schema toont dan beide banen
+  door de motor (1Y → motor → 2Y en 2Y → motor → 1Y); bij "Code" loopt steeds één ervan.
+  "Aan" (`aanPinnen`) zet de tweede ingang van elk paar (2A, 4A) uit, zodat de motor één kant op draait.
+- **Motor, pomp, servo** zijn modules naast het bord, net als het LCD. Nieuw is pinsoort `klem`: een
+  lipje van een motor, zonder plus of min. Een motor is een brug die beide kanten op mag (`draait`);
+  stroom van `naar` naar `van` is linksom (`draairichting`). De propeller en de waterstraal volgen de
+  richting en de duty. De servo krijgt zijn stand uit het gedrag (`ModuleBeeld.hoek`, 0–180°).
+- Een module zit standaard rechts naast het bord, ook als hij met draden aan het breadboard hangt.
+  Het overzicht in 3D wordt dan breder, zodat de motor in beeld blijft.

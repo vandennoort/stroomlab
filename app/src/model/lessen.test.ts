@@ -4,7 +4,10 @@ import { schuifregister } from '../taal/nl/lessen/2.4-schuifregister'
 import { drukknop } from '../taal/nl/lessen/5.1-drukknop'
 import { piep } from '../taal/nl/lessen/3.1-piep'
 import { melodie } from '../taal/nl/lessen/3.2-melodie'
-import { rekenPad } from './elektriciteit'
+import { ventilator } from '../taal/nl/lessen/4.1-ventilator'
+import { servo } from '../taal/nl/lessen/4.3-servo'
+import type { Esp32Pin } from '../hardware/esp32'
+import { draairichting, helderheden, rekenPad } from './elektriciteit'
 import { analyseer, legeToestand, type Toestand } from './netten'
 import { maakSchema } from './schema'
 import { leesIngang, toestandVoor } from './simulatie'
@@ -103,5 +106,64 @@ describe('les 3.1 — Piep! (transistor als schakelaar)', () => {
     const tonen = [0, 2, 4, 6, 8, 10, 12].map((stap) => toestandVoor(melodie, 'code', stap, new Set()).toon)
     expect(tonen).toEqual([262, 294, 330, 349, 392, 440, 494])
     expect(toestandVoor(melodie, 'code', 1, new Set()).toon).toBeNull()
+  })
+})
+
+describe('les 4.1 — Kleine ventilator (L293D)', () => {
+  const motorPad = (hoog: Esp32Pin[], les: Les = ventilator) => analyseer(les, legeToestand({ hoog: new Set(hoog) })).stroompaden
+  const draaiing = (hoog: Esp32Pin[]) => draairichting(helderheden(motorPad(hoog)), 'm1')
+
+  it('IO13 hoog, IO14 laag: stroom van 1Y door de motor naar 2Y, rechtsom', () => {
+    const paden = motorPad(['IO13'])
+    expect(paden.map((p) => p.sleutel)).toEqual(['ic1.1Y'])
+    expect(paden[0].eind?.uitgang).toBe('2Y')
+    expect(draaiing(['IO13'])).toBe(1)
+  })
+
+  it('andersom: van 2Y naar 1Y, linksom', () => {
+    expect(motorPad(['IO14']).map((p) => p.sleutel)).toEqual(['ic1.2Y'])
+    expect(draaiing(['IO14'])).toBe(-1)
+  })
+
+  it('allebei laag of allebei hoog: de motor staat stil', () => {
+    expect(motorPad([])).toEqual([])
+    expect(motorPad(['IO13', 'IO14'])).toEqual([])
+  })
+
+  it('zonder EN12 aan 5 V staan de uitgangen uit', () => {
+    const zonderEn: Les = { ...ventilator, onderdelen: ventilator.onderdelen.filter((o) => o.id !== 'd3') }
+    expect(motorPad(['IO13'], zonderEn)).toEqual([])
+    expect(analyseer(zonderEn).controles.some((c) => c.niveau === 'fout' && c.bericht.includes('EN12'))).toBe(true)
+  })
+
+  it('de motor krijgt 5 V uit de chip', () => {
+    expect(rekenPad(motorPad(['IO13'])[0]).piek).toBeCloseTo((5 / 30) * 1000)
+  })
+
+  it('het schema laat beide richtingen zien; "Aan" draait één kant op', () => {
+    const schema = maakSchema(analyseer(ventilator))
+    expect(schema.banen.map((b) => `${b.label}→${b.eind}`).sort()).toEqual(['1Y→2Y', '2Y→1Y'])
+    expect([...toestandVoor(ventilator, 'aan', 0, new Set()).hoog]).toEqual(['IO13'])
+  })
+
+  it('de code: rechtsom, linksom, stil', () => {
+    const stand = (stap: number) => draairichting(helderheden(analyseer(ventilator, toestandVoor(ventilator, 'code', stap, new Set())).stroompaden), 'm1')
+    expect([0, 1, 2].map(stand)).toEqual([1, -1, 0])
+  })
+})
+
+describe('les 4.3 — Zwaaiende servo', () => {
+  it('de arm zwaait van 0 naar 180 graden en terug', () => {
+    const hoek = (stap: number) => toestandVoor(servo, 'code', stap, new Set()).beeld.get('s1')?.hoek
+    expect(hoek(0)).toBe(0)
+    expect(hoek(15)).toBe(90)
+    expect(hoek(30)).toBe(180)
+    expect(hoek(59)).toBe(6)
+  })
+
+  it('de servo krijgt stroom uit 5 V; het signaal op IO25 is een puls van 1,5 ms bij 90°', () => {
+    const t = toestandVoor(servo, 'code', 15, new Set())
+    expect(t.pwm.get('IO25')).toBeCloseTo(1.5 / 20)
+    expect(analyseer(servo, t).stroompaden.map((p) => p.sleutel)).toEqual(['5V'])
   })
 })

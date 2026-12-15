@@ -40,7 +40,7 @@ function kleurVan(o: Onderdeel) {
   if (o.type === 'draad') return DRAAD_KLEUR[o.kleur]
   if (o.type === 'led') return LED_KLEUR_HEX[o.kleur]
   if (o.type === 'rgb-led') return 'conic-gradient(#ff3b3b, #2fd27a, #3d8bff, #ff3b3b)'
-  if (o.type === 'module') return o.model === 'lcd1602' ? '#9fd13a' : '#f1f0ea'
+  if (o.type === 'module') return ({ lcd1602: '#9fd13a', ws2812: '#f1f0ea', motor: '#b9bec6', pomp: '#5b5e66', servo: '#2f74e6' } as const)[o.model]
   return o.type === 'weerstand' ? '#9fc2e8' : '#5b5e66'
 }
 

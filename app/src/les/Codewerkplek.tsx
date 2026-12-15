@@ -1,6 +1,6 @@
 /**
  * De code-werkplek: één component voor alles rond de code.
- *   boven  een vaste balk: Boek | Jouw versie, "Hoe werkt het?", status en Run/Stop
+ *   boven  een vaste balk: Boek | Jouw versie, "Hoe werkt het?", "Werkt het niet?", status en Run/Stop
  *   midden de code (boek: lezen met uitleg per regel; jouw versie: een echte editor)
  *   onder  de uitvoer van de ESP32 (ingeklapt) en het veld voor de AI-assistent
  * Geen scrollen buiten de code zelf.
@@ -8,11 +8,12 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { bordje, useBordje } from '../bordje/bordje'
-import { CodeBeeld, CodeIdeeBlok } from '../les/delen'
-import { CodeEditor } from '../les/CodeEditor'
-import type { LesStaat } from '../les/staat'
+import { CodeBeeld, CodeIdeeBlok } from './delen'
+import { CodeEditor } from './CodeEditor'
+import type { LesStaat } from './staat'
 import { foutRegel, gewijzigdeRegels } from '../model/eigenCode'
 import { pythonGetal } from '../model/speelknoppen'
+import type { Les } from '../model/types'
 import { t } from '../taal'
 
 const veer = { type: 'spring', stiffness: 420, damping: 34 } as const
@@ -22,7 +23,10 @@ export function Codewerkplek({ staat, verdieping }: { staat: LesStaat; verdiepin
   const { les, basis } = staat
   const eigen = staat.versie === 'eigen' && staat.eigen !== null
   const eigenCode = staat.eigen ?? ''
-  const [ideeOpen, setIdeeOpen] = useState(false)
+  // Eén lade tegelijk boven de code: het idee erachter, of hulp als het niet werkt.
+  const [lade, setLade] = useState<'idee' | 'hulp' | null>(null)
+  const ideeOpen = lade === 'idee'
+  const hulpOpen = lade === 'hulp'
   const [ideeStap, setIdeeStap] = useState<number | null>(null)
   const gewijzigd = useMemo(() => (staat.eigen !== null ? gewijzigdeRegels(basis.code.bron, staat.eigen) : new Set<number>()), [basis.code.bron, staat.eigen])
 
@@ -63,11 +67,14 @@ export function Codewerkplek({ staat, verdieping }: { staat: LesStaat; verdiepin
           onKies={(v) => staat.zetVersie(v as 'boek' | 'eigen')}
         />
         {!eigen && les.code.idee && (
-          <motion.button className={`cw-knop-licht${ideeOpen ? ' aan' : ''}`} whileTap={{ scale: 0.95 }} onClick={() => setIdeeOpen((o) => !o)} aria-expanded={ideeOpen} title={t.code.hoeWerktHet}>
+          <motion.button className={`cw-knop-licht${ideeOpen ? ' aan' : ''}`} whileTap={{ scale: 0.95 }} onClick={() => setLade(ideeOpen ? null : 'idee')} aria-expanded={ideeOpen} title={t.code.hoeWerktHet}>
             <span className="cw-i" aria-hidden>i</span> <span className="cw-lang">{t.code.hoeWerktHet}</span>
           </motion.button>
         )}
         {eigen && <TerugNaarBoek aangepast={gewijzigd.size > 0} onTerug={staat.naarBoek} />}
+        <motion.button className={`cw-knop-licht${hulpOpen ? ' aan' : ''}`} whileTap={{ scale: 0.95 }} onClick={() => setLade(hulpOpen ? null : 'hulp')} aria-expanded={hulpOpen} aria-label={t.code.werktHetNiet} title={t.code.werktHetNiet}>
+          <span className="cw-i cw-i--hulp" aria-hidden>?</span> <span className="cw-lang">{t.code.werktHetNiet}</span>
+        </motion.button>
         <span className="cw-ruimte" />
         <RunKnoppen code={staat.actieveCode} />
       </div>
@@ -78,6 +85,14 @@ export function Codewerkplek({ staat, verdieping }: { staat: LesStaat; verdiepin
             <div className="cw-idee-binnen">
               <CodeIdeeBlok les={les} verdieping={verdieping} gekozen={ideeStap} onKies={setIdeeStap} />
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence initial={false}>
+        {hulpOpen && (
+          <motion.div className="cw-idee" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={zacht}>
+            <div className="cw-idee-binnen"><Hulp les={les} verdieping={verdieping} /></div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -127,6 +142,39 @@ export function Codewerkplek({ staat, verdieping }: { staat: LesStaat; verdiepin
   )
 }
 
+/** Als het niet werkt: hoe het hoort, wat je kunt nakijken, en de weg via Thonny. */
+function Hulp({ les, verdieping }: { les: Les; verdieping: boolean }) {
+  const b = useBordje()
+  const verbonden = b.status !== 'niet-ondersteund' && b.status !== 'los' && b.status !== 'verbinden'
+  return (
+    <div className="cw-hulp">
+      <p><b>{t.code.zoHoortHet}</b> {verdieping && les.verwachting.verdieping ? les.verwachting.verdieping : les.verwachting.simpel}</p>
+      {les.probleemoplossing.map((p) => (
+        <div key={p.symptoom}>
+          <h3>{p.symptoom}</h3>
+          <ul>{p.controleer.map((c) => <li key={c}>{c}</li>)}</ul>
+        </div>
+      ))}
+      {b.status === 'los' && (
+        <div>
+          <h3>{t.werkplek.verbindKop}</h3>
+          <p>{t.esp.verbindUitleg}</p>
+        </div>
+      )}
+      <div>
+        <h3>{t.werkplek.thonnyKop}</h3>
+        <ol>
+          <li>{t.code.thonny1}</li>
+          <li>{t.code.thonny2}</li>
+          <li>{t.code.thonny3(les.code.bestand)}</li>
+        </ol>
+        {b.status === 'niet-ondersteund' && <p>{t.code.directKanOok}</p>}
+        {verbonden && <p>{t.werkplek.verbreekUitleg} <button className="cw-hulp-knop" onClick={() => void bordje.verbreek()}>{t.esp.verbreek}</button></p>}
+      </div>
+    </div>
+  )
+}
+
 /** Een segment met een glijdend blokje onder de gekozen optie. */
 export function Segment({ waarde, opties, onKies, klein }: {
   waarde: string
@@ -167,7 +215,7 @@ export function RunKnoppen({ code }: { code: string }) {
       </AnimatePresence>
       {los ? (
         <motion.button layout className="cw-hoofdknop" whileTap={{ scale: 0.95 }} onClick={() => void bordje.verbind()} disabled={b.status === 'verbinden'}>
-          <UsbIcoon /> {t.esp.verbind}
+          <UsbIcoon /> <span>{t.esp.verbind} <span className="cw-lang">{t.esp.esp32}</span></span>
         </motion.button>
       ) : (
         <>
@@ -193,6 +241,14 @@ export function RunKnoppen({ code }: { code: string }) {
           </motion.button>
         </>
       )}
+      <AnimatePresence>
+        {b.melding && (
+          <motion.div className="cw-melding" role="alert" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={veer}>
+            <span>{b.melding}</span>
+            <button onClick={bordje.sluitMelding} aria-label={t.werkplek.meldingSluiten}>×</button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
@@ -254,12 +310,14 @@ function AiVeld() {
     return () => clearTimeout(timer)
   }, [melding])
   return (
-    <form className="cw-ai" onSubmit={(e) => { e.preventDefault(); if (tekst.trim()) setMelding(true) }}>
-      <span className="cw-ai-vonk" aria-hidden>✦</span>
-      <input value={tekst} onChange={(e) => setTekst(e.target.value)} placeholder={t.werkplek.aiPlaceholder} aria-label={t.werkplek.aiLabel} />
-      <motion.button type="submit" className="cw-ai-stuur" disabled={!tekst.trim()} whileTap={{ scale: 0.9 }} aria-label={t.werkplek.versturen}>
-        <svg viewBox="0 0 24 24" aria-hidden><path d="M5 12h13M13 6l6 6-6 6" /></svg>
-      </motion.button>
+    <div className="cw-ai-vak">
+      <form className="cw-ai" onSubmit={(e) => { e.preventDefault(); if (tekst.trim()) setMelding(true) }}>
+        <span className="cw-ai-vonk" aria-hidden>✦</span>
+        <input value={tekst} onChange={(e) => setTekst(e.target.value)} placeholder={t.werkplek.aiPlaceholder} aria-label={t.werkplek.aiLabel} />
+        <motion.button type="submit" className="cw-ai-stuur" disabled={!tekst.trim()} whileTap={{ scale: 0.9 }} aria-label={t.werkplek.versturen}>
+          <svg viewBox="0 0 24 24" aria-hidden><path d="M5 12h13M13 6l6 6-6 6" /></svg>
+        </motion.button>
+      </form>
       <AnimatePresence>
         {melding && (
           <motion.span className="cw-ai-melding" initial={{ opacity: 0, y: 10, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6 }} transition={veer}>
@@ -267,7 +325,7 @@ function AiVeld() {
           </motion.span>
         )}
       </AnimatePresence>
-    </form>
+    </div>
   )
 }
 

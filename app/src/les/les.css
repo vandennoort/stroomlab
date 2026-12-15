@@ -1,4 +1,4 @@
-/* ── Lesdelen: gedeeld door Werkbank en Route ───────────────────────────────── */
+/* ── Lesdelen: de panelen naast de bouwtafel ───────────────────────────────── */
 .knop-hoofd, .knop-rand, .knop-tekst {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 48px; padding: 0 20px; border-radius: 14px; cursor: pointer;
@@ -17,14 +17,10 @@
 .ld-titel { font-size: clamp(26px, 3.2vw, 36px); line-height: 1.12; font-weight: 700; letter-spacing: -0.02em; margin-top: -8px; }
 .ld-lead { margin: 0; font-size: 18px; line-height: 1.55; color: var(--tekst-2); max-width: 46em; }
 .ld-kop { font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tekst-3); margin: 0 0 10px; }
-.ld-klein { margin: 0; font-size: 14.5px; color: var(--tekst-2); }
 .ld-verdieping { display: block; margin-top: 8px; padding: 10px 12px; border-left: 2px solid var(--accent); background: var(--vlak-2); border-radius: 0 10px 10px 0; font-size: 0.92em; color: var(--tekst-2); }
 .ld-blok { background: var(--vlak); border: 1px solid var(--rand); border-radius: 18px; padding: 18px 20px; }
 .ld-blok p { margin: 0; }
-.ld-kop-rij { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.ld-kop-rij .ld-kop { margin: 0; }
 .ld-actie { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; padding-top: 4px; }
-.ld-actie--twee { justify-content: space-between; }
 .ld-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; background: color-mix(in oklab, var(--ok) 14%, transparent); color: var(--ok); vertical-align: 2px; }
 
 /* Missie */
@@ -36,32 +32,36 @@
 
 /* Onderdelen */
 .ld-onderdelen-raster { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: start; }
-.ld-kit { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ld-kit { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .ld-kit-regel {
-  width: 100%; min-height: 56px; display: grid; grid-template-columns: 30px 38px 1fr; align-items: center; gap: 8px;
-  padding: 8px 14px; border-radius: 14px; border: 1px solid var(--rand); background: var(--vlak); text-align: left; cursor: pointer;
+  width: 100%; min-height: 56px; display: grid; grid-template-columns: auto auto minmax(0, 1fr) 28px; align-items: center; gap: 12px;
+  padding: 7px 14px 7px 7px; border-radius: 14px; border: 1px solid var(--rand); background: var(--vlak); text-align: left; cursor: pointer;
   transition: background 0.2s, border-color 0.2s; -webkit-tap-highlight-color: transparent;
 }
 .ld-kit-regel.is-klaar { background: color-mix(in oklab, var(--ok) 8%, var(--vlak)); border-color: color-mix(in oklab, var(--ok) 40%, var(--rand)); }
-.ld-vink { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--rand); display: grid; place-items: center; font-weight: 700; color: #fff; transition: background 0.2s var(--zacht), border-color 0.2s; }
-.is-klaar .ld-vink { background: var(--ok); border-color: var(--ok); animation: plaatsen 0.35s var(--veer) both; }
+.ld-vink { position: relative; width: 26px; height: 26px; border-radius: 9px; border: 2px solid var(--rand); transition: border-color 0.2s; }
+.is-klaar .ld-vink { border-color: var(--ok); }
+.ld-vink-vol { position: absolute; inset: -2px; border-radius: 9px; background: var(--ok); display: grid; place-items: center; }
+.ld-vink-vol svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ld-kit-beeld { display: block; }
+.ld-plaatje { display: grid; place-items: center; width: 60px; height: 45px; border-radius: 9px; background: #eceae4; flex: none; }
+.ld-plaatje svg { width: 88%; height: 88%; display: block; }
+.ld-plaatje--groot { width: 92px; height: 70px; border-radius: 12px; }
+.ld-kit-vak { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.ld-teller { display: grid; gap: 9px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--rand); background: var(--vlak); }
+.ld-teller p { margin: 0; font-size: 14px; font-weight: 600; color: var(--tekst-2); }
+.ld-teller.is-alles p { color: var(--ok); }
+.ld-teller-baan { display: block; height: 6px; border-radius: 99px; background: var(--vlak-2); overflow: hidden; }
+.ld-teller-baan span { display: block; height: 100%; border-radius: 99px; background: var(--ok); transform-origin: left; }
 .ld-kit-aantal { font: 600 15px 'JetBrains Mono', monospace; color: var(--tekst-3); }
 .ld-kit-naam { font-weight: 550; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ld-draadkleuren { display: inline-flex; gap: 4px; }
 .ld-draadkleuren i { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2); }
 .ld-kaartjes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.ld-kaartje { width: 100%; text-align: left; display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--rand); background: var(--vlak-2); cursor: pointer; }
-.ld-kaartje span { color: var(--tekst-2); font-size: 14.5px; }
-.ld-kaartje .ld-kaartje-open { color: var(--accent); font-weight: 600; font-size: 13.5px; }
-.ld-klaar-teller { margin: 0; font-size: 14px; color: var(--tekst-3); }
-
-/* Schema */
-.ld-stroomkeuze button { min-height: 40px; padding: 0 14px; }
-.ld-schema { display: grid; gap: 10px; }
-.ld-schema-doek { background: var(--vlak); border: 1px solid var(--rand); border-radius: 18px; padding: 12px; overflow: auto; }
-.ld-schema-doek .schema { width: 100%; height: auto; display: block; max-height: 62vh; }
-.ld-schema .schema-uitleg { margin: 0; }
-.ld-schema-af { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--vlak-2); border: 1px dashed var(--rand); font-size: 14.5px; color: var(--tekst-2); }
+.ld-kaartje { width: 100%; text-align: left; display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 14px; border: 1px solid var(--rand); background: var(--vlak-2); cursor: pointer; }
+.ld-kaartje-tekst { display: grid; gap: 3px; min-width: 0; }
+.ld-kaartje-tekst > span { color: var(--tekst-2); font-size: 14.5px; }
+.ld-kaartje-tekst > .ld-kaartje-open { color: var(--accent); font-weight: 600; font-size: 13.5px; }
 
 /* Code */
 .ld-code { background: #15171b; color: #e7e9ee; border-radius: 18px; overflow: hidden; border: 1px solid #262a31; }
@@ -90,13 +90,6 @@
 .py-sw { color: #c792ea; }
 .py-speel { background: color-mix(in oklab, var(--stroom) 30%, transparent); color: #ffd58a; border-radius: 5px; padding: 0 3px; box-shadow: 0 0 0 1px color-mix(in oklab, var(--stroom) 60%, transparent); }
 
-.ld-speel { display: grid; gap: 10px; }
-.ld-schuif { display: grid; grid-template-columns: 1fr 64px; grid-template-rows: auto auto; gap: 4px 12px; align-items: center; }
-.ld-schuif-label { grid-column: 1 / -1; font-weight: 550; font-size: 15px; }
-.ld-schuif-label small { color: var(--tekst-3); font-weight: 500; margin-left: 6px; }
-.ld-schuif input { width: 100%; height: 32px; accent-color: var(--stroom); }
-.ld-schuif output { font: 600 15px 'JetBrains Mono', monospace; text-align: right; color: var(--let-op); }
-
 /* Eerst het idee: de code in gewone taal */
 .ld-idee { display: grid; gap: 12px; background: color-mix(in oklab, var(--accent) 6%, var(--vlak)); border-color: color-mix(in oklab, var(--accent) 22%, var(--rand)); }
 .ld-idee .ld-kop { margin: 0; color: var(--accent); }
@@ -117,35 +110,13 @@
 .ld-idee-vraag { border-top: 1px solid var(--rand); padding-top: 10px; }
 .ld-idee-vraag summary { cursor: pointer; font-weight: 600; min-height: 40px; display: flex; align-items: center; color: var(--tekst); }
 .ld-idee-vraag p { margin: 6px 0 4px; line-height: 1.55; color: var(--tekst-2); }
-.ld-kop--code { margin: 4px 0 -6px; }
 .ld-regel.is-idee button { background: color-mix(in oklab, var(--stroom) 14%, #15171b); border-left-color: var(--stroom); }
 
-.ld-bordje { display: grid; gap: 12px; }
-.ld-stappenlijst { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
-.ld-stappenlijst code { background: var(--vlak-2); padding: 1px 6px; border-radius: 6px; font-size: 13.5px; }
-.ld-hulp summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 36px; display: flex; align-items: center; }
-.ld-hulp div { margin-top: 8px; font-size: 14.5px; }
-.ld-hulp ul { margin: 4px 0 0; padding-left: 20px; color: var(--tekst-2); }
-
-.ld-codedeel { grid-template-columns: minmax(0, 1fr); }
-.ld-codedeel-hoofd, .ld-codedeel-zij { display: grid; gap: 16px; align-content: start; }
-.ld-codedeel-hoofd .ld-titel { margin-top: -10px; }
-
-/* Verder */
-.ld-uitdagingen { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.ld-uitdagingen li { display: grid; grid-template-columns: 40px 1fr auto; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 16px; background: var(--vlak); border: 1px solid var(--rand); }
-.ld-uitdagingen li.is-gedaan { border-color: color-mix(in oklab, var(--ok) 40%, var(--rand)); }
-.ld-uitdagingen h2 { font-size: 17px; }
-.ld-uitdagingen p { margin: 2px 0 0; color: var(--tekst-2); }
-.ld-uitdaging-nr { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; background: var(--accent-zacht); color: var(--accent); }
-.is-gedaan .ld-uitdaging-nr { background: var(--ok); color: #fff; }
-
-/* Compact: als paneel naast de bouwtafel */
-.ld--compact { gap: 14px; font-size: 15.5px; }
-.ld--compact .ld-titel { font-size: 24px; }
-.ld--compact .ld-lead { font-size: 16px; }
-.ld--compact .ld-missie-raster, .ld--compact .ld-onderdelen-raster { grid-template-columns: minmax(0, 1fr); }
-.ld--compact .ld-schema-doek .schema { max-height: none; }
+/* Als paneel naast de bouwtafel */
+.lp .ld { gap: 14px; font-size: 15.5px; }
+.lp .ld-titel { font-size: 24px; }
+.lp .ld-lead { font-size: 16px; }
+.lp .ld-missie-raster, .lp .ld-onderdelen-raster { grid-template-columns: minmax(0, 1fr); }
 
 .deel-icoon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
@@ -155,51 +126,7 @@
   .ld-lead { font-size: 16.5px; }
 }
 
-/* Op je ESP32 (Web Serial) */
-.ld-esp { display: grid; gap: 12px; }
-.ld-esp-status { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; color: var(--tekst-3); }
-.ld-esp-status i { width: 9px; height: 9px; border-radius: 50%; background: var(--rand); }
-.ld-esp--verbonden .ld-esp-status, .ld-esp--bezig .ld-esp-status { color: var(--accent); }
-.ld-esp--verbonden .ld-esp-status i, .ld-esp--bezig .ld-esp-status i { background: var(--accent); }
-.ld-esp--draait .ld-esp-status { color: var(--ok); }
-.ld-esp--draait .ld-esp-status i { background: var(--ok); box-shadow: 0 0 0 4px color-mix(in oklab, var(--ok) 25%, transparent); animation: esp-puls 1.6s ease-in-out infinite; }
-@keyframes esp-puls { 50% { box-shadow: 0 0 0 7px color-mix(in oklab, var(--ok) 8%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .ld-esp--draait .ld-esp-status i { animation: none; } }
-.ld-esp-knoppen { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ld-esp-ruimte { flex: 1; }
-.ld-esp-stop { color: var(--fout); }
-.ld-esp-meteen { display: flex; gap: 10px; align-items: center; font-size: 14.5px; color: var(--tekst-2); min-height: 40px; cursor: pointer; }
-.ld-esp-meteen input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
-.ld-esp-console { border-radius: 14px; overflow: hidden; background: #15171b; border: 1px solid #262a31; }
-.ld-esp-console.is-fout { border-color: color-mix(in oklab, #ff8a80 45%, #262a31); }
-.ld-esp-console summary {
-  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; cursor: pointer; list-style: none;
-  font-size: 13.5px; font-weight: 600; color: #cfd3da; -webkit-tap-highlight-color: transparent;
-}
-.ld-esp-console summary::-webkit-details-marker { display: none; }
-.ld-esp-console summary:hover { background: #1c1f25; }
-.ld-esp-console-pijl { color: #9aa0ab; font-size: 18px; line-height: 1; transition: transform 0.2s var(--zacht); }
-.ld-esp-console[open] .ld-esp-console-pijl { transform: rotate(90deg); }
-.ld-esp-console-laatste { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 12.5px 'JetBrains Mono', ui-monospace, monospace; color: #9aa0ab; }
-.ld-esp-console-nieuw { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
-.ld-esp-console[open] summary { border-bottom: 1px solid #262a31; }
-.ld-esp-console-kop { display: flex; justify-content: space-between; align-items: center; padding: 4px 14px; font-size: 12.5px; color: #9aa0ab; min-height: 32px; }
-.ld-esp-console-kop button { border: 0; background: transparent; color: #9aa0ab; cursor: pointer; font: inherit; padding: 4px 6px; }
-.ld-esp-console pre { margin: 0; padding: 10px 14px; height: 168px; overflow: auto; font: 13.5px/1.5 'JetBrains Mono', ui-monospace, monospace; color: #e7e9ee; white-space: pre-wrap; word-break: break-word; }
-.ld-esp-console .leeg { color: #6b7280; font-style: italic; }
-.ld-esp-console .u-info { color: #7fd3c3; }
-.ld-esp-console .u-fout { color: #ff8a80; }
-.ld-esp-melding { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in oklab, var(--fout) 10%, var(--vlak)); color: var(--fout); font-size: 14.5px; }
-
-/* Code-lab: uit het boek of jouw versie */
-.ld-versie { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ld-versie .segment button { position: relative; }
-.ld-versie-stip { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--stroom); margin-left: 7px; vertical-align: 2px; }
-.ld-versie-actie { min-height: 40px; }
-.ld-versie-zeker { color: var(--fout); border-color: color-mix(in oklab, var(--fout) 45%, var(--rand)); }
-.ld-code--eigen { border-color: color-mix(in oklab, var(--stroom) 40%, #262a31); }
+/* Editor voor jouw versie */
 .ld-editor .cm-editor { max-height: 60vh; }
 .ld-editor .cm-regel-anders { background: color-mix(in oklab, var(--stroom) 10%, transparent); box-shadow: inset 3px 0 0 var(--stroom); }
 .ld-editor .cm-regel-fout { background: color-mix(in oklab, #ff8a80 16%, transparent); box-shadow: inset 3px 0 0 #ff8a80; }
-.ld-eigen-fout { margin: 0; padding: 10px 14px; border-radius: 12px; background: color-mix(in oklab, var(--fout) 10%, var(--vlak)); color: var(--fout); font-size: 15px; }
-.ld-eigen-noot { margin: -4px 2px 0; }

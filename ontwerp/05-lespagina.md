@@ -1,6 +1,35 @@
 # Ontwerpronde 5: Lespagina en lessenoverzicht
 
-*Concept v0.1 · 8 december 2026 · twee varianten om naast elkaar te beoordelen*
+*v0.2 · 15 december 2026 · de lijn voor elke les staat hieronder; de rest van dit document is de weg ernaartoe*
+
+## De lijn voor elke les
+
+Elke les, ook elke nieuwe, heeft dezelfde vier stappen in dezelfde volgorde:
+
+| Stap | Vraag | Wat je ziet | Komt uit het bouwbestand |
+|---|---|---|---|
+| **1. Missie** | Wat ga je maken? | Doel, leerdoelen, hoe het straks werkt | `missie`, `leerdoelen`, `verwachting` |
+| **2. Onderdelen** | Wat heb je nodig? | Afvinklijst met plaatjes, meer informatie als overlay | berekend uit `onderdelen` |
+| **3. Bouwen** | Waar zit alles? | De tafel, met twee weergaven: **3D** en **Technische tekening** | `onderdelen`, `bouwstappen` |
+| **4. Code** | Wat doet het? | Uit het boek, Jouw versie, hulp, en straks de AI-assistent | `code`, `gedrag`, `probleemoplossing`, `uitdagingen` |
+
+Regels die daarbij horen:
+
+1. **Na het bouwen ga je naar de code.** Er komt geen stap tussen.
+2. **Een stap is iets wat je dóet.** Een andere kijk op hetzelfde is een *weergave* binnen een stap
+   (de technische tekening bij Bouwen). Uitleg of hulp is een *lade* of *overlay* ("Hoe werkt het?",
+   "Werkt het niet?", een onderdeelkaart). Geen van beide krijgt een eigen plek in de navigatie.
+3. **Zelf uitproberen is Jouw versie.** Uitdagingen blijven in het bouwbestand staan, maar krijgen
+   geen pagina. Ze zijn bedoeld als suggesties bij de AI-assistent: schrijf ze dus als iets wat je
+   met de code of de schakeling van deze les kunt doen.
+4. **Een les levert inhoud, geen indeling.** Wie een les toevoegt, vult het bouwbestand
+   ([ronde 1](01-bouwbestand.md)); de app maakt er de vier stappen van. Heeft een les iets nodig wat
+   hier niet in past, dan passen we eerst deze lijn aan, voor alle lessen.
+
+**Vervallen op 15 december 2026:** de stappen *Snappen* (is nu de weergave Technische tekening) en
+*Verder* (zat al in Jouw versie), en de oude pagina Werkbank. Oude adressen komen goed uit:
+`…/snappen` opent Bouwen, `…/verder` opent Code. Waar hieronder nog zes delen of de Werkbank staan,
+is dat de geschiedenis.
 
 ## Doel
 
@@ -42,7 +71,7 @@ voelen.
 
 ## Gedeeld door beide varianten
 
-- **Zes delen**: Missie · Onderdelen · Bouwen · Snappen · Code · Verder.
+- **Zes delen**: Missie · Onderdelen · Bouwen · Snappen · Code · Verder. *(Nu vier, zie boven.)*
 - **Eén staat per les.** Stroom aan/uit/zoals de code, ingedrukte knoppen en de speelknoppen zijn
   gedeeld. Zet je in de code de knippertijd op 0,2 s, dan knippert de LED op de tafel en in het
   schema ook zo snel.
@@ -68,6 +97,5 @@ voelen.
 **Nog niet / bekende zwakke plekken**
 - A staand: met open onderblad blijft weinig tafel over; de camera past zich nog niet aan het kleinere vak aan.
 - Bij lange code (2.4) zit "Zet hem op je ESP32" ver naar beneden in het paneel.
-- Het schema laat de complete kring zien ("Kring gesloten"), ook als het bord nog niet af is; de tafel zegt dan "Kring nog open".
 - Lessenoverzicht: rustige lijst per hoofdstuk; een wereldkaart kan later.
 - Bouwen heeft geen aparte check-stap meer: na "Zit erin" ga je meteen door.

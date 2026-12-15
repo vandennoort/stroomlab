@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef } from 'react'
 import { KAARTEN, gebruiktIn } from './kaarten'
-import { Lespagina } from './les/Lespagina'
 import { LESSEN } from './lessen'
 import { ga, pad, useRoute, type Route } from './route'
 import { t } from './taal'
@@ -10,7 +9,7 @@ import { Kaart } from './weergave/Kaart'
 import { Lessenoverzicht } from './weergave/Lessenoverzicht'
 import { Verzameling } from './weergave/Verzameling'
 
-const Proto = lazy(() => import('./proto/Proto'))
+const Lespagina = lazy(() => import('./les/Lespagina').then((m) => ({ default: m.Lespagina })))
 
 export default function App() {
   const route = useRoute()
@@ -30,16 +29,10 @@ export default function App() {
     if (kaartSleutel) wijzig((v) => (v.begrepen.includes(kaartSleutel) ? v : { ...v, begrepen: [...v.begrepen, kaartSleutel] }))
   }, [kaartSleutel, wijzig])
 
-  // Prototypes van de lespagina (ontwerpronde 8).
-  if (route.naam === 'proto') {
-    const les = LESSEN.find((l) => l.id === route.id) ?? LESSEN.find((l) => l.id === '2.4-schuifregister') ?? LESSEN[0]
-    return <Suspense fallback={null}><Proto key={les.id} variant={route.variant} les={les} /></Suspense>
-  }
-
   // De les vult het hele scherm: eigen kopbalk, geen app-balk.
   if (route.naam === 'les') {
     const les = LESSEN.find((l) => l.id === route.id)
-    if (les) return <Lespagina key={les.id} les={les} deel={route.deel} voortgang={voortgang} wijzig={wijzig} />
+    if (les) return <Suspense fallback={null}><Lespagina key={les.id} les={les} deel={route.deel} voortgang={voortgang} wijzig={wijzig} /></Suspense>
   }
 
   const terugNaarLes = vorige.current?.naam === 'les' ? vorige.current : null

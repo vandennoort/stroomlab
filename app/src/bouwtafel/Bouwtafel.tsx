@@ -13,6 +13,7 @@ import * as geluid from './geluid'
 import { gatenInStrip, omschrijf, puntKort, puntNaam, steekplan } from './instructies'
 import { stroomLijnen } from './stroomlijnen'
 import { Tafel, type Aanzicht } from './tafel'
+import { TechnischeTekening } from './TechnischeTekening'
 import './bouwtafel.css'
 
 /**
@@ -30,10 +31,12 @@ function geplaatstTot(les: Les, stap: number, ookHuidige: boolean) {
   return new Set(les.bouwstappen.slice(0, n).flatMap((s) => s.plaats))
 }
 
-export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, naKlaar }: {
+export default function Bouwtafel({ staat, verdieping, mini = false, onVerdieping, onGebouwd, naKlaar }: {
   /** Gedeelde staat van de les (stroom, knoppen, bouwstap), zodat schema en code meedoen. */
   staat: LesStaat
   verdieping: boolean
+  /** Klein in beeld naast de code: alleen het 3D-beeld, zonder bediening. */
+  mini?: boolean
   /** Zonder: geen eigen Verdieping-knop (de lespagina heeft er een). */
   onVerdieping?(aan: boolean): void
   onGebouwd(lesId: string): void
@@ -48,6 +51,9 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
   const aantal = les.bouwstappen.length
   const [melding, setMelding] = useState<string | null>(null)
   const [rontgen, setRontgen] = useState(false)
+  /** De andere kijk op hetzelfde bouwwerk: de technische tekening in plaats van 3D. */
+  const [tekening, setTekening] = useState(false)
+  const toonTekening = tekening && !mini
   const [geluidAan, setGeluidAan] = useState(true)
   const [wijzer, setWijzer] = useState<Wijzer | null>(null)
   const [hoverGloed, setHoverGloed] = useState<Gloed[]>([])
@@ -106,6 +112,8 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { tafelRef.current?.rontgen(rontgen) }, [rontgen])
+  useEffect(() => { if (tafelRef.current) tafelRef.current.bedekt = toonTekening }, [toonTekening])
+  useEffect(() => { if (tafelRef.current) tafelRef.current.rustig = staat.schrijft }, [staat.schrijft])
   useEffect(() => { geluid.geluidAan(geluidAan) }, [geluidAan])
 
   // Stroom: deeltjes langs de echte draden, LEDs naar hun helderheid.
@@ -256,11 +264,13 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
 
   useEffect(() => { handlers.current = { wijs, druk: staat.druk } })
 
-  // Toetsenbord: Enter/→ = verder, ← = terug, r = röntgen, h = hele bord.
+  // Toetsenbord: Enter/→ = verder, ← = terug, r = röntgen, h = hele bord, t = technische tekening.
   useEffect(() => {
     const op = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, select, textarea, button')) return
-      if (e.key === 'h') { wisselVooruitblik(); return }
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === 't') { setTekening((x) => !x); return }
+      if (e.key === 'h' && !toonTekening) { wisselVooruitblik(); return }
       if (vooruitblik) {
         if (e.key === 'Escape' || e.key === 'Enter' || e.key === 'ArrowLeft') { e.preventDefault(); wisselVooruitblik() }
         return
@@ -273,7 +283,7 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
     }
     addEventListener('keydown', op)
     return () => removeEventListener('keydown', op)
-  }, [fase, klaar, stap, zitErin, naarStap, vooruitblik, wisselVooruitblik])
+  }, [fase, klaar, stap, zitErin, naarStap, vooruitblik, wisselVooruitblik, toonTekening])
 
   const camera = (a: Aanzicht) => {
     setVolgen(false)
@@ -309,8 +319,10 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
   return (
     // De golf buigt het hele paneel, ook het live 3D-beeld (data-dw-live).
     <DistortionWave ref={golf} className="tafel" type="center" palette="ocean">
-    <div className="tafel-binnen">
+    <div className={`tafel-binnen${toonTekening ? ' tafel-binnen--tekening' : ''}`}>
       <canvas ref={canvasRef} data-dw-live className="tafel-canvas" aria-label={t.bouwtafel.canvas(les.nummer)} />
+
+      {toonTekening && <TechnischeTekening staat={staat} deel={deel} structuur={structuur} actueel={analyse} verdieping={verdieping} />}
 
       <div ref={wijzerRef} className={`tafel-wijzer${wijzer ? ' zichtbaar' : ''}`} aria-hidden>
         {wijzer && (<><strong>{wijzer.titel}</strong>{wijzer.sub && <span>{wijzer.sub}</span>}</>)}
@@ -342,19 +354,23 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
       </div>
 
       <div className="tafel-gereedschap" role="toolbar" aria-label={t.bouwtafel.weergave}>
-        <div className="glas-segment">
-          {(['schuin', 'boven', 'dichtbij'] as const).map((a) => (
-            <button key={a} onClick={() => camera(a)}>{t.bouwtafel.aanzicht[a]}</button>
-          ))}
-        </div>
-        {!klaar && (
+        {!toonTekening && (
+          <div className="glas-segment">
+            {(['schuin', 'boven', 'dichtbij'] as const).map((a) => (
+              <button key={a} onClick={() => camera(a)}>{t.bouwtafel.aanzicht[a]}</button>
+            ))}
+          </div>
+        )}
+        {!klaar && !toonTekening && (
           <button ref={heleBordKnop} className={`glas-knop${vooruitblik ? ' aan' : ''}`} aria-pressed={vooruitblik} onClick={wisselVooruitblik} disabled={fase === 'vallen'} title={t.bouwtafel.heleBordTip}>
             {t.bouwtafel.heleBord}
           </button>
         )}
-        <button className={`glas-knop${rontgen ? ' aan' : ''}`} aria-pressed={rontgen} onClick={() => setRontgen(!rontgen)} title={t.bouwtafel.rontgenTip}>
-          {t.bouwtafel.rontgen}
-        </button>
+        {!toonTekening && (
+          <button className={`glas-knop${rontgen ? ' aan' : ''}`} aria-pressed={rontgen} onClick={() => setRontgen(!rontgen)} title={t.bouwtafel.rontgenTip}>
+            {t.bouwtafel.rontgen}
+          </button>
+        )}
         {onVerdieping && (
           <button className={`glas-knop${verdieping ? ' aan' : ''}`} aria-pressed={verdieping} onClick={() => onVerdieping(!verdieping)}>
             {t.bouwtafel.verdieping}
@@ -363,6 +379,10 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
         <button className={`glas-knop icoon${geluidAan ? ' aan' : ''}`} aria-pressed={geluidAan} onClick={() => setGeluidAan(!geluidAan)} title={t.bouwtafel.geluid}>
           {geluidAan ? '♪' : '–'}<span className="sr-only">{t.bouwtafel.geluid}</span>
         </button>
+        <div className="glas-segment tafel-beeldkeuze" role="radiogroup" aria-label={t.tekening.keuze} title={t.tekening.tip}>
+          <button role="radio" aria-checked={!tekening} className={!tekening ? 'actief' : ''} onClick={() => setTekening(false)}>{t.tekening.drieD}</button>
+          <button role="radio" aria-checked={tekening} className={tekening ? 'actief' : ''} onClick={() => setTekening(true)}>{t.tekening.naam}</button>
+        </div>
       </div>
 
       {/* Onder links: de bouwkaart */}
@@ -433,10 +453,10 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
       {/* Onder rechts: stroom */}
       <div className="tafel-stroom">
         <div className={`kring-pil${kringDicht ? ' dicht' : ''}`}><span className="stip" />{kringDicht ? t.bouwtafel.kringGesloten : t.bouwtafel.kringOpen}</div>
-        <div className="glas-segment" role="radiogroup" aria-label={t.snappen.stroom}>
+        <div className="glas-segment" role="radiogroup" aria-label={t.stroom.naam}>
           {(['uit', 'aan', 'code'] as const).map((m) => (
             <button key={m} role="radio" aria-checked={modus === m} className={modus === m ? 'actief' : ''} onClick={() => staat.zetModus(m)}>
-              {t.snappen.modus[m]}
+              {t.stroom.modus[m]}
             </button>
           ))}
         </div>

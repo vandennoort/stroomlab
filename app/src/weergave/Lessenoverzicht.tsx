@@ -4,7 +4,7 @@
  */
 import { BorderBeam } from 'border-beam'
 import { KIT } from '../kaarten'
-import { DELEN } from '../les/delen'
+import { DELEN, isDeel } from '../les/delen'
 import { HOOFDSTUKKEN, OVERZICHT, type LesKort } from '../lessen/overzicht'
 import { t } from '../taal'
 import type { Voortgang } from '../voortgang'
@@ -17,7 +17,9 @@ function status(l: LesKort, v: Voortgang): 'gebouwd' | 'bezig' | 'open' | 'later
   return 'open'
 }
 
-function DeelStippen({ gezien }: { gezien: string[] }) {
+function DeelStippen({ gezien: bewaard }: { gezien: string[] }) {
+  // In de opslag kunnen nog stappen staan die er niet meer zijn (Snappen, Verder).
+  const gezien = bewaard.filter(isDeel)
   return (
     <span className="ov-stippen" aria-label={t.overzicht.delenBekeken(gezien.length, DELEN.length)}>
       {DELEN.map((d) => <i key={d.id} className={gezien.includes(d.id) ? 'aan' : ''} />)}

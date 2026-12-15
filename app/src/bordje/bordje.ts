@@ -152,6 +152,8 @@ export const bordje = {
   async stop() { await repl?.stop() },
 
   wis() { zet({ uitvoer: [] }) },
+
+  sluitMelding() { zet({ melding: null }) },
 }
 
 if (typeof navigator !== 'undefined' && navigator.serial) {

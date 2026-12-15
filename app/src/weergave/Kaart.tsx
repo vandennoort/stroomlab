@@ -13,7 +13,8 @@ interface Props {
   begrepen: boolean
   onVerdieping: (aan: boolean) => void
   onBegrepen: () => void
-  onTerug: () => void
+  /** Weglaten in een overlay: die heeft een eigen sluitknop. */
+  onTerug?: () => void
   /** Tekst op de terugknop. */
   terugNaar?: string
 }
@@ -26,7 +27,7 @@ export function Kaart({ kaart, lessen, verdieping, begrepen, onVerdieping, onBeg
 
   return (
     <article className="onderdeelkaart">
-      <button className="terug" onClick={onTerug}><span aria-hidden>←</span> {terugNaar}</button>
+      {onTerug && <button className="terug" onClick={onTerug}><span aria-hidden>←</span> {terugNaar}</button>}
 
       <header className="kaart-held">
         <div className="kaart-held-tekst">

@@ -145,6 +145,7 @@ export interface Probleem {
   controleer: string[]
 }
 
+/** Een idee om zelf iets te veranderen. Geen eigen stap in de les: bedoeld als suggestie bij de AI-assistent in Code. */
 export interface Uitdaging {
   titel: string
   opdracht: string
@@ -168,6 +169,14 @@ export type Gedrag =
   /** Een chip krijgt steeds de volgende waarde (bit 0 = Q0). */
   | { soort: 'patroon'; chip: string; waarden: number[]; stapMs: number }
 
+/**
+ * Eén les. De app maakt er altijd dezelfde vier stappen van:
+ *  1. Missie      missie, leerdoelen, verwachting
+ *  2. Onderdelen  volgt uit `onderdelen`
+ *  3. Bouwen      bouwstappen; de 3D-tafel en de technische tekening volgen uit `onderdelen`
+ *  4. Code        code (idee, uitleg per regel, speelknoppen) en probleemoplossing
+ * Een nieuwe les voegt geen stap toe. Zie ontwerp/05-lespagina.md.
+ */
 export interface Les {
   id: string
   nummer: string

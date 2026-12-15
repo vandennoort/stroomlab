@@ -9,15 +9,17 @@ export type Route =
   | { naam: 'les'; id: string; deel: string | null }
   | { naam: 'onderdelen'; kaart: string | null }
   | { naam: 'werk'; id: string | null }
-  /** Prototypes van de lespagina om te vergelijken: `#/proto/a/2.4-schuifregister`. */
-  | { naam: 'proto'; variant: string; id: string | null }
+
+/** Stappen die er niet meer zijn: waar hun oude adres (bladwijzer, geschiedenis) nu heen gaat. */
+const OUDE_DELEN: Record<string, string> = { snappen: 'bouwen', verder: 'code' }
 
 export function leesRoute(hash = location.hash): Route {
   const [soort, a, b] = hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
-  if (soort === 'les' && a) return { naam: 'les', id: a, deel: b || null }
+  if (soort === 'les' && a) return { naam: 'les', id: a, deel: OUDE_DELEN[b] ?? (b || null) }
   if (soort === 'onderdelen') return { naam: 'onderdelen', kaart: a || null }
   if (soort === 'werk') return { naam: 'werk', id: a || null }
-  if (soort === 'proto') return { naam: 'proto', variant: a || 'a', id: b || null }
+  // De prototypes van ontwerpronde 8: #/proto/<les> en #/proto/a/<les>.
+  if (soort === 'proto' && a) return { naam: 'les', id: b || a, deel: null }
   return { naam: 'overzicht' }
 }
 
@@ -27,7 +29,6 @@ export function pad(r: Route): string {
     case 'les': return `#/les/${r.id}${r.deel ? `/${r.deel}` : ''}`
     case 'onderdelen': return `#/onderdelen${r.kaart ? `/${r.kaart}` : ''}`
     case 'werk': return `#/werk${r.id ? `/${r.id}` : ''}`
-    case 'proto': return `#/proto/${r.variant}${r.id ? `/${r.id}` : ''}`
   }
 }
 

@@ -32,6 +32,10 @@ afwijken van de bedrading.
 | **Bibliotheek: onderdelenkaarten** | Uitleg per onderdeel in twee dieptes, interactieve demo, "verzameld"-status | Eén per onderdeel (31) |
 | **Les** | Meta, gebruikte onderdelen, plaatsing, draden, bouwstappen, code met annotaties, verwachting, probleemoplossing, uitdagingen | Eén per les (34) |
 
+De app maakt van elk bouwbestand dezelfde vier stappen: Missie → Onderdelen → Bouwen → Code. Welk
+veld waar terechtkomt, staat in [de lijn voor elke les](05-lespagina.md). `uitdagingen` heeft geen
+eigen stap: dat worden suggesties bij de AI-assistent.
+
 ## Uitleg in twee dieptes
 
 Omdat het platform voor volwassenen én kinderen is, heeft elke uitleg (in onderdelen, stappen en

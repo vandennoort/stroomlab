@@ -6,9 +6,12 @@ import { ontleed, stripVan } from '../hardware/breadboard'
 import { CHIP_NAAM } from '../hardware/chips'
 import { formatOhm } from '../hardware/onderdelen'
 import type { Aansluitpunt, Onderdeel } from '../model/types'
+import { t } from '../taal'
 
 export interface Steek {
   punt: Aansluitpunt
+  /** Welk pootje of eind het is. */
+  soort: 'anode' | 'kathode' | 'pootje' | 'eind' | 'pin1'
   /** Wat je erin steekt: "lange poot (+)". */
   wat: string
 }
@@ -16,26 +19,22 @@ export interface Steek {
 /** Waar elk pootje of draadeind van een onderdeel in het echt in moet. */
 export function steekplan(o: Onderdeel): Steek[] {
   switch (o.type) {
-    case 'led': return [{ punt: o.pootjes.anode, wat: 'lange poot (+)' }, { punt: o.pootjes.kathode, wat: 'korte poot (−)' }]
-    case 'weerstand': return [{ punt: o.pootjes.a, wat: 'pootje' }, { punt: o.pootjes.b, wat: 'pootje' }]
-    case 'draad': return [{ punt: o.van, wat: 'eind' }, { punt: o.naar, wat: 'eind' }]
-    case 'knop': return (['a1', 'a2', 'b1', 'b2'] as const).map((n) => ({ punt: o.pootjes[n], wat: 'pootje' }))
-    case 'chip': return [{ punt: o.pin1, wat: 'pin 1, naast de inkeping' }]
+    case 'led': return [{ punt: o.pootjes.anode, soort: 'anode', wat: t.steek.anode }, { punt: o.pootjes.kathode, soort: 'kathode', wat: t.steek.kathode }]
+    case 'weerstand': return [{ punt: o.pootjes.a, soort: 'pootje', wat: t.steek.pootje }, { punt: o.pootjes.b, soort: 'pootje', wat: t.steek.pootje }]
+    case 'draad': return [{ punt: o.van, soort: 'eind', wat: t.steek.eind }, { punt: o.naar, soort: 'eind', wat: t.steek.eind }]
+    case 'knop': return (['a1', 'a2', 'b1', 'b2'] as const).map((n) => ({ punt: o.pootjes[n], soort: 'pootje' as const, wat: t.steek.pootje }))
+    case 'chip': return [{ punt: o.pin1, soort: 'pin1', wat: t.steek.pin1 }]
   }
 }
 
 export function omschrijf(o: Onderdeel): string {
   switch (o.type) {
-    case 'led': return `LED, ${o.kleur}`
-    case 'weerstand': return `Weerstand, ${formatOhm(o.ohm)}`
-    case 'draad': return `Draad, ${o.kleur}`
-    case 'knop': return 'Drukknop'
-    case 'chip': return `Chip ${CHIP_NAAM[o.model]}`
+    case 'led': return t.steek.led(t.kleur[o.kleur])
+    case 'weerstand': return t.steek.weerstand(formatOhm(o.ohm))
+    case 'draad': return t.steek.draad(t.kleur[o.kleur])
+    case 'knop': return t.steek.knop
+    case 'chip': return t.steek.chip(CHIP_NAAM[o.model])
   }
-}
-
-const RAIL_NAAM: Record<string, string> = {
-  'boven-': 'min-rail boven', 'boven+': 'plus-rail boven', 'onder-': 'min-rail onder', 'onder+': 'plus-rail onder',
 }
 
 /** Leesbare naam van een aansluitpunt. */
@@ -44,8 +43,8 @@ export function puntNaam(p: Aansluitpunt): string {
   if ('fout' in o) return p
   switch (o.soort) {
     case 'gat': return `${o.rij}${o.kolom}`
-    case 'rail': return `${RAIL_NAAM[o.rail]}, kolom ${o.kolom}`
-    case 'bord': return `pin ${o.pin} op het bord`
+    case 'rail': return t.steek.railKolom(t.steek.rail[o.rail], o.kolom)
+    case 'bord': return t.steek.bordPin(o.pin)
   }
 }
 
@@ -53,7 +52,7 @@ export function puntNaam(p: Aansluitpunt): string {
 export function puntKort(p: Aansluitpunt): string {
   const o = ontleed(p)
   if ('fout' in o) return p
-  if (o.soort === 'rail') return `${o.rail.startsWith('boven') ? 'boven' : 'onder'} ${o.rail.endsWith('+') ? '+' : '−'} · ${o.kolom}`
+  if (o.soort === 'rail') return `${o.rail.startsWith('boven') ? t.steek.boven : t.steek.onder} ${o.rail.endsWith('+') ? '+' : '−'} · ${o.kolom}`
   if (o.soort === 'bord') return o.pin
   return `${o.rij}${o.kolom}`
 }

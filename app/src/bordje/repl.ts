@@ -10,6 +10,7 @@
  * Deze klasse weet niets van USB: ze krijgt tekst binnen via `ontvang` en schrijft via `schrijf`.
  * Zo is ze te testen met een nagebootste ESP32.
  */
+import { t } from '../taal'
 
 export type UitvoerSoort = 'uit' | 'fout' | 'info'
 export type ReplStatus = 'vrij' | 'bezig' | 'draait'
@@ -99,8 +100,8 @@ export class Repl {
 
   private tot(marker: string, ms: number): Promise<string> {
     return new Promise((klaar, mis) => {
-      const t = setTimeout(() => { this.wachter = null; mis(new ReplFout(`Geen antwoord van de ESP32 (wachtte op ${JSON.stringify(marker)}).`)) }, ms)
-      this.wachter = { marker, klaar: (s) => { clearTimeout(t); klaar(s) } }
+      const timer = setTimeout(() => { this.wachter = null; mis(new ReplFout(t.esp.geenAntwoord(JSON.stringify(marker)))) }, ms)
+      this.wachter = { marker, klaar: (s) => { clearTimeout(timer); klaar(s) } }
       this.verwerk()
     })
   }
@@ -113,8 +114,8 @@ export class Repl {
     this.gestopt = true
     const vrij = new Promise<void>((r) => this.eindeWachters.push(r))
     await this.schrijf(CTRL_C)
-    const t = await Promise.race([vrij.then(() => true), pauze(1500).then(() => false)])
-    if (!t) {
+    const netjes = await Promise.race([vrij.then(() => true), pauze(1500).then(() => false)])
+    if (!netjes) {
       // De ESP32 reageert niet netjes: forceer een schone start bij de volgende run.
       this.fase = 'stil'
       this.gestopt = false
@@ -153,7 +154,7 @@ export class Repl {
       await this.schrijf(CTRL_D)
       await this.tot('OK', 2500)
       // Laat zien dat het gelukt is, ook als de code zelf niets print (zoals een knipperlicht).
-      this.events.uitvoer('De code staat op je ESP32 en draait.\n', 'info')
+      this.events.uitvoer(t.esp.draaitNu, 'info')
       this.fase = 'uit'
       this.events.status('draait')
       this.verwerk()

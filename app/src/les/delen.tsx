@@ -19,6 +19,7 @@ import { DRAAD_KLEUR } from '../weergave/kleuren'
 import type { Markering } from '../weergave/BreadboardSvg'
 import { SchemaSvg } from '../weergave/SchemaSvg'
 import { SchemaUitleg } from '../weergave/Controleweergave'
+import { t } from '../taal'
 import type { LesStaat } from './staat'
 import './les.css'
 
@@ -26,14 +27,9 @@ import './les.css'
 
 export type DeelId = 'missie' | 'onderdelen' | 'bouwen' | 'snappen' | 'code' | 'verder'
 
-export const DELEN: { id: DeelId; naam: string; vraag: string }[] = [
-  { id: 'missie', naam: 'Missie', vraag: 'Wat ga je maken?' },
-  { id: 'onderdelen', naam: 'Onderdelen', vraag: 'Wat heb je nodig?' },
-  { id: 'bouwen', naam: 'Bouwen', vraag: 'Stap voor stap op je breadboard' },
-  { id: 'snappen', naam: 'Snappen', vraag: 'Hoe loopt de stroom?' },
-  { id: 'code', naam: 'Code', vraag: 'De code voor de ESP32' },
-  { id: 'verder', naam: 'Verder', vraag: 'Zelf uitproberen' },
-]
+const DEEL_IDS: DeelId[] = ['missie', 'onderdelen', 'bouwen', 'snappen', 'code', 'verder']
+
+export const DELEN: { id: DeelId; naam: string; vraag: string }[] = DEEL_IDS.map((id) => ({ id, ...t.delen[id] }))
 
 export function isDeel(x: string | null): x is DeelId {
   return !!x && DELEN.some((d) => d.id === x)
@@ -63,25 +59,21 @@ function tekst(u: { simpel: string; verdieping?: string }, verdieping: boolean) 
 
 // ── Missie ────────────────────────────────────────────────────────────────────
 
-const HOOFDSTUK_NAAM: Record<Les['hoofdstuk'], string> = {
-  licht: 'Licht en beeld', geluid: 'Geluid', beweging: 'Beweging', sensoren: 'Sensoren', projecten: 'Projecten',
-}
-
 export function MissieDeel({ les, verdieping, compact, actie }: { les: Les; verdieping: boolean; compact?: boolean; actie?: ReactNode }) {
   return (
     <section className={`ld ld-missie${compact ? ' ld--compact' : ''}`}>
-      <p className="ld-boven">{HOOFDSTUK_NAAM[les.hoofdstuk]} · les {les.nummer} · ± {les.duurMinuten} minuten</p>
+      <p className="ld-boven">{t.missie.boven(t.hoofdstuk[les.hoofdstuk], les.nummer, les.duurMinuten)}</p>
       <h1 className="ld-titel">{les.titel}</h1>
       <p className="ld-lead">{tekst(les.missie, verdieping)}</p>
       <div className="ld-missie-raster">
         <div className="ld-blok">
-          <h2 className="ld-kop">Dit leer je</h2>
+          <h2 className="ld-kop">{t.missie.ditLeerJe}</h2>
           <ul className="ld-doelen">
             {les.leerdoelen.map((d) => <li key={d}>{d}</li>)}
           </ul>
         </div>
         <div className="ld-blok ld-blok--resultaat">
-          <h2 className="ld-kop">Aan het eind</h2>
+          <h2 className="ld-kop">{t.missie.aanHetEind}</h2>
           <p>{tekst(les.verwachting, verdieping)}</p>
         </div>
       </div>
@@ -97,18 +89,18 @@ interface KitRegel { sleutel: string; naam: string; aantal: number; detail?: Rea
 /** De boodschappenlijst van een les: alles wat je uit de doos pakt, met aantallen. */
 export function kitVoor(les: Les): KitRegel[] {
   const regels: KitRegel[] = [
-    { sleutel: 'esp32', naam: 'ESP32 op het uitbreidingsbord', aantal: 1 },
-    { sleutel: 'breadboard', naam: 'Breadboard', aantal: 1 },
-    { sleutel: 'usb', naam: 'USB-kabel', aantal: 1 },
+    { sleutel: 'esp32', naam: t.onderdelen.esp32, aantal: 1 },
+    { sleutel: 'breadboard', naam: t.onderdelen.breadboard, aantal: 1 },
+    { sleutel: 'usb', naam: t.onderdelen.usb, aantal: 1 },
   ]
   const groep = new Map<string, { regel: KitRegel; delen: Onderdeel[] }>()
   for (const o of les.onderdelen) {
     const [sleutel, naam, kaart] =
-      o.type === 'led' ? [`led-${o.kleur}`, `LED, ${o.kleur}`, 'led']
-      : o.type === 'weerstand' ? [`r-${o.ohm}`, `Weerstand ${formatOhm(o.ohm)}`, 'weerstand']
-      : o.type === 'draad' ? ['draad', 'Verbindingsdraden', undefined]
-      : o.type === 'knop' ? ['knop', 'Drukknop', undefined]
-      : [`chip-${o.model}`, `Chip ${CHIP_NAAM[o.model]}`, o.model]
+      o.type === 'led' ? [`led-${o.kleur}`, t.onderdelen.led(t.kleur[o.kleur]), 'led']
+      : o.type === 'weerstand' ? [`r-${o.ohm}`, t.onderdelen.weerstand(formatOhm(o.ohm)), 'weerstand']
+      : o.type === 'draad' ? ['draad', t.onderdelen.draden, undefined]
+      : o.type === 'knop' ? ['knop', t.onderdelen.knop, undefined]
+      : [`chip-${o.model}`, t.onderdelen.chip(CHIP_NAAM[o.model]), o.model]
     const g = groep.get(sleutel) ?? { regel: { sleutel, naam, aantal: 0, kaart: kaart && KAARTEN[kaart] ? kaart : undefined }, delen: [] }
     g.regel.aantal++
     g.delen.push(o)
@@ -119,7 +111,7 @@ export function kitVoor(les: Les): KitRegel[] {
       const kleuren = delen.map((d) => (d.type === 'draad' ? d.kleur : 'zwart'))
       regel.detail = (
         <span className="ld-draadkleuren">
-          {kleuren.map((k, i) => <i key={i} style={{ background: DRAAD_KLEUR[k] }} title={k} />)}
+          {kleuren.map((k, i) => <i key={i} style={{ background: DRAAD_KLEUR[k] }} title={t.kleur[k]} />)}
         </span>
       )
     }
@@ -142,9 +134,9 @@ export function OnderdelenDeel({ les, begrepen, compact, onKaart, actie }: {
   const kaarten = [...new Set(kit.flatMap((k) => (k.kaart ? [k.kaart] : [])))]
   return (
     <section className={`ld ld-onderdelen${compact ? ' ld--compact' : ''}`}>
-      <p className="ld-boven">Onderdelen</p>
-      <h1 className="ld-titel">Leg alles klaar</h1>
-      <p className="ld-lead">Pak deze dingen uit de doos en leg ze naast het breadboard. Tik aan wat je hebt.</p>
+      <p className="ld-boven">{t.onderdelen.boven}</p>
+      <h1 className="ld-titel">{t.onderdelen.titel}</h1>
+      <p className="ld-lead">{t.onderdelen.lead}</p>
       <div className="ld-onderdelen-raster">
         <ul className="ld-kit">
           {kit.map((k) => (
@@ -159,16 +151,16 @@ export function OnderdelenDeel({ les, begrepen, compact, onKaart, actie }: {
         </ul>
         {kaarten.length > 0 && (
           <div className="ld-blok">
-            <h2 className="ld-kop">Ken je ze al?</h2>
+            <h2 className="ld-kop">{t.onderdelen.kenJeZe}</h2>
             <ul className="ld-kaartjes">
               {kaarten.map((s) => {
                 const k = KAARTEN[s]
                 return (
                   <li key={s}>
                     <button className="ld-kaartje" onClick={() => onKaart(s)}>
-                      <strong>{k.naam}{begrepen.includes(s) && <span className="ld-badge">Begrepen</span>}</strong>
+                      <strong>{k.naam}{begrepen.includes(s) && <span className="ld-badge">{t.onderdelen.begrepen}</span>}</strong>
                       <span>{k.beeldspraak}</span>
-                      <span className="ld-kaartje-open">Kaart openen →</span>
+                      <span className="ld-kaartje-open">{t.onderdelen.kaartOpenen}</span>
                     </button>
                   </li>
                 )
@@ -177,7 +169,7 @@ export function OnderdelenDeel({ les, begrepen, compact, onKaart, actie }: {
           </div>
         )}
       </div>
-      <p className="ld-klaar-teller" aria-live="polite">{klaar.size === kit.length ? 'Alles ligt klaar. Je kunt gaan bouwen.' : `${klaar.size} van ${kit.length} klaar`}</p>
+      <p className="ld-klaar-teller" aria-live="polite">{klaar.size === kit.length ? t.onderdelen.allesKlaar : t.onderdelen.klaar(klaar.size, kit.length)}</p>
       {actie && <div className="ld-actie">{actie}</div>}
     </section>
   )
@@ -189,10 +181,10 @@ const GEEN: Markering = { netten: new Set(), onderdeel: null }
 
 export function StroomKeuze({ staat }: { staat: LesStaat }) {
   return (
-    <div className="segment ld-stroomkeuze" role="radiogroup" aria-label="Stroom">
+    <div className="segment ld-stroomkeuze" role="radiogroup" aria-label={t.snappen.stroom}>
       {(['uit', 'aan', 'code'] as const).map((m) => (
         <button key={m} role="radio" aria-checked={staat.modus === m} className={staat.modus === m ? 'actief' : ''} onClick={() => staat.zetModus(m)}>
-          {m === 'uit' ? 'Uit' : m === 'aan' ? 'Aan' : 'Zoals de code'}
+          {t.snappen.modus[m]}
         </button>
       ))}
     </div>
@@ -226,7 +218,7 @@ export function SchemaBeeld({ staat, verdieping, uitleg = true }: { staat: LesSt
     <div className="ld-schema">
       {nogBezig && (
         <p className="ld-schema-af">
-          Dit is het <b>hele</b> schema, zoals het wordt als alles erin zit.{staat.stap > 0 && ` Op de bouwtafel ben je bij stap ${staat.stap + 1} van ${les.bouwstappen.length}.`}
+          {t.snappen.heelSchema}{staat.stap > 0 && t.snappen.bijStap(staat.stap + 1, les.bouwstappen.length)}
         </p>
       )}
       <div className="ld-schema-doek">
@@ -246,15 +238,12 @@ export function SnappenDeel({ staat, verdieping, compact, actie }: { staat: LesS
     <section className={`ld ld-snappen${compact ? ' ld--compact' : ''}`}>
       <div className="ld-kop-rij">
         <div>
-          <p className="ld-boven">Snappen</p>
-          <h1 className="ld-titel">Zo loopt de stroom</h1>
+          <p className="ld-boven">{t.snappen.boven}</p>
+          <h1 className="ld-titel">{t.snappen.titel}</h1>
         </div>
         <StroomKeuze staat={staat} />
       </div>
-      <p className="ld-lead">
-        Het schema laat zien <em>waarom</em> het werkt, los van waar de draden zitten. De stroom gaat van de pin, door de
-        onderdelen, terug naar GND. Tik een onderdeel of verbinding aan om te zien wat het is.
-      </p>
+      <p className="ld-lead">{t.snappen.lead}</p>
       <SchemaBeeld staat={staat} verdieping={verdieping} />
       {actie && <div className="ld-actie">{actie}</div>}
     </section>
@@ -273,15 +262,15 @@ function Regel({ bron, speelbaar }: { bron: string; speelbaar?: string }) {
   let i = 0
   let speelGedaan = false
   while ((m = re.exec(bron))) {
-    const [t, com, str, getal, woord] = m
-    if (com) delen.push(<span key={i++} className="py-com">{t}</span>)
-    else if (str) delen.push(<span key={i++} className="py-str">{t}</span>)
+    const [stuk, com, str, getal, woord] = m
+    if (com) delen.push(<span key={i++} className="py-com">{stuk}</span>)
+    else if (str) delen.push(<span key={i++} className="py-str">{stuk}</span>)
     else if (getal) {
-      const speel = !speelGedaan && speelbaar === t
+      const speel = !speelGedaan && speelbaar === stuk
       if (speel) speelGedaan = true
-      delen.push(<span key={i++} className={speel ? 'py-getal py-speel' : 'py-getal'}>{t}</span>)
-    } else if (woord && SLEUTELWOORDEN.test(woord)) delen.push(<span key={i++} className="py-sw">{t}</span>)
-    else delen.push(t)
+      delen.push(<span key={i++} className={speel ? 'py-getal py-speel' : 'py-getal'}>{stuk}</span>)
+    } else if (woord && SLEUTELWOORDEN.test(woord)) delen.push(<span key={i++} className="py-sw">{stuk}</span>)
+    else delen.push(stuk)
   }
   return <>{delen.length ? delen : ' '}</>
 }
@@ -294,7 +283,7 @@ export function CodeIdeeBlok({ les, verdieping, gekozen, onKies }: {
   if (!idee) return null
   return (
     <div className="ld-blok ld-idee">
-      <h2 className="ld-kop">Eerst het idee</h2>
+      <h2 className="ld-kop">{t.code.eerstHetIdee}</h2>
       <p className="ld-idee-kort">{tekst(idee.kort, verdieping)}</p>
       <ol className="ld-idee-stappen">
         {idee.stappen.map((st, i) => (
@@ -304,7 +293,7 @@ export function CodeIdeeBlok({ les, verdieping, gekozen, onKies }: {
               <span className="ld-idee-tekst">
                 <strong>{st.titel}</strong>
                 <span>{tekst(st, verdieping)}</span>
-                <small>{gekozen === i ? 'Licht op in de code' : `Toon in de code · regel ${st.regels[0]}${st.regels.length > 1 ? `–${st.regels[st.regels.length - 1]}` : ''}`}</small>
+                <small>{gekozen === i ? t.code.lichtOp : t.code.toonInCode(st.regels[0], st.regels.length > 1 ? st.regels[st.regels.length - 1] : undefined)}</small>
               </span>
             </button>
           </li>
@@ -355,7 +344,7 @@ export function CodeBeeld({ staat, verdieping, markeer }: { staat: LesStaat; ver
     <div className="ld-code">
       <div className="ld-code-kop">
         <span className="ld-bestand">{les.code.bestand}</span>
-        <span className="ld-code-tip">Tik op een regel voor uitleg</span>
+        <span className="ld-code-tip">{t.code.tikVoorUitleg}</span>
       </div>
       <ol className="ld-regels" ref={doek}>
         {regels.map((r, i) => {
@@ -377,7 +366,7 @@ export function CodeBeeld({ staat, verdieping, markeer }: { staat: LesStaat; ver
                   <p>{tekst(gekozen, verdieping)}</p>
                   {gekozen.koppeling?.length ? (
                     <p className="ld-uitleg-koppeling">
-                      Licht op: {gekozen.koppeling.map((k) => (k === 'stroompad' ? 'de stroomkring' : k.slice(6))).join(', ')}
+                      {t.code.lichtOpLijst(gekozen.koppeling.map((k) => (k === 'stroompad' ? t.code.stroomkring : k.slice(6))).join(', '))}
                     </p>
                   ) : null}
                 </li>
@@ -397,13 +386,13 @@ export function Speelknoppen({ staat }: { staat: LesStaat }) {
   return (
     <div className="ld-blok ld-speel">
       <div className="ld-kop-rij">
-        <h2 className="ld-kop">Probeer het</h2>
-        {gewijzigd && <button className="knop-tekst" onClick={staat.herstelWaarden}>Zoals in het boek</button>}
+        <h2 className="ld-kop">{t.code.probeerHet}</h2>
+        {gewijzigd && <button className="knop-tekst" onClick={staat.herstelWaarden}>{t.code.zoalsInBoek}</button>}
       </div>
-      <p className="ld-klein">Schuif en kijk wat er gebeurt. De code verandert mee, en de LED ook.</p>
+      <p className="ld-klein">{t.code.schuifUitleg}</p>
       {knoppen.map((k, i) => (
         <label key={k.regel} className="ld-schuif">
-          <span className="ld-schuif-label">{k.label} <small>regel {k.regel}</small></span>
+          <span className="ld-schuif-label">{k.label} <small>{t.code.regel(k.regel)}</small></span>
           <input type="range" min={k.bereik[0]} max={k.bereik[1]} step={k.stap ?? 0.1} value={staat.waarden[i]}
             onChange={(e) => staat.zetWaarde(i, Number(e.target.value))} />
           <output>{pythonGetal(staat.waarden[i])}</output>
@@ -417,18 +406,18 @@ export function OpHetBordje({ les, verdieping, zonderStappen }: { les: Les; verd
   return (
     <div className="ld-blok ld-bordje">
       {!zonderStappen && <>
-        <h2 className="ld-kop">Zet de code op je ESP32</h2>
+        <h2 className="ld-kop">{t.code.zetOpEsp}</h2>
         <ol className="ld-stappenlijst">
-          <li>Sluit de ESP32 met de USB-kabel aan op de computer.</li>
-          <li>Open <b>Thonny</b> en kies rechtsonder <b>MicroPython (ESP32)</b>.</li>
-          <li>Open <code>{les.code.bestand}</code> (of plak de code hierboven) en druk op <b>Run ▶</b>.</li>
+          <li>{t.code.thonny1}</li>
+          <li>{t.code.thonny2}</li>
+          <li>{t.code.thonny3(les.code.bestand)}</li>
         </ol>
-        <p className="ld-klein">Direct vanuit Stroomlab kan ook: open deze pagina in Chrome, Edge of Brave op de laptop.</p>
+        <p className="ld-klein">{t.code.directKanOok}</p>
       </>}
-      <p className="ld-klein"><b>Zo hoort het te werken:</b> {tekst(les.verwachting, verdieping)}</p>
+      <p className="ld-klein"><b>{t.code.zoHoortHet}</b> {tekst(les.verwachting, verdieping)}</p>
       {les.probleemoplossing.length > 0 && (
         <details className="ld-hulp">
-          <summary>Werkt het niet?</summary>
+          <summary>{t.code.werktHetNiet}</summary>
           {les.probleemoplossing.map((p) => (
             <div key={p.symptoom}>
               <p><b>{p.symptoom}</b></p>
@@ -469,48 +458,46 @@ export function CodeDeel({ staat, verdieping, compact, actie }: {
   return (
     <section className={`ld ld-codedeel${compact ? ' ld--compact' : ''}`}>
       <div className="ld-codedeel-hoofd">
-        <p className="ld-boven">Code</p>
-        <h1 className="ld-titel">De code</h1>
+        <p className="ld-boven">{t.code.boven}</p>
+        <h1 className="ld-titel">{t.code.titel}</h1>
         {!eigen && <CodeIdeeBlok les={les} verdieping={verdieping} gekozen={ideeStap} onKies={setIdeeStap} />}
 
         <div className="ld-versie">
-          <div className="segment" role="radiogroup" aria-label="Welke code">
-            <button role="radio" aria-checked={!eigen} className={!eigen ? 'actief' : ''} onClick={() => staat.zetVersie('boek')}>Uit het boek</button>
+          <div className="segment" role="radiogroup" aria-label={t.code.welkeCode}>
+            <button role="radio" aria-checked={!eigen} className={!eigen ? 'actief' : ''} onClick={() => staat.zetVersie('boek')}>{t.code.uitHetBoek}</button>
             <button role="radio" aria-checked={eigen} className={eigen ? 'actief' : ''} onClick={() => staat.zetVersie('eigen')}>
-              Jouw versie{gewijzigd.size > 0 && <span className="ld-versie-stip" aria-label=" (aangepast)" />}
+              {t.code.jouwVersie}{gewijzigd.size > 0 && <span className="ld-versie-stip" aria-label={t.code.aangepast} />}
             </button>
           </div>
           <span className="ld-esp-ruimte" />
           {eigen
             ? <TerugNaarBoek aangepast={gewijzigd.size > 0} onTerug={staat.naarBoek} />
-            : <button className="knop-rand ld-versie-actie" onClick={staat.maakEigen}><span aria-hidden>✎</span> Pas zelf aan</button>}
+            : <button className="knop-rand ld-versie-actie" onClick={staat.maakEigen}><span aria-hidden>✎</span> {t.code.pasZelfAan}</button>}
         </div>
 
         {eigen ? (
           <>
             <div className="ld-code ld-code--eigen">
               <div className="ld-code-kop">
-                <span className="ld-bestand">{les.code.bestand.replace(/\.py$/, '')} · jouw versie</span>
-                <span className="ld-code-tip">{gewijzigd.size === 0 ? 'Typ maar: dit is jouw kopie' : `${gewijzigd.size} ${gewijzigd.size === 1 ? 'regel' : 'regels'} anders dan in het boek`}</span>
+                <span className="ld-bestand">{t.code.jouwVersieBestand(les.code.bestand.replace(/\.py$/, ''))}</span>
+                <span className="ld-code-tip">{gewijzigd.size === 0 ? t.code.typMaar : t.code.regelsAnders(gewijzigd.size)}</span>
               </div>
-              <CodeEditor waarde={eigenCode} onWijzig={staat.zetEigen} gewijzigd={gewijzigd} fout={foutLijn} label={`Jouw versie van ${les.code.bestand}`} />
+              <CodeEditor waarde={eigenCode} onWijzig={staat.zetEigen} gewijzigd={gewijzigd} fout={foutLijn} label={t.code.jouwVersieVan(les.code.bestand)} />
             </div>
             {foutLijn !== null && (
-              <p className="ld-eigen-fout" role="status">De ESP32 kan <b>regel {foutLijn}</b> niet uitvoeren. Kijk bij <i>Uitvoer van de ESP32</i> wat er misging.</p>
+              <p className="ld-eigen-fout" role="status">{t.code.foutOpRegel(foutLijn)}</p>
             )}
-            <p className="ld-klein ld-eigen-noot">
-              Jouw versie draait alleen op je echte ESP32. Het schema en de bouwtafel volgen de code uit het boek.
-            </p>
+            <p className="ld-klein ld-eigen-noot">{t.code.alleenOpEsp}</p>
           </>
         ) : (
           <>
-            {idee && <h2 className="ld-kop ld-kop--code">Dan regel voor regel</h2>}
+            {idee && <h2 className="ld-kop ld-kop--code">{t.code.regelVoorRegel}</h2>}
             <CodeBeeld staat={staat} verdieping={verdieping} markeer={ideeStap !== null ? idee?.stappen[ideeStap]?.regels : undefined} />
             <Speelknoppen staat={staat} />
           </>
         )}
 
-        <BordjeBlok code={staat.actieveCode} versieNaam={eigen ? 'jouw versie' : 'uit het boek'} meteenMag={!eigen}
+        <BordjeBlok code={staat.actieveCode} versieNaam={eigen ? t.code.versieNaam.eigen : t.code.versieNaam.boek} meteenMag={!eigen}
           terugval={<OpHetBordje les={les} verdieping={verdieping} />}
           onder={<OpHetBordje les={les} verdieping={verdieping} zonderStappen />} />
         {actie && <div className="ld-actie">{actie}</div>}
@@ -524,13 +511,13 @@ function TerugNaarBoek({ aangepast, onTerug }: { aangepast: boolean; onTerug(): 
   const [zeker, setZeker] = useState(false)
   useEffect(() => {
     if (!zeker) return
-    const t = setTimeout(() => setZeker(false), 4000)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setZeker(false), 4000)
+    return () => clearTimeout(timer)
   }, [zeker])
-  if (!aangepast) return <button className="knop-tekst ld-versie-actie" onClick={onTerug}><span aria-hidden>↺</span> Terug naar het boek</button>
+  if (!aangepast) return <button className="knop-tekst ld-versie-actie" onClick={onTerug}><span aria-hidden>↺</span> {t.code.terugNaarBoek}</button>
   return zeker
-    ? <button className="knop-rand ld-versie-actie ld-versie-zeker" onClick={onTerug}>Ja, gooi mijn versie weg</button>
-    : <button className="knop-tekst ld-versie-actie" onClick={() => setZeker(true)}><span aria-hidden>↺</span> Terug naar het boek</button>
+    ? <button className="knop-rand ld-versie-actie ld-versie-zeker" onClick={onTerug}>{t.code.gooiWeg}</button>
+    : <button className="knop-tekst ld-versie-actie" onClick={() => setZeker(true)}><span aria-hidden>↺</span> {t.code.terugNaarBoek}</button>
 }
 
 // ── Verder ────────────────────────────────────────────────────────────────────
@@ -541,9 +528,9 @@ export function VerderDeel({ les, compact, volgende, onVolgende, onOverzicht }: 
   const [gedaan, setGedaan] = useState<Set<number>>(() => new Set())
   return (
     <section className={`ld ld-verder${compact ? ' ld--compact' : ''}`}>
-      <p className="ld-boven">Verder</p>
-      <h1 className="ld-titel">Zelf uitproberen</h1>
-      <p className="ld-lead">Het werkt. Nu ben jij aan de beurt: kies een uitdaging en pas de code of de schakeling aan.</p>
+      <p className="ld-boven">{t.verder.boven}</p>
+      <h1 className="ld-titel">{t.verder.titel}</h1>
+      <p className="ld-lead">{t.verder.lead}</p>
       <ul className="ld-uitdagingen">
         {les.uitdagingen.map((u, i) => (
           <li key={u.titel} className={gedaan.has(i) ? 'is-gedaan' : ''}>
@@ -557,13 +544,13 @@ export function VerderDeel({ les, compact, volgende, onVolgende, onOverzicht }: 
               if (n.has(i)) n.delete(i)
               else n.add(i)
               return n
-            })}>{gedaan.has(i) ? 'Gedaan' : 'Gelukt?'}</button>
+            })}>{gedaan.has(i) ? t.verder.gedaan : t.verder.gelukt}</button>
           </li>
         ))}
       </ul>
       <div className="ld-actie ld-actie--twee">
-        <button className="knop-rand" onClick={onOverzicht}>Alle lessen</button>
-        {volgende && <button className="knop-hoofd" onClick={onVolgende}>Volgende les: {volgende.nummer} {volgende.titel} <span aria-hidden>→</span></button>}
+        <button className="knop-rand" onClick={onOverzicht}>{t.verder.alleLessen}</button>
+        {volgende && <button className="knop-hoofd" onClick={onVolgende}>{t.verder.volgendeLes(volgende.nummer, volgende.titel)} <span aria-hidden>→</span></button>}
       </div>
     </section>
   )

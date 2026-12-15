@@ -9,6 +9,7 @@ import { CHIP_NAAM, CHIP_PINNEN, UITGANGEN_595, chipGaatjes } from '../hardware/
 import { pinSoort, type Esp32Pin } from '../hardware/esp32'
 import { aansluitingenVan, brugVan, interneVerbindingen, type Aansluiting, type Brug } from '../hardware/onderdelen'
 import type { Aansluitpunt, Chip, Les, Onderdeel } from './types'
+import { t } from '../taal'
 
 /**
  * Wat er op dit moment aan of ingedrukt is. Het bouwbestand zegt hoe alles vastzit; de toestand
@@ -139,7 +140,7 @@ export function analyseer(les: Les, toestand: Toestand = volleToestand(les)): An
     const bordPinnen = [...strips].filter((s) => s.startsWith('bord:')).map((s) => s.slice(5) as Esp32Pin)
     const net: Net = { id: teller++, naam: '', aansluitingen: leden, strips, bordPinnen }
     const chipPin = leden.find((a) => a.onderdeel.type === 'chip')
-    net.naam = bordPinnen.length ? bordPinnen.join(' / ') : chipPin ? chipPin.naam : `Net ${++naamloos}`
+    net.naam = bordPinnen.length ? bordPinnen.join(' / ') : chipPin ? chipPin.naam : t.schema.net(++naamloos)
     netten.push(net)
     for (const a of leden) netVan.set(a.sleutel, net)
   }

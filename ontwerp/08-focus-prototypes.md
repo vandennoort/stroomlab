@@ -30,7 +30,7 @@ Motion (`motion/react`), met veren in plaats van vaste tijden, zodat onderbreken
 - Knoppen geven mee bij een tik. `prefers-reduced-motion` zet de beweging uit.
 
 ## Taal
-Geen "bordje": het is de **ESP32** of het **breadboard**. Begrijpelijk, maar niet kinderlijk.
+Geen "bordje": het is de **ESP32** of het **breadboard**. Functionele tekst is zakelijk; de uitleg mag beeldspraak gebruiken. Zie `09-taal.md`.
 
 ## Open
 - Vloeiendheid is in de cloud alleen in een trage headless browser gezien; beoordelen op de echte laptop.

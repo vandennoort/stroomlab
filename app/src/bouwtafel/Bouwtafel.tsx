@@ -8,6 +8,7 @@ import { analyseer } from '../model/netten'
 import { toestandVoor } from '../model/simulatie'
 import type { Aansluitpunt, Les } from '../model/types'
 import type { LesStaat } from '../les/staat'
+import { t } from '../taal'
 import * as geluid from './geluid'
 import { gatenInStrip, omschrijf, puntKort, puntNaam, steekplan } from './instructies'
 import { stroomLijnen } from './stroomlijnen'
@@ -124,7 +125,7 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
   const vorigeKring = useRef(false)
   useEffect(() => {
     if (kringDicht && !vorigeKring.current && geplaatst.size > 0 && !heel) {
-      setMelding('De kring is dicht: hier gaat straks stroom lopen.')
+      setMelding(t.bouwtafel.kringDicht)
       geluid.kring()
     }
     vorigeKring.current = kringDicht
@@ -132,8 +133,8 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
 
   useEffect(() => {
     if (!melding) return
-    const t = setTimeout(() => setMelding(null), 2800)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setMelding(null), 2800)
+    return () => clearTimeout(timer)
   }, [melding])
 
   // Tonen: hologrammen op hun plek en ringen om de gaatjes.
@@ -164,8 +165,8 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
     if (!tafel || !volgen || heel) return
     const midden = tafel.middenVan(les.bouwstappen[stap]?.plaats ?? [])
     // Eerst de openingsvlucht naar het overzicht, daarna inzoomen op waar je gaat bouwen.
-    const t = setTimeout(() => tafel.aanzicht('stap', midden?.setZ(midden.z * 0.6 + 1), 1.3), stap === 0 ? 2300 : 0)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => tafel.aanzicht('stap', midden?.setZ(midden.z * 0.6 + 1), 1.3), stap === 0 ? 2300 : 0)
+    return () => clearTimeout(timer)
   }, [stap, volgen, heel, les])
 
   // ── Acties ───────────────────────────────────────────────────────────────────
@@ -233,9 +234,9 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
       setWijzer({
         titel: puntKort(d.punt),
         sub: bezet.length
-          ? `Hier zit: ${bezet.map((a) => `${omschrijf(a.onderdeel)} (${a.naam})`).join(', ')}`
-          : komt.length && fase === 'tonen' ? `Hier komt: ${komt.join(', ')}`
-          : d.punt.startsWith('esp32:') ? 'Pin op het uitbreidingsbord' : buren.length > 20 ? 'Rail: de hele rij hangt aan elkaar' : `Verbonden met ${buren.length} gaatjes in deze kolom`,
+          ? t.bouwtafel.hierZit(bezet.map((a) => `${omschrijf(a.onderdeel)} (${a.naam})`).join(', '))
+          : komt.length && fase === 'tonen' ? t.bouwtafel.hierKomt(komt.join(', '))
+          : d.punt.startsWith('esp32:') ? t.bouwtafel.pinOpBord : buren.length > 20 ? t.bouwtafel.rail : t.bouwtafel.verbondenMet(buren.length),
       })
       setHoverGloed(gatenInStrip(strip).map((q) => ({ punt: q, kleur: 'accent' })))
       return
@@ -245,8 +246,8 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
     const plan = steekplan(o)
     setWijzer({
       titel: omschrijf(o),
-      sub: o.type === 'knop' && geplaatst.has(o.id) ? 'Houd ingedrukt om te drukken'
-        : plan.map((s) => (s.wat === 'pootje' || s.wat === 'eind' ? puntKort(s.punt) : `${s.wat}: ${puntKort(s.punt)}`)).join(' · '),
+      sub: o.type === 'knop' && geplaatst.has(o.id) ? t.bouwtafel.houdIngedrukt
+        : plan.map((s) => (s.soort === 'pootje' || s.soort === 'eind' ? puntKort(s.punt) : `${s.wat}: ${puntKort(s.punt)}`)).join(' · '),
     })
     const netten = geplaatst.has(o.id) ? structuur.nettenVanOnderdeel.get(o.id) ?? [] : []
     const punten = netten.length ? netten.flatMap((n) => [...n.strips].flatMap((s) => gatenInStrip(s))) : aansluitingenVan(o).map((a) => a.punt)
@@ -309,7 +310,7 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
     // De golf buigt het hele paneel, ook het live 3D-beeld (data-dw-live).
     <DistortionWave ref={golf} className="tafel" type="center" palette="ocean">
     <div className="tafel-binnen">
-      <canvas ref={canvasRef} data-dw-live className="tafel-canvas" aria-label={`3D-bouwtafel voor les ${les.nummer}`} />
+      <canvas ref={canvasRef} data-dw-live className="tafel-canvas" aria-label={t.bouwtafel.canvas(les.nummer)} />
 
       <div ref={wijzerRef} className={`tafel-wijzer${wijzer ? ' zichtbaar' : ''}`} aria-hidden>
         {wijzer && (<><strong>{wijzer.titel}</strong>{wijzer.sub && <span>{wijzer.sub}</span>}</>)}
@@ -318,49 +319,49 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
       {/* Boven: voortgang */}
       <div className="tafel-kop">
         <div className="tafel-titel">
-          <span className="tafel-les">Les {les.nummer}</span>
+          <span className="tafel-les">{t.bouwtafel.les(les.nummer)}</span>
           <span>{les.titel}</span>
         </div>
-        <ol className="tafel-stappen" aria-label="Bouwstappen">
+        <ol className="tafel-stappen" aria-label={t.bouwtafel.bouwstappen}>
           {les.bouwstappen.map((s, i) => {
             const status = i < stap || klaar ? 'af' : i === stap ? 'nu' : 'later'
             return (
               <li key={i}>
-                <button className={`stip-knop ${status}`} onClick={() => naarStap(i)} title={`Stap ${i + 1}: ${s.titel}`} aria-current={status === 'nu' ? 'step' : undefined}>
-                  <span className="sr-only">Stap {i + 1}: {s.titel}</span>
+                <button className={`stip-knop ${status}`} onClick={() => naarStap(i)} title={t.bouwtafel.stap(i + 1, s.titel)} aria-current={status === 'nu' ? 'step' : undefined}>
+                  <span className="sr-only">{t.bouwtafel.stap(i + 1, s.titel)}</span>
                 </button>
               </li>
             )
           })}
           <li>
-            <button className={`stip-knop vlag ${klaar ? 'nu' : 'later'}`} onClick={() => naarStap(aantal)} title="Klaar: code erop">
-              <span className="sr-only">Klaar: code erop</span>
+            <button className={`stip-knop vlag ${klaar ? 'nu' : 'later'}`} onClick={() => naarStap(aantal)} title={t.bouwtafel.klaarCodeErop}>
+              <span className="sr-only">{t.bouwtafel.klaarCodeErop}</span>
             </button>
           </li>
         </ol>
       </div>
 
-      <div className="tafel-gereedschap" role="toolbar" aria-label="Weergave">
+      <div className="tafel-gereedschap" role="toolbar" aria-label={t.bouwtafel.weergave}>
         <div className="glas-segment">
-          {([['schuin', 'Overzicht'], ['boven', 'Zoals de tekening'], ['dichtbij', 'Dichtbij']] as const).map(([a, t]) => (
-            <button key={a} onClick={() => camera(a)}>{t}</button>
+          {(['schuin', 'boven', 'dichtbij'] as const).map((a) => (
+            <button key={a} onClick={() => camera(a)}>{t.bouwtafel.aanzicht[a]}</button>
           ))}
         </div>
         {!klaar && (
-          <button ref={heleBordKnop} className={`glas-knop${vooruitblik ? ' aan' : ''}`} aria-pressed={vooruitblik} onClick={wisselVooruitblik} disabled={fase === 'vallen'} title="Hele bord (H): zo ziet het eruit als alles erin zit">
-            Hele bord
+          <button ref={heleBordKnop} className={`glas-knop${vooruitblik ? ' aan' : ''}`} aria-pressed={vooruitblik} onClick={wisselVooruitblik} disabled={fase === 'vallen'} title={t.bouwtafel.heleBordTip}>
+            {t.bouwtafel.heleBord}
           </button>
         )}
-        <button className={`glas-knop${rontgen ? ' aan' : ''}`} aria-pressed={rontgen} onClick={() => setRontgen(!rontgen)} title="Röntgen (R): kijk in het breadboard">
-          Röntgen
+        <button className={`glas-knop${rontgen ? ' aan' : ''}`} aria-pressed={rontgen} onClick={() => setRontgen(!rontgen)} title={t.bouwtafel.rontgenTip}>
+          {t.bouwtafel.rontgen}
         </button>
         {onVerdieping && (
           <button className={`glas-knop${verdieping ? ' aan' : ''}`} aria-pressed={verdieping} onClick={() => onVerdieping(!verdieping)}>
-            Verdieping
+            {t.bouwtafel.verdieping}
           </button>
         )}
-        <button className={`glas-knop icoon${geluidAan ? ' aan' : ''}`} aria-pressed={geluidAan} onClick={() => setGeluidAan(!geluidAan)} title="Geluid">
-          {geluidAan ? '♪' : '–'}<span className="sr-only">Geluid</span>
+        <button className={`glas-knop icoon${geluidAan ? ' aan' : ''}`} aria-pressed={geluidAan} onClick={() => setGeluidAan(!geluidAan)} title={t.bouwtafel.geluid}>
+          {geluidAan ? '♪' : '–'}<span className="sr-only">{t.bouwtafel.geluid}</span>
         </button>
       </div>
 
@@ -368,15 +369,12 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
       <section key={`${stap}-${fase === 'controle' ? 'c' : 't'}-${vooruitblik ? 'v' : ''}`} className={`bouwkaart${fase === 'controle' && !heel ? ' bouwkaart--af' : ''}`} aria-live="polite">
         {vooruitblik && (
           <>
-            <p className="bouwkaart-boven">Vooruitkijken · hele bord</p>
-            <h2>Zo ziet het eruit als alles erin zit</h2>
-            <p className="bouwkaart-tekst">
-              Hier wil je naartoe. Draai eromheen, wijs onderdelen aan of zet de stroom aan.
-              Je bent bij stap {stap + 1} van {aantal}; daar ga je zo gewoon verder.
-            </p>
+            <p className="bouwkaart-boven">{t.bouwtafel.vooruitBoven}</p>
+            <h2>{t.bouwtafel.vooruitTitel}</h2>
+            <p className="bouwkaart-tekst">{t.bouwtafel.vooruitTekst(stap + 1, aantal)}</p>
             <div className="bouwkaart-knoppen">
               <button className="knop-vol" onClick={wisselVooruitblik} autoFocus>
-                <span aria-hidden>←</span> Terug naar stap {stap + 1}
+                <span aria-hidden>←</span> {t.bouwtafel.terugNaarStap(stap + 1)}
               </button>
             </div>
           </>
@@ -384,15 +382,15 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
 
         {!heel && fase !== 'controle' && (
           <>
-            <p className="bouwkaart-boven">Stap {stap + 1} van {aantal} · bouw mee</p>
+            <p className="bouwkaart-boven">{t.bouwtafel.stapVan(stap + 1, aantal)}</p>
             <h2>{bouwstap.titel}</h2>
             {steeklijst}
             <p className="bouwkaart-tekst">{uitleg}</p>
-            {bouwstap.valkuil && <p className="bouwkaart-valkuil"><b>Let op</b> {bouwstap.valkuil}</p>}
+            {bouwstap.valkuil && <p className="bouwkaart-valkuil"><b>{t.bouwtafel.letOp}</b> {bouwstap.valkuil}</p>}
             <div className="bouwkaart-knoppen">
-              {stap > 0 && <button className="knop-zacht" onClick={() => naarStap(stap - 1)}>← Vorige</button>}
+              {stap > 0 && <button className="knop-zacht" onClick={() => naarStap(stap - 1)}>{t.bouwtafel.vorige}</button>}
               <button className="knop-vol" onClick={zitErin} disabled={fase === 'vallen'}>
-                {fase === 'vallen' ? 'Even kijken…' : veel ? `Ze zitten erin (${stapDelen.length})` : 'Zit erin'} <span aria-hidden>✓</span>
+                {fase === 'vallen' ? t.bouwtafel.evenKijken : veel ? t.bouwtafel.zittenErin(stapDelen.length) : t.bouwtafel.zitErin} <span aria-hidden>✓</span>
               </button>
             </div>
           </>
@@ -401,20 +399,20 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
         {klaar && (
           <BorderBeam size="sm" duration={3.2} strength={0.9}>
             <div className="klaar-kaart">
-              <p className="bouwkaart-boven">Gebouwd · nu de code</p>
-              <h2>{naKlaar ? 'Klaar! Zo hoort het te werken' : 'Zet de code op je ESP32'}</h2>
+              <p className="bouwkaart-boven">{t.bouwtafel.gebouwdBoven}</p>
+              <h2>{naKlaar ? t.bouwtafel.klaarTitel : t.bouwtafel.zetOpEsp}</h2>
               {!naKlaar && <ol className="klaar-stappen">
-                <li>Sluit de ESP32 met de USB-kabel aan op de computer.</li>
-                <li>Open <b>Thonny</b> en kies rechtsonder <b>MicroPython (ESP32)</b>.</li>
-                <li>Open <code>{les.code.bestand}</code> en druk op <b>Run ▶</b>.</li>
+                <li>{t.code.thonny1}</li>
+                <li>{t.code.thonny2}</li>
+                <li>{t.bouwtafel.thonny3(les.code.bestand)}</li>
               </ol>}
               <p className="bouwkaart-tekst">
-                <b>Zo hoort het te werken:</b> {verdieping && les.verwachting.verdieping ? les.verwachting.verdieping : les.verwachting.simpel}
-                {heeftKnop ? ' Probeer het hier ook: houd de 3D-knop ingedrukt.' : ''}
+                <b>{t.code.zoHoortHet}</b> {verdieping && les.verwachting.verdieping ? les.verwachting.verdieping : les.verwachting.simpel}
+                {heeftKnop ? t.bouwtafel.probeerKnop : ''}
               </p>
               {les.probleemoplossing.length > 0 && (
                 <details className="klaar-hulp">
-                  <summary>Werkt het niet?</summary>
+                  <summary>{t.code.werktHetNiet}</summary>
                   {les.probleemoplossing.map((p) => (
                     <div key={p.symptoom}>
                       <p>{p.symptoom}</p>
@@ -424,7 +422,7 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
                 </details>
               )}
               <div className="bouwkaart-knoppen">
-                <button className="knop-zacht" onClick={() => naarStap(0)}>Stappen opnieuw bekijken</button>
+                <button className="knop-zacht" onClick={() => naarStap(0)}>{t.bouwtafel.opnieuwBekijken}</button>
                 {naKlaar && <button className="knop-vol" onClick={naKlaar.actie}>{naKlaar.label} <span aria-hidden>→</span></button>}
               </div>
             </div>
@@ -434,11 +432,11 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
 
       {/* Onder rechts: stroom */}
       <div className="tafel-stroom">
-        <div className={`kring-pil${kringDicht ? ' dicht' : ''}`}><span className="stip" />{kringDicht ? 'Kring gesloten' : 'Kring nog open'}</div>
-        <div className="glas-segment" role="radiogroup" aria-label="Stroom">
+        <div className={`kring-pil${kringDicht ? ' dicht' : ''}`}><span className="stip" />{kringDicht ? t.bouwtafel.kringGesloten : t.bouwtafel.kringOpen}</div>
+        <div className="glas-segment" role="radiogroup" aria-label={t.snappen.stroom}>
           {(['uit', 'aan', 'code'] as const).map((m) => (
             <button key={m} role="radio" aria-checked={modus === m} className={modus === m ? 'actief' : ''} onClick={() => staat.zetModus(m)}>
-              {m === 'uit' ? 'Uit' : m === 'aan' ? 'Aan' : 'Zoals de code'}
+              {t.snappen.modus[m]}
             </button>
           ))}
         </div>

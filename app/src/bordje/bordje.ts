@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { Repl, type ReplStatus, type UitvoerSoort } from './repl'
+import { t } from '../taal'
 
 export type BordjeStatus = 'niet-ondersteund' | 'los' | 'verbinden' | 'verbonden' | 'bezig' | 'draait'
 
@@ -60,7 +61,7 @@ function vertaalFout(e: unknown): string | null {
   const bericht = e instanceof Error ? e.message : String(e)
   if (naam === 'NotFoundError') return null // geen poort gekozen: niets aan de hand
   if (naam === 'NetworkError' || naam === 'InvalidStateError' || /open/i.test(bericht))
-    return 'De poort is bezet. Staat Thonny nog open? Sluit Thonny (of klik daar op Stop) en probeer het opnieuw.'
+    return t.esp.poortBezet
   return bericht
 }
 
@@ -81,7 +82,7 @@ async function leesLus(p: SerialPort) {
       lezer = null
     }
   }
-  if (poort === p) await opruimen('De verbinding met de ESP32 is verbroken. Zit de USB-kabel er nog in?')
+  if (poort === p) await opruimen(t.esp.verbroken)
 }
 
 async function opruimen(melding: string | null) {
@@ -107,7 +108,7 @@ export const bordje = {
       poort = p
       schrijver = p.writable!.getWriter()
       repl = new Repl(
-        async (t) => { await schrijver?.write(encoder.encode(t)) },
+        async (tekst) => { await schrijver?.write(encoder.encode(tekst)) },
         {
           uitvoer: voegToe,
           status: (s: ReplStatus) => zet({ status: s === 'vrij' ? 'verbonden' : s }),
@@ -141,7 +142,7 @@ export const bordje = {
         volgende = wachtend
       }
     } catch (e) {
-      zet({ melding: e instanceof Error ? e.message + ' Druk op de RST-knop van de ESP32, of haal de kabel er even uit.' : String(e) })
+      zet({ melding: e instanceof Error ? e.message + t.esp.reset : String(e) })
     } finally {
       versturen = false
       wachtend = null

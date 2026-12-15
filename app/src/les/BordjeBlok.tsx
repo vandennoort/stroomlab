@@ -6,14 +6,9 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { bordje, useBordje } from '../bordje/bordje'
+import { t } from '../taal'
 
-const OMSCHRIJVING: Record<string, string> = {
-  los: 'Niet verbonden',
-  verbinden: 'Verbinden…',
-  verbonden: 'Verbonden',
-  bezig: 'Code versturen…',
-  draait: 'Draait op je ESP32',
-}
+const OMSCHRIJVING = t.esp.status
 
 export function BordjeBlok({ code, versieNaam, meteenMag, terugval, onder }: {
   /** De code die Run verstuurt: wat je nu ziet. */
@@ -39,8 +34,8 @@ export function BordjeBlok({ code, versieNaam, meteenMag, terugval, onder }: {
     vorige.current = code
     const { runs, status } = nu.current
     if (!meteenMag || !meteen || runs === 0 || status === 'los' || status === 'verbinden') return
-    const t = setTimeout(() => void bordje.run(code), 450)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => void bordje.run(code), 450)
+    return () => clearTimeout(timer)
   }, [code, meteen, meteenMag])
 
   // De console: dicht, tenzij je hem opent of er een fout komt.
@@ -74,16 +69,13 @@ export function BordjeBlok({ code, versieNaam, meteenMag, terugval, onder }: {
       {!verbonden ? (
         <>
           <div className="ld-kop-rij">
-            <h2 className="ld-kop">Op je ESP32</h2>
+            <h2 className="ld-kop">{t.esp.opJeEsp}</h2>
             <span className="ld-esp-status"><i aria-hidden />{OMSCHRIJVING[b.status]}</span>
           </div>
-          <p className="ld-klein">
-            Sluit de ESP32 met de USB-kabel aan en klik op <b>Verbind</b>. Kies dan de poort van de ESP32
-            (vaak iets met <i>USB Serial</i>, <i>CP210x</i> of <i>CH340</i>). Thonny moet dicht zijn: er kan maar één programma tegelijk met de ESP32 verbonden zijn.
-          </p>
+          <p className="ld-klein">{t.esp.verbindUitleg}</p>
           <div className="ld-esp-knoppen">
             <button className="knop-hoofd" onClick={() => void bordje.verbind()} disabled={b.status === 'verbinden'}>
-              <UsbIcoon /> Verbind met ESP32
+              <UsbIcoon /> {t.esp.verbindMet}
             </button>
           </div>
         </>
@@ -91,37 +83,37 @@ export function BordjeBlok({ code, versieNaam, meteenMag, terugval, onder }: {
         <>
           <div className="ld-esp-knoppen">
             <button className="knop-hoofd" onClick={() => void bordje.run(code)} disabled={b.status === 'bezig'}>
-              <span aria-hidden>▶</span> {b.status === 'draait' ? 'Opnieuw' : 'Run op ESP32'}
+              <span aria-hidden>▶</span> {b.status === 'draait' ? t.esp.opnieuw : t.esp.run}
             </button>
             {b.status === 'draait' && (
-              <button className="knop-rand ld-esp-stop" onClick={() => void bordje.stop()}><span aria-hidden>■</span> Stop</button>
+              <button className="knop-rand ld-esp-stop" onClick={() => void bordje.stop()}><span aria-hidden>■</span> {t.esp.stop}</button>
             )}
             <span className="ld-esp-status">
               <i aria-hidden />{OMSCHRIJVING[b.status]}{b.status === 'draait' || b.status === 'bezig' ? ` · ${versieNaam}` : ''}
             </span>
             <span className="ld-esp-ruimte" />
-            <button className="knop-tekst" onClick={() => void bordje.verbreek()}>Verbreek</button>
+            <button className="knop-tekst" onClick={() => void bordje.verbreek()}>{t.esp.verbreek}</button>
           </div>
           {meteenMag && (
             <label className="ld-esp-meteen">
               <input type="checkbox" checked={meteen} onChange={(e) => setMeteen(e.target.checked)} />
-              Schuif je aan een knop, dan gaat de nieuwe code meteen naar de ESP32
+              {t.esp.meteen}
             </label>
           )}
           <details className={`ld-esp-console${fout ? ' is-fout' : ''}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
             <summary>
               <span className="ld-esp-console-pijl" aria-hidden>›</span>
-              <span>Uitvoer van de ESP32</span>
+              <span>{t.esp.uitvoerVanEsp}</span>
               {!open && laatsteRegel && <span className={`ld-esp-console-laatste u-${laatste!.soort}`}>{laatsteRegel}</span>}
-              {nieuw > 0 && <span className="ld-esp-console-nieuw" aria-label={`${nieuw} nieuwe regels`}>{nieuw > 99 ? '99+' : nieuw}</span>}
+              {nieuw > 0 && <span className="ld-esp-console-nieuw" aria-label={t.esp.nieuweRegels(nieuw)}>{nieuw > 99 ? '99+' : nieuw}</span>}
             </summary>
             <div className="ld-esp-console-kop">
-              <span>Wat de code print, en foutmeldingen</span>
-              {b.uitvoer.length > 0 && <button onClick={bordje.wis}>Wis</button>}
+              <span>{t.esp.consoleUitleg}</span>
+              {b.uitvoer.length > 0 && <button onClick={bordje.wis}>{t.esp.wis}</button>}
             </div>
             <pre ref={doos} aria-live="polite">
               {b.uitvoer.length === 0
-                ? <span className="leeg">Klik op Run. Wat de code print, verschijnt hier.</span>
+                ? <span className="leeg">{t.esp.leeg}</span>
                 : b.uitvoer.map((u, i) => <span key={i} className={`u-${u.soort}`}>{u.tekst}</span>)}
             </pre>
           </details>

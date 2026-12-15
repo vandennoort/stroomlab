@@ -1,4 +1,4 @@
-import type { OnderdeelKaart } from '../model/kaart'
+import type { OnderdeelKaart } from '../../../model/kaart'
 
 export const schuifregisterKaart: OnderdeelKaart = {
   sleutel: '74hc595',
@@ -19,7 +19,7 @@ export const schuifregisterKaart: OnderdeelKaart = {
   },
   speeltuin: {
     titel: 'Laad de trein',
-    opdracht: 'Kies aan of uit, schuif de bit de chip in en zet het resultaat door met STcp. Lukt het om alleen de eerste en de laatste LED aan te krijgen? Of laat de ESP32 zelf een patroon versturen.',
+    opdracht: 'Kies aan of uit, laat de passagier instappen (SHcp) en geef het fluitsignaal (STcp). Lukt het om alleen de eerste en de laatste LED aan te krijgen? Of laat de ESP32 zelf een trein vullen en wegsturen.',
   },
   herkennen: [
     { id: 'inkeping', label: 'Inkeping en pin 1', uitleg: 'De halve maan aan de korte kant is de bovenkant. Pin 1 zit links ernaast; daarna tel je tegen de klok in rond tot pin 16.' },

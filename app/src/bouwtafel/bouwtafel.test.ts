@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { halloLed } from '../lessen/2.1-hallo-led'
-import { drukknop } from '../lessen/5.1-drukknop'
-import { schuifregister } from '../lessen/2.4-schuifregister'
+import { halloLed } from '../taal/nl/lessen/2.1-hallo-led'
+import { drukknop } from '../taal/nl/lessen/5.1-drukknop'
+import { schuifregister } from '../taal/nl/lessen/2.4-schuifregister'
 import { analyseer, volleToestand } from '../model/netten'
 import type { Les } from '../model/types'
 import { draadBanen, draadBoog, draadLijn, punt3d } from './ruimte'
@@ -45,8 +45,8 @@ describe('stroomlijnen', () => {
 describe('instructies', () => {
   it('zegt per onderdeel waar elk pootje in moet', () => {
     expect(steekplan(halloLed.onderdelen[0])).toEqual([
-      { punt: 'f26', wat: 'lange poot (+)' },
-      { punt: 'f25', wat: 'korte poot (−)' },
+      { punt: 'f26', soort: 'anode', wat: 'lange poot (+)' },
+      { punt: 'f25', soort: 'kathode', wat: 'korte poot (−)' },
     ])
     expect(steekplan(drukknop.onderdelen[0]).map((s) => s.punt)).toEqual(['e25', 'f25', 'e27', 'f27'])
   })

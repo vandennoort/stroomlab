@@ -9,8 +9,9 @@ import {
 import { leesIngang } from '../model/simulatie'
 import type { Les, Onderdeel } from '../model/types'
 import type { Markering } from './BreadboardSvg'
+import { t } from '../taal'
 
-const komma = (n: number, d = 1) => n.toFixed(d).replace('.', ',')
+const komma = t.getal
 const INGANG_VOLGORDE = ['DS', 'SHcp', 'STcp', 'MR', 'OE']
 
 interface Props {
@@ -40,7 +41,7 @@ export function SchemaSvg({ schema, deel, deelAnalyse, actueel, verdieping, mark
   const lopend = new Set(actueel.stroompaden.map((p) => p.sleutel))
 
   return (
-    <svg viewBox={`-12 0 ${breedte} ${hoogte}`} className="schema" role="img" aria-label="Levend schema" onMouseLeave={wis}>
+    <svg viewBox={`-12 0 ${breedte} ${hoogte}`} className="schema" role="img" aria-label={t.schema.label} onMouseLeave={wis}>
       {schema.chips.map((c) => (
         <ChipBlok key={c.chip.id} c={c} schema={schema} baanY={baanY} lopend={lopend} geplaatst={geplaatst.has(c.chip.id)}
           actief={markering.onderdeel === c.chip.id}
@@ -62,9 +63,9 @@ export function SchemaSvg({ schema, deel, deelAnalyse, actueel, verdieping, mark
 
 function naamVan(o: Onderdeel, verdieping: boolean, ingedrukt: boolean): [string, string] {
   switch (o.type) {
-    case 'weerstand': return verdieping ? [o.id.toUpperCase(), formatOhm(o.ohm)] : ['Weerstand', o.ohm >= 1000 ? `${formatOhm(o.ohm)}, houdt vast` : 'remt de stroom']
-    case 'led': return verdieping ? [o.id.toUpperCase(), `${o.kleur} · ${komma(DREMPEL[o.kleur])} V drempel`] : ['LED', 'lampje']
-    case 'knop': return verdieping ? [o.id.toUpperCase(), ingedrukt ? 'gesloten' : 'open'] : ['Drukknop', ingedrukt ? 'ingedrukt: dicht' : 'los: open']
+    case 'weerstand': return verdieping ? [o.id.toUpperCase(), formatOhm(o.ohm)] : [t.schema.onderdeel.weerstand, o.ohm >= 1000 ? t.schema.weerstandHoudtVast(formatOhm(o.ohm)) : t.schema.remtStroom]
+    case 'led': return verdieping ? [o.id.toUpperCase(), t.schema.drempel(t.kleur[o.kleur], komma(DREMPEL[o.kleur]))] : [t.schema.onderdeel.led, t.schema.led]
+    case 'knop': return verdieping ? [o.id.toUpperCase(), ingedrukt ? t.schema.gesloten : t.schema.open] : [t.schema.onderdeel.knop, ingedrukt ? t.schema.ingedruktDicht : t.schema.losOpen]
     default: return ['', '']
   }
 }
@@ -74,7 +75,7 @@ function Kopjes({ baan, verdieping }: { baan: Baan; verdieping: boolean }) {
   return (
     <g transform="translate(0, 22)">
       {baan.onderdelen.map((s) => {
-        const [naam, sub] = s.onderdeel.type === 'led' ? (verdieping ? ['LED1–8', 'Vf ± 2–3 V'] : ['LEDs', 'lampjes']) : naamVan(s.onderdeel, verdieping, false)
+        const [naam, sub] = s.onderdeel.type === 'led' ? (verdieping ? ['LED1–8', 'Vf ± 2–3 V'] : [t.schema.leds, t.schema.ledsSub]) : naamVan(s.onderdeel, verdieping, false)
         return (
           <g key={s.onderdeel.id}>
             <text x={s.x + s.breedte / 2} y="0" className="schema-naam">{s.onderdeel.type === 'weerstand' && verdieping ? 'R1–8' : naam}</text>
@@ -168,7 +169,7 @@ function BaanTekening({ baan, loopt, compact, verdieping, geplaatst, deelAnalyse
           <text x="34" y="5">{baan.label}</text>
           {!compact && (
             <text x="34" y="40" className="schema-onder">
-              {verdieping ? (loopt || altijdAan ? `${komma(baan.bronSpanning)} V` : '0 V') : altijdAan ? 'altijd aan' : loopt ? 'aan' : 'uit'}
+              {verdieping ? (loopt || altijdAan ? `${komma(baan.bronSpanning)} V` : '0 V') : altijdAan ? t.schema.altijdAan : loopt ? t.schema.aan : t.schema.uit}
             </text>
           )}
         </g>

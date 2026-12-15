@@ -1,4 +1,4 @@
-import type { Les } from '../model/types'
+import type { Les } from '../../../model/types'
 
 /**
  * Les 5.1 — Knop lezen.

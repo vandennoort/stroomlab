@@ -1,6 +1,7 @@
 import { BorderBeam } from 'border-beam'
 import { KAARTEN, KIT } from '../kaarten'
 import type { KitOnderdeel } from '../model/kaart'
+import { t } from '../taal'
 
 interface Props {
   begrepen: string[]
@@ -27,17 +28,14 @@ export function Verzameling({ begrepen, onOpen }: Props) {
   return (
     <section className="verzameling">
       <div className="intro">
-        <p className="bovenschrift">Verzameling</p>
-        <h1>Onderdelen</h1>
-        <p className="intro-tekst">
-          Alle {KIT.length} onderdelen uit de kit. Open een kaart om te ontdekken wat een onderdeel doet, speel ermee,
-          en beantwoord de vragen om hem als begrepen te markeren.
-        </p>
-        <div className="voortgangsbalk" aria-label={`${begrepen.length} van ${KIT.length} begrepen`}>
+        <p className="bovenschrift">{t.verzameling.boven}</p>
+        <h1>{t.verzameling.titel}</h1>
+        <p className="intro-tekst">{t.verzameling.intro(KIT.length)}</p>
+        <div className="voortgangsbalk" aria-label={t.verzameling.voortgang(begrepen.length, KIT.length)}>
           <div className="voortgangsbalk-ontdekt" style={{ width: `${(ontdekt / KIT.length) * 100}%` }} />
           <div className="voortgangsbalk-begrepen" style={{ width: `${(begrepen.length / KIT.length) * 100}%` }} />
         </div>
-        <p className="voortgang-tekst"><strong>{begrepen.length}</strong> begrepen · <strong>{ontdekt}</strong> ontdekt · {KIT.length - ontdekt} nog te ontdekken</p>
+        <p className="voortgang-tekst"><strong>{begrepen.length}</strong> {t.verzameling.begrepen} · <strong>{ontdekt}</strong> {t.verzameling.ontdekt} · {KIT.length - ontdekt} {t.verzameling.nogTeOntdekken}</p>
       </div>
 
       <ul className="tegels">
@@ -49,7 +47,7 @@ export function Verzameling({ begrepen, onOpen }: Props) {
               disabled={!open} onClick={() => onOpen(k.sleutel)} style={{ animationDelay: `${i * 18}ms` }}>
               <Icoon soort={k.soort} />
               <span className="tegel-naam">{k.naam}</span>
-              <span className="tegel-status">{isBegrepen ? 'Begrepen' : open ? 'Ontdekt' : 'Nog te ontdekken'}</span>
+              <span className="tegel-status">{isBegrepen ? t.verzameling.status.begrepen : open ? t.verzameling.status.ontdekt : t.verzameling.status.dicht}</span>
             </button>
           )
           return (

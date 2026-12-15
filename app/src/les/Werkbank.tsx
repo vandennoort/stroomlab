@@ -6,16 +6,12 @@
 import { bordje, useBordje } from '../bordje/bordje'
 import { Suspense, useEffect, useRef } from 'react'
 import { ga } from '../route'
-import { CodeDeel, DELEN, DeelIcoon, MissieDeel, OnderdelenDeel, SnappenDeel, VerderDeel, type DeelId } from './delen'
+import { t } from '../taal'
+import { CodeDeel, DELEN, DeelIcoon, MissieDeel, OnderdelenDeel, SnappenDeel, VerderDeel } from './delen'
 import { Bouwtafel, volgendDeel, type OpzetProps } from './opzet'
 import './werkbank.css'
 
-const VOLGENDE_LABEL: Partial<Record<DeelId, string>> = {
-  missie: 'Wat heb je nodig?',
-  onderdelen: 'Begin met bouwen',
-  snappen: 'Naar de code',
-  code: 'Zelf uitproberen',
-}
+const VOLGENDE_LABEL = t.werkbank.volgende
 
 export function Werkbank(p: OpzetProps) {
   const { staat, deel, naarDeel, verdieping } = p
@@ -62,7 +58,7 @@ export function Werkbank(p: OpzetProps) {
     <div className={`wb wb--${deel}${paneelOpen ? ' wb--paneel' : ''}`}>
       <header className="wb-kop">
         <button className="wb-terug" onClick={() => ga({ naam: 'overzicht' })}>
-          <span aria-hidden>←</span> Lessen
+          <span aria-hidden>←</span> {t.werkbank.lessen}
         </button>
         <div className="wb-titel">
           <span className="wb-nummer">{les.nummer}</span>
@@ -71,13 +67,13 @@ export function Werkbank(p: OpzetProps) {
         <div className="wb-kop-rechts">
           <EspKnop code={staat.actieveCode} />
           <button className={`wb-diepte${verdieping ? ' aan' : ''}`} aria-pressed={verdieping} onClick={() => p.zetVerdieping(!verdieping)}>
-            <span className="wb-schakel" aria-hidden /> Verdieping
+            <span className="wb-schakel" aria-hidden /> {t.werkbank.verdieping}
           </button>
         </div>
       </header>
 
       <div className="wb-romp">
-        <nav className="wb-rail" aria-label="Delen van de les">
+        <nav className="wb-rail" aria-label={t.werkbank.delenVanLes}>
           {DELEN.map((d, i) => {
             const actief = d.id === deel
             return (
@@ -92,14 +88,14 @@ export function Werkbank(p: OpzetProps) {
         </nav>
 
         <main className="wb-tafelvak">
-          <Suspense fallback={<div className="wb-laden">Bouwtafel laden…</div>}>
+          <Suspense fallback={<div className="wb-laden">{t.bouwtafel.laden}</div>}>
             <Bouwtafel staat={staat} verdieping={verdieping} onGebouwd={p.onGebouwd}
-              naKlaar={{ label: 'Snap hoe het werkt', actie: () => naarDeel('snappen') }} />
+              naKlaar={{ label: t.werkbank.snapHoe, actie: () => naarDeel('snappen') }} />
           </Suspense>
           {paneelOpen && (
             <button className="wb-bouwpil" onClick={() => naarDeel('bouwen')}>
               <DeelIcoon id="bouwen" />
-              {staat.stap >= aantal ? 'Naar de tafel' : `Verder bouwen ${staat.stap + 1}/${aantal}`}
+              {staat.stap >= aantal ? t.werkbank.naarTafel : t.werkbank.verderBouwen(staat.stap + 1, aantal)}
             </button>
           )}
         </main>
@@ -107,7 +103,7 @@ export function Werkbank(p: OpzetProps) {
         <aside className="wb-paneel" aria-label={deelInfo.naam} aria-hidden={!paneelOpen} inert={!paneelOpen}>
           <div className="wb-paneel-kop">
             <span className="wb-paneel-naam"><DeelIcoon id={deel} />{deelInfo.naam}</span>
-            <button className="wb-sluit" onClick={() => naarDeel('bouwen')} aria-label="Paneel sluiten, terug naar de tafel">
+            <button className="wb-sluit" onClick={() => naarDeel('bouwen')} aria-label={t.werkbank.paneelSluiten}>
               <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
             </button>
           </div>
@@ -125,8 +121,8 @@ function EspKnop({ code }: { code: string }) {
   const b = useBordje()
   if (b.status === 'niet-ondersteund') return null
   if (b.status === 'los' || b.status === 'verbinden')
-    return <button className="wb-esp" onClick={() => void bordje.verbind()} disabled={b.status === 'verbinden'}><i aria-hidden /> Verbind ESP32</button>
+    return <button className="wb-esp" onClick={() => void bordje.verbind()} disabled={b.status === 'verbinden'}><i aria-hidden /> {t.esp.verbind}</button>
   if (b.status === 'draait')
-    return <button className="wb-esp wb-esp--draait" onClick={() => void bordje.stop()} title="Stop de code op je ESP32"><i aria-hidden /> ■ Stop</button>
-  return <button className="wb-esp wb-esp--aan" onClick={() => void bordje.run(code)} disabled={b.status === 'bezig'} title="Zet deze code op je ESP32 en start hem"><i aria-hidden /> ▶ Run op ESP32</button>
+    return <button className="wb-esp wb-esp--draait" onClick={() => void bordje.stop()} title={t.werkbank.stopTip}><i aria-hidden /> ■ {t.esp.stop}</button>
+  return <button className="wb-esp wb-esp--aan" onClick={() => void bordje.run(code)} disabled={b.status === 'bezig'} title={t.werkbank.runTip}><i aria-hidden /> ▶ {t.esp.run}</button>
 }

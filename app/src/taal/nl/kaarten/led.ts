@@ -1,4 +1,4 @@
-import type { OnderdeelKaart } from '../model/kaart'
+import type { OnderdeelKaart } from '../../../model/kaart'
 
 export const ledKaart: OnderdeelKaart = {
   sleutel: 'led',

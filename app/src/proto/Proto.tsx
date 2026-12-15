@@ -21,6 +21,7 @@ import { analyseer } from '../model/netten'
 import type { Les } from '../model/types'
 import { ga } from '../route'
 import { useVoortgang } from '../voortgang'
+import { t } from '../taal'
 import { Codewerkplek, RunKnoppen, Segment } from './Codewerkplek'
 import './proto.css'
 
@@ -32,7 +33,7 @@ const RAIL = 84
 const LINKS_MINI = 340
 const veer = { type: 'spring', stiffness: 210, damping: 30, mass: 1 } as const
 
-const NAMEN: Record<Variant, string> = { a: 'Focus per moment', b: 'Twee werkplekken', c: 'Verschuifbaar' }
+const NAMEN: Record<Variant, string> = t.werkplek.varianten
 
 export default function Proto({ variant: v, les }: { variant: string; les: Les }) {
   const variant: Variant = v === 'b' || v === 'c' ? v : 'a'
@@ -128,12 +129,12 @@ export default function Proto({ variant: v, les }: { variant: string; les: Les }
     if (programmeren || deel === 'code') return <Codewerkplek staat={staat} verdieping={verdieping} />
     const verder = (label: string, d: DeelId) => <button className="knop-hoofd" onClick={() => naarDeel(d)}>{label} <span aria-hidden>→</span></button>
     switch (deel) {
-      case 'missie': return <MissieDeel les={les} verdieping={verdieping} compact actie={verder('Wat heb je nodig?', 'onderdelen')} />
-      case 'onderdelen': return <OnderdelenDeel les={les} begrepen={voortgang.begrepen} compact onKaart={(s) => ga({ naam: 'onderdelen', kaart: s })} actie={verder('Begin met bouwen', 'bouwen')} />
+      case 'missie': return <MissieDeel les={les} verdieping={verdieping} compact actie={verder(t.werkbank.volgende.missie!, 'onderdelen')} />
+      case 'onderdelen': return <OnderdelenDeel les={les} begrepen={voortgang.begrepen} compact onKaart={(s) => ga({ naam: 'onderdelen', kaart: s })} actie={verder(t.werkbank.volgende.onderdelen!, 'bouwen')} />
       case 'snappen': return <SnappenDeel staat={staat} verdieping={verdieping} compact
         actie={variant === 'b'
-          ? <button className="knop-hoofd" onClick={() => setWerkplek('programmeren')}>Naar de code <span aria-hidden>→</span></button>
-          : verder('Naar de code', 'code')} />
+          ? <button className="knop-hoofd" onClick={() => setWerkplek('programmeren')}>{t.werkplek.naarDeCode} <span aria-hidden>→</span></button>
+          : verder(t.werkplek.naarDeCode, 'code')} />
       case 'verder': return <VerderDeel les={les} compact volgende={volgende} onVolgende={() => volgende && ga({ naam: 'proto', variant, id: volgende.id })} onOverzicht={() => ga({ naam: 'overzicht' })} />
       default: return null
     }
@@ -144,26 +145,26 @@ export default function Proto({ variant: v, les }: { variant: string; les: Les }
     <MotionConfig reducedMotion="user">
       <div className={`pt pt--${variant} pt--${focus}`}>
         <header className="pt-kop">
-          <button className="pt-terug" onClick={() => ga({ naam: 'overzicht' })}><span aria-hidden>←</span> Lessen</button>
+          <button className="pt-terug" onClick={() => ga({ naam: 'overzicht' })}><span aria-hidden>←</span> {t.werkbank.lessen}</button>
           <div className="pt-titel">
             <span className="pt-nummer">{les.nummer}</span>
             <span className="pt-naam">{les.titel}</span>
           </div>
           {variant === 'b' && (
             <Segment waarde={werkplek} onKies={(x) => setWerkplek(x as Werkplek)}
-              opties={[{ id: 'bouwen', label: 'Bouwen' }, { id: 'programmeren', label: 'Programmeren' }]} />
+              opties={[{ id: 'bouwen', label: t.werkplek.bouwen }, { id: 'programmeren', label: t.werkplek.programmeren }]} />
           )}
           <div className="pt-kop-rechts">
             <Wisselaar variant={variant} les={les} />
             {!(programmeren || deel === 'code') && <RunKnoppen code={staat.actieveCode} />}
             <button className={`pt-diepte${verdieping ? ' aan' : ''}`} aria-pressed={verdieping} onClick={() => wijzig((x) => ({ ...x, verdieping: !verdieping }))}>
-              <span className="pt-schakel" aria-hidden /> Verdieping
+              <span className="pt-schakel" aria-hidden /> {t.werkbank.verdieping}
             </button>
           </div>
         </header>
 
         <motion.div ref={romp} className="pt-romp" style={{ gridTemplateColumns: kolommen }}>
-          <nav className="pt-rail" aria-label="Delen van de les" inert={programmeren}>
+          <nav className="pt-rail" aria-label={t.werkbank.delenVanLes} inert={programmeren}>
             {delenInRail.map((d) => {
               const actief = !programmeren && d.id === deel
               return (
@@ -180,17 +181,17 @@ export default function Proto({ variant: v, les }: { variant: string; les: Les }
           <section className={`pt-links${mini ? ' pt-links--mini' : ''}`}>
             <motion.div className="pt-tafel" layout transition={veer}
               onClick={mini ? () => (programmeren ? setWerkplek('bouwen') : setDeel('bouwen')) : undefined}>
-              <Suspense fallback={<div className="pt-laden">Bouwtafel laden…</div>}>
+              <Suspense fallback={<div className="pt-laden">{t.bouwtafel.laden}</div>}>
                 <Bouwtafel staat={staat} verdieping={verdieping} onGebouwd={() => wijzig((x) => (x.gebouwd.includes(les.id) ? x : { ...x, gebouwd: [...x.gebouwd, les.id] }))}
                   naKlaar={variant === 'b'
-                    ? { label: 'Naar de code', actie: () => setWerkplek('programmeren') }
-                    : { label: 'Naar de code', actie: () => setDeel('code') }} />
+                    ? { label: t.werkplek.naarDeCode, actie: () => setWerkplek('programmeren') }
+                    : { label: t.werkplek.naarDeCode, actie: () => setDeel('code') }} />
               </Suspense>
               <AnimatePresence>
                 {mini && (
                   <motion.div className="pt-tafel-label" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ delay: 0.15 }}>
-                    <span>{staat.versie === 'eigen' ? '3D volgt de code uit het boek' : '3D-tafel'}</span>
-                    <span className="pt-tafel-groot">Vergroot ↗</span>
+                    <span>{staat.versie === 'eigen' ? t.werkplek.tafelVolgtBoek : t.werkplek.tafel}</span>
+                    <span className="pt-tafel-groot">{t.werkplek.vergroot}</span>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -201,7 +202,7 @@ export default function Proto({ variant: v, les }: { variant: string; les: Les }
                   <Pinnen les={les} />
                   <p className="pt-echt">
                     <span className="pt-echt-stip" aria-hidden />
-                    Jouw code draait op de echte ESP32: kijk naar je breadboard.
+                    {t.werkplek.echteEsp}
                   </p>
                 </motion.div>
               )}
@@ -211,13 +212,13 @@ export default function Proto({ variant: v, les }: { variant: string; les: Les }
           <aside className="pt-paneel" aria-hidden={paneelDoel === 0} inert={paneelDoel === 0}>
             {variant === 'c' && focus !== 'bouwen' && (
               <div className="pt-greep" onPointerDown={begin} onPointerMove={beweeg} onPointerUp={los} onPointerCancel={los}
-                role="separator" aria-orientation="vertical" aria-label="Versleep om de verdeling te veranderen">
+                role="separator" aria-orientation="vertical" aria-label={t.werkplek.versleep}>
                 <motion.span className="pt-greep-lijn" whileHover={{ scaleY: 1.4 }} />
               </div>
             )}
             <div className="pt-paneel-binnen" style={{ minWidth: focus === 'lezen' ? standen.bord : undefined }}>
               {!(programmeren || deel === 'code') && (
-                <button className="pt-sluit" onClick={() => setDeel('bouwen')} aria-label="Paneel sluiten">
+                <button className="pt-sluit" onClick={() => setDeel('bouwen')} aria-label={t.werkbank.paneelSluiten}>
                   <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
                 </button>
               )}
@@ -247,9 +248,9 @@ function Pinnen({ les }: { les: Les }) {
       const aan = n.aansluitingen.filter((a) => a.onderdeel.type !== 'draad').map((a) => {
         const o = a.onderdeel
         if (o.type === 'chip') return `${CHIP_NAAM[o.model]} · ${a.naam}`
-        if (o.type === 'led') return `LED (${a.naam})`
-        if (o.type === 'weerstand') return 'weerstand'
-        if (o.type === 'knop') return 'drukknop'
+        if (o.type === 'led') return t.werkplek.pinLed(a.naam)
+        if (o.type === 'weerstand') return t.werkplek.weerstand
+        if (o.type === 'knop') return t.werkplek.drukknop
         return o.type
       })
       for (const pin of io) uit.push({ pin, wat: [...new Set(aan)].join(', ') || '—' })
@@ -258,7 +259,7 @@ function Pinnen({ les }: { les: Les }) {
   }, [les])
   return (
     <div className="pt-pinnen">
-      <h3>Op je breadboard</h3>
+      <h3>{t.werkplek.opJeBreadboard}</h3>
       <ul>
         {regels.map((r, i) => (
           <motion.li key={r.pin} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.12 + i * 0.05 }}>
@@ -273,8 +274,8 @@ function Pinnen({ les }: { les: Les }) {
 /** Zwevend knopje om tussen de prototypes te wisselen (alleen voor de vergelijking). */
 function Wisselaar({ variant, les }: { variant: Variant; les: Les }) {
   return (
-    <div className="pt-wisselaar" role="navigation" aria-label="Prototype">
-      <span className="pt-wisselaar-label">Prototype</span>
+    <div className="pt-wisselaar" role="navigation" aria-label={t.werkplek.prototype}>
+      <span className="pt-wisselaar-label">{t.werkplek.prototype}</span>
       {(['a', 'b', 'c'] as const).map((x) => (
         <button key={x} className={x === variant ? 'actief' : ''} onClick={() => ga({ naam: 'proto', variant: x, id: les.id }, true)} title={NAMEN[x]}>
           {x === variant && <motion.span layoutId="pt-wissel-blok" className="pt-wisselaar-blok" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}

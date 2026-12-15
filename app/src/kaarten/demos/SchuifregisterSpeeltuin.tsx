@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { LED_KLEUR_HEX } from '../../model/elektriciteit'
 
-/** Een passagier in de trein: een bit met een vaste id, zodat hij zichtbaar door de wagons schuift. */
+/** Een bit in het schuifregister, met een vaste id, zodat hij zichtbaar door de plekken schuift. */
 interface Passagier { id: number; aan: boolean }
 interface Trein { wagons: Passagier[]; uit: Passagier | null }
 
@@ -36,7 +36,7 @@ export function SchuifregisterSpeeltuin() {
     timers.current.push(window.setTimeout(() => setPuls(null), 260))
   }
 
-  // De trein staat ook in een ref: de tijdgestuurde acties van "verstuur" lezen zo altijd de laatste stand.
+  // Het schuifregister staat ook in een ref: de tijdgestuurde acties van "verstuur" lezen zo altijd de laatste stand.
   const treinRef = useRef(trein)
   const zetTrein = (t: Trein) => {
     treinRef.current = t
@@ -78,7 +78,7 @@ export function SchuifregisterSpeeltuin() {
 
   return (
     <div className="speeltuin">
-      <svg viewBox="0 0 600 290" className="speeltuin-svg sr" role="img" aria-label={`Lampjes: ${binair(waarde)}`}>
+      <svg viewBox="0 0 600 290" className="speeltuin-svg sr" role="img" aria-label={`LEDs: ${binair(waarde)}`}>
         <defs>
           <filter id="sr-gloed" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="7" /></filter>
         </defs>
@@ -94,14 +94,14 @@ export function SchuifregisterSpeeltuin() {
           </g>
         ))}
 
-        {/* De nieuwe passagier die bij DS klaarstaat */}
+        {/* De nieuwe bit die bij DS klaarstaat */}
         <g transform={`translate(${celX(0) - 40}, ${RIJ_TREIN})`}>
           <g className="sr-wachtend"><circle r="9" className={`sr-passagier${ds ? ' sr-passagier--aan' : ''}`} /></g>
         </g>
 
         {/* Rijlabels */}
-        <text x="168" y={RIJ_TREIN - 30} className="sr-rijlabel">Schuifregister · de trein</text>
-        <text x="168" y={RIJ_PERRON - 30} className="sr-rijlabel">Opslag · het perron</text>
+        <text x="168" y={RIJ_TREIN - 30} className="sr-rijlabel">Schuifregister · binnenkomende bits</text>
+        <text x="168" y={RIJ_PERRON - 30} className="sr-rijlabel">Opslagregister · naar de uitgangen</text>
 
         {Array.from({ length: 8 }, (_, i) => (
           <g key={i}>
@@ -111,7 +111,7 @@ export function SchuifregisterSpeeltuin() {
           </g>
         ))}
 
-        {/* Passagiers rijden mee: elke passagier houdt zijn id, dus hij schuift zichtbaar op */}
+        {/* Elke bit houdt zijn id, dus hij schuift zichtbaar op */}
         {trein.wagons.map((w, i) => (
           <g key={w.id} className="sr-rijder" style={{ transform: `translate(${celX(i)}px, ${RIJ_TREIN}px)` }}>
             <circle r="9" className={`sr-passagier${w.aan ? ' sr-passagier--aan' : ''}`} />
@@ -124,10 +124,10 @@ export function SchuifregisterSpeeltuin() {
         )}
         <text x={celX(8) - 6} y={RIJ_TREIN + 34} className="sr-q">Q7′</text>
 
-        {/* Uitstappen op het perron: korte golf bij elk fluitsignaal */}
+        {/* Doorzetten naar de uitgangen: korte golf bij elke puls op STcp */}
         {fluitTik > 0 && <rect key={fluitTik} x={celX(0) - 22} y={RIJ_TREIN - 22} width={46 * 7 + 44} height={RIJ_PERRON - RIJ_TREIN + 44} rx="12" className="sr-fluit" />}
 
-        {/* De lampjes */}
+        {/* De LEDs */}
         {perron.map((aan, i) => (
           <g key={i} transform={`translate(${celX(i)}, 248)`}>
             <circle r="16" fill={LED_KLEUR_HEX.rood} filter="url(#sr-gloed)" className="sr-led-gloed" style={{ opacity: aan ? 0.75 : 0 }} />
@@ -143,7 +143,7 @@ export function SchuifregisterSpeeltuin() {
             <button className={ds ? 'actief' : ''} onClick={() => setDs(true)} disabled={bezig}>DS = 1 · aan</button>
           </div>
           <button className="knop-wissel" onClick={() => schuif(ds)} disabled={bezig}><span>→</span> Schuif <code>SHcp</code></button>
-          <button className="knop-wissel knop-wissel--fluit" onClick={fluit} disabled={bezig}><span>♪</span> Fluitsignaal <code>STcp</code></button>
+          <button className="knop-wissel knop-wissel--fluit" onClick={fluit} disabled={bezig}><span>↓</span> Doorzetten <code>STcp</code></button>
           <button className="link" onClick={leegmaken} disabled={bezig}>Leegmaken</button>
         </div>
         <div className="sr-knoppen">
@@ -158,12 +158,12 @@ export function SchuifregisterSpeeltuin() {
         <span className="meting"><strong>{waarde}</strong> <span className="sr-binair">{binair(waarde)}</span></span>
         <p>
           {bezig
-            ? 'De ESP32 stuurt 8 passagiers de trein in, de hoogste bit eerst, en geeft daarna het fluitsignaal.'
+            ? 'De ESP32 schuift 8 bits de chip in, de hoogste eerst, en geeft daarna een puls op STcp.'
             : gelukt
-              ? 'Gelukt! Alleen Q0 en Q7 branden. In bits is dat 10000001, en dat is het getal 129.'
+              ? 'Gelukt. Alleen Q0 en Q7 branden. In bits is dat 10000001, en dat is het getal 129.'
               : wachtOpFluit
-                ? 'De trein is anders dan het perron, maar de lampjes veranderen pas bij het fluitsignaal (STcp).'
-                : 'Kies aan of uit op DS en druk op Schuif. Elke tik schuift de hele trein één wagon op.'}
+                ? 'Het schuifregister wijkt af van de uitgangen, maar de LEDs veranderen pas bij een puls op STcp.'
+                : 'Kies aan of uit op DS en druk op Schuif. Elke puls schuift alle bits één plek op.'}
         </p>
       </div>
     </div>

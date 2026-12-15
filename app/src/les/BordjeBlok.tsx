@@ -1,6 +1,6 @@
 /**
- * "Op je ESP32": de code die je ziet direct op het echte bordje zetten via USB (Web Serial).
- * Een run-balk onder de code, met daaronder "Wat het bordje zegt" als inklapbare console: dicht
+ * "Op je ESP32": de code die je ziet direct op de echte ESP32 zetten via USB (Web Serial).
+ * Een run-balk onder de code, met daaronder "Uitvoer van de ESP32" als inklapbare console: dicht
  * tenzij je hem nodig hebt, en vanzelf open bij een fout.
  * Kan de browser dat niet (Safari, iPad), dan de stappen voor Thonny.
  */
@@ -20,7 +20,7 @@ export function BordjeBlok({ code, versieNaam, meteenMag, terugval, onder }: {
   code: string
   /** "uit het boek" of "jouw versie", voor in de status. */
   versieNaam: string
-  /** Mag een verandering (schuifje) meteen opnieuw naar het bordje? Niet bij zelf typen. */
+  /** Mag een verandering (schuifje) meteen opnieuw naar de ESP32? Niet bij zelf typen. */
   meteenMag: boolean
   terugval: ReactNode
   onder?: ReactNode
@@ -29,7 +29,7 @@ export function BordjeBlok({ code, versieNaam, meteenMag, terugval, onder }: {
   const [meteen, setMeteen] = useState(true)
   const doos = useRef<HTMLPreElement>(null)
 
-  // Schuif je aan een speelknop terwijl de code draait: meteen opnieuw naar het bordje.
+  // Schuif je aan een speelknop terwijl de code draait: meteen opnieuw naar de ESP32.
   const vorige = useRef(code)
   // (De stand lezen we via een ref: een statuswissel mag de geplande run niet afbreken.)
   const nu = useRef(b)
@@ -78,8 +78,8 @@ export function BordjeBlok({ code, versieNaam, meteenMag, terugval, onder }: {
             <span className="ld-esp-status"><i aria-hidden />{OMSCHRIJVING[b.status]}</span>
           </div>
           <p className="ld-klein">
-            Sluit het bordje met de USB-kabel aan en klik op <b>Verbind</b>. Kies dan de poort van het bordje
-            (vaak iets met <i>USB Serial</i>, <i>CP210x</i> of <i>CH340</i>). Thonny moet dicht zijn: er kan maar één programma tegelijk met het bordje praten.
+            Sluit de ESP32 met de USB-kabel aan en klik op <b>Verbind</b>. Kies dan de poort van de ESP32
+            (vaak iets met <i>USB Serial</i>, <i>CP210x</i> of <i>CH340</i>). Thonny moet dicht zijn: er kan maar één programma tegelijk met de ESP32 verbonden zijn.
           </p>
           <div className="ld-esp-knoppen">
             <button className="knop-hoofd" onClick={() => void bordje.verbind()} disabled={b.status === 'verbinden'}>
@@ -105,13 +105,13 @@ export function BordjeBlok({ code, versieNaam, meteenMag, terugval, onder }: {
           {meteenMag && (
             <label className="ld-esp-meteen">
               <input type="checkbox" checked={meteen} onChange={(e) => setMeteen(e.target.checked)} />
-              Schuif je aan een knop, dan gaat de nieuwe code meteen naar het bordje
+              Schuif je aan een knop, dan gaat de nieuwe code meteen naar de ESP32
             </label>
           )}
           <details className={`ld-esp-console${fout ? ' is-fout' : ''}`} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
             <summary>
               <span className="ld-esp-console-pijl" aria-hidden>›</span>
-              <span>Wat het bordje zegt</span>
+              <span>Uitvoer van de ESP32</span>
               {!open && laatsteRegel && <span className={`ld-esp-console-laatste u-${laatste!.soort}`}>{laatsteRegel}</span>}
               {nieuw > 0 && <span className="ld-esp-console-nieuw" aria-label={`${nieuw} nieuwe regels`}>{nieuw > 99 ? '99+' : nieuw}</span>}
             </summary>

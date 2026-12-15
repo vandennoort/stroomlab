@@ -81,7 +81,7 @@ async function leesLus(p: SerialPort) {
       lezer = null
     }
   }
-  if (poort === p) await opruimen('De verbinding met het bordje is verbroken. Zit de USB-kabel er nog in?')
+  if (poort === p) await opruimen('De verbinding met de ESP32 is verbroken. Zit de USB-kabel er nog in?')
 }
 
 async function opruimen(melding: string | null) {
@@ -103,7 +103,7 @@ export const bordje = {
       const p = await navigator.serial.requestPort()
       await p.open({ baudRate: 115200 })
       // DTR en RTS gelijk houden: dan reset of blokkeert het auto-reset-circuit van de ESP32 niet.
-      try { await p.setSignals({ dataTerminalReady: false, requestToSend: false }) } catch { /* niet elk bordje */ }
+      try { await p.setSignals({ dataTerminalReady: false, requestToSend: false }) } catch { /* niet elke ESP32-variant */ }
       poort = p
       schrijver = p.writable!.getWriter()
       repl = new Repl(
@@ -141,7 +141,7 @@ export const bordje = {
         volgende = wachtend
       }
     } catch (e) {
-      zet({ melding: e instanceof Error ? e.message + ' Probeer de RST-knop op het bordje, of trek de kabel er even uit.' : String(e) })
+      zet({ melding: e instanceof Error ? e.message + ' Druk op de RST-knop van de ESP32, of haal de kabel er even uit.' : String(e) })
     } finally {
       versturen = false
       wachtend = null
@@ -155,7 +155,7 @@ export const bordje = {
 
 if (typeof navigator !== 'undefined' && navigator.serial) {
   navigator.serial.addEventListener('disconnect', (e) => {
-    if ((e.target as SerialPort) === poort) void opruimen('Het bordje is losgekoppeld.')
+    if ((e.target as SerialPort) === poort) void opruimen('De ESP32 is losgekoppeld.')
   })
 }
 

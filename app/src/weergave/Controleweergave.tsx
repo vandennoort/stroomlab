@@ -222,7 +222,7 @@ export function SchemaUitleg({ les, analyse, markering, stroom, kringGesloten, v
     kop = net.naam
     tekst = verdieping
       ? `Alles in dit net is met elkaar verbonden en heeft dezelfde spanning. Op het breadboard: ${[...net.strips].filter((s) => !s.startsWith('bord:')).join(', ') || 'alleen een pin van het bord'}.`
-      : 'Eén stuk draad in het schema. Op het breadboard kan dat meerdere gaatjes en draadjes zijn: alles wat oplicht hoort erbij.'
+      : 'Eén stuk draad in het schema. Op het breadboard kan dat meerdere gaatjes en draden zijn: alles wat oplicht hoort erbij.'
   } else if (!kringGesloten) {
     kop = 'Kring nog open'
     tekst = 'Bij de open rondjes ontbreekt nog een verbinding. Zolang de kring niet rond is, kan er geen stroom lopen.'

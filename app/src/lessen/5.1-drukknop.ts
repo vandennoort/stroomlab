@@ -17,7 +17,7 @@ export const drukknop: Les = {
   ],
   missie: {
     simpel:
-      'Tot nu toe vertelde de ESP32 de LED wat hij moest doen. Nu gaat hij luisteren: druk je op de knop, dan gaat het lampje aan. Dat is precies hoe elke knop op een apparaat werkt.',
+      'Tot nu toe vertelde de ESP32 de LED wat hij moest doen. Nu leest hij ook iets in: druk je op de knop, dan gaat de LED aan. Zo werkt elke knop op een apparaat.',
     verdieping:
       'IO14 is een digitale ingang. De knop verbindt hem met 3,3 V (HIGH); losgelaten trekt een 10 kΩ-weerstand hem naar GND (LOW). De code leest de ingang en zet IO26 (uitgang) hetzelfde.',
   },
@@ -101,25 +101,25 @@ while True:
         led.value(0)
 `,
     idee: {
-      kort: { simpel: 'Het bordje kijkt steeds opnieuw, heel snel: is de knop ingedrukt? Ja: lampje aan. Nee: lampje uit. Het kijkt zo vaak dat het voelt alsof de knop het lampje direct aanzet.' },
+      kort: { simpel: 'De ESP32 controleert steeds opnieuw, heel snel: is de knop ingedrukt? Ja: LED aan. Nee: LED uit. Dat gaat zo vaak per seconde dat het lijkt alsof de knop de LED direct aanzet.' },
       stappen: [
-        { titel: 'Eén pin luistert, één pin stuurt', regels: [4, 5], simpel: 'Pin 14 is een ingang voor de knop, pin 26 een uitgang voor het lampje.' },
-        { titel: 'Steeds opnieuw kijken', regels: [7, 8, 9, 10, 11, 12, 13, 14], simpel: 'In de lus: lees de knop. Is hij 1 (ingedrukt), dan lampje aan, anders uit.' },
+        { titel: 'Eén pin leest, één pin stuurt', regels: [4, 5], simpel: 'Pin 14 is een ingang voor de knop, pin 26 een uitgang voor de LED.' },
+        { titel: 'Steeds opnieuw lezen', regels: [7, 8, 9, 10, 11, 12, 13, 14], simpel: 'In de lus: lees de knop. Is hij 1 (ingedrukt), dan LED aan, anders uit.' },
       ],
     },
     annotaties: [
-      { regels: [1, 2], simpel: 'De gereedschapskisten voor pinnen en tijd.' },
+      { regels: [1, 2], simpel: 'De modules voor pinnen en tijd laden.' },
       {
         regels: [4],
-        simpel: 'Pin 14 wordt een ingang: de ESP32 luistert hier.',
+        simpel: 'Pin 14 wordt een ingang: hier leest de ESP32 de knop.',
         verdieping: 'machine.Pin.IN maakt GPIO14 een digitale ingang zonder interne pull-weerstand; daarvoor zorgt de 10 kΩ.',
         koppeling: ['esp32:IO14'],
       },
       { regels: [5], simpel: 'Pin 26 wordt een uitgang, voor de LED.', koppeling: ['esp32:IO26'] },
       { regels: [7], simpel: 'Steeds opnieuw, heel snel achter elkaar.' },
       { regels: [9], simpel: 'Is de knop ingedrukt? Dan leest de pin 1.', verdieping: 'button.value() geeft 1 bij HIGH (3,3 V) en 0 bij LOW (0 V).' },
-      { regels: [11], simpel: 'Ja: lampje aan.', koppeling: ['stroompad'] },
-      { regels: [12, 14], simpel: 'Nee: lampje uit.' },
+      { regels: [11], simpel: 'Ja: LED aan.', koppeling: ['stroompad'] },
+      { regels: [12, 14], simpel: 'Nee: LED uit.' },
     ],
   },
 

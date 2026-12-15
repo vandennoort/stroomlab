@@ -17,7 +17,7 @@ export const KIT: KitOnderdeel[] = [
   { sleutel: 'breadboard', naam: 'Breadboard', soort: 'verbinder' },
   { sleutel: 'weerstand', naam: 'Weerstand', soort: 'remmer', type: 'weerstand' },
   { sleutel: 'condensator', naam: 'Condensator', soort: 'remmer' },
-  { sleutel: 'draad', naam: 'Draadjes', soort: 'verbinder', type: 'draad' },
+  { sleutel: 'draad', naam: 'Verbindingsdraden', soort: 'verbinder', type: 'draad' },
   { sleutel: 'transistor', naam: 'Transistor', soort: 'chip' },
   { sleutel: '74hc595', naam: '74HC595', soort: 'chip', type: 'chip' },
   { sleutel: 'l293d', naam: 'L293D', soort: 'chip' },

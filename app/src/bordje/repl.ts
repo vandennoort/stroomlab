@@ -8,7 +8,7 @@
  *   code + Ctrl-D  voer uit → "OK", dan de uitvoer, Ctrl-D, de foutmelding, Ctrl-D, ">"
  *
  * Deze klasse weet niets van USB: ze krijgt tekst binnen via `ontvang` en schrijft via `schrijf`.
- * Zo is ze te testen met een nagebootst bordje.
+ * Zo is ze te testen met een nagebootste ESP32.
  */
 
 export type UitvoerSoort = 'uit' | 'fout' | 'info'
@@ -44,7 +44,7 @@ export class Repl {
     this.events = events
   }
 
-  /** Alles wat het bordje stuurt komt hier binnen. */
+  /** Alles wat de ESP32 stuurt komt hier binnen. */
   ontvang(stuk: string) {
     this.buffer += stuk
     this.verwerk()
@@ -99,7 +99,7 @@ export class Repl {
 
   private tot(marker: string, ms: number): Promise<string> {
     return new Promise((klaar, mis) => {
-      const t = setTimeout(() => { this.wachter = null; mis(new ReplFout(`Geen antwoord van het bordje (wachtte op ${JSON.stringify(marker)}).`)) }, ms)
+      const t = setTimeout(() => { this.wachter = null; mis(new ReplFout(`Geen antwoord van de ESP32 (wachtte op ${JSON.stringify(marker)}).`)) }, ms)
       this.wachter = { marker, klaar: (s) => { clearTimeout(t); klaar(s) } }
       this.verwerk()
     })
@@ -107,7 +107,7 @@ export class Repl {
 
   get draait() { return this.fase !== 'stil' }
 
-  /** Stop wat er draait (Ctrl-C) en wacht tot het bordje weer vrij is. */
+  /** Stop wat er draait (Ctrl-C) en wacht tot de ESP32 weer vrij is. */
   async stop() {
     if (!this.draait) return
     this.gestopt = true
@@ -115,7 +115,7 @@ export class Repl {
     await this.schrijf(CTRL_C)
     const t = await Promise.race([vrij.then(() => true), pauze(1500).then(() => false)])
     if (!t) {
-      // Het bordje reageert niet netjes: forceer een schone start bij de volgende run.
+      // De ESP32 reageert niet netjes: forceer een schone start bij de volgende run.
       this.fase = 'stil'
       this.gestopt = false
       this.events.status('vrij')
@@ -123,7 +123,7 @@ export class Repl {
   }
 
   /**
-   * Voer code uit op het bordje. Begint met een schone lei (soft reset), zodat er niets van een
+   * Voer code uit op de ESP32. Begint met een schone lei (soft reset), zodat er niets van een
    * vorige run blijft hangen. Komt terug zodra de code draait; uitvoer komt via de events.
    */
   async run(code: string) {
@@ -144,7 +144,7 @@ export class Repl {
       await this.schrijf(CTRL_D)
       await this.tot('soft reboot', 2500)
       await this.tot(PROMPT, 4000)
-      // De code in stukjes, zodat de buffer van het bordje niet overloopt.
+      // De code in stukjes, zodat de buffer van de ESP32 niet overloopt.
       const bron = code.replace(/\r\n/g, '\n')
       for (let i = 0; i < bron.length; i += 256) {
         await this.schrijf(bron.slice(i, i + 256))

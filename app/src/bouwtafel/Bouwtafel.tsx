@@ -19,7 +19,7 @@ import './bouwtafel.css'
  *  - tonen:    hologrammen laten zien waar het hoort; jij steekt het in het echt.
  *  - vallen:   "Zit erin": de onderdelen vallen op hun plek en je gaat meteen door naar de volgende stap.
  *              Geen aparte check: je ziet het bord naast je eigen bouwsel, dat is de check.
- * Daarna: zo hoort het te werken, en zet de code op het echte bordje.
+ * Daarna: zo hoort het te werken, en zet de code op de echte ESP32.
  */
 type Gloed = { punt: Aansluitpunt; kleur: 'accent' | 'goed' | 'fout' }
 interface Wijzer { titel: string; sub?: string }
@@ -401,10 +401,10 @@ export default function Bouwtafel({ staat, verdieping, onVerdieping, onGebouwd, 
         {klaar && (
           <BorderBeam size="sm" duration={3.2} strength={0.9}>
             <div className="klaar-kaart">
-              <p className="bouwkaart-boven">Gebouwd · nu het echte werk</p>
+              <p className="bouwkaart-boven">Gebouwd · nu de code</p>
               <h2>{naKlaar ? 'Klaar! Zo hoort het te werken' : 'Zet de code op je ESP32'}</h2>
               {!naKlaar && <ol className="klaar-stappen">
-                <li>Sluit het bordje met de USB-kabel aan op de computer.</li>
+                <li>Sluit de ESP32 met de USB-kabel aan op de computer.</li>
                 <li>Open <b>Thonny</b> en kies rechtsonder <b>MicroPython (ESP32)</b>.</li>
                 <li>Open <code>{les.code.bestand}</code> en druk op <b>Run ▶</b>.</li>
               </ol>}

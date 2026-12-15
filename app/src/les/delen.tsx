@@ -31,7 +31,7 @@ export const DELEN: { id: DeelId; naam: string; vraag: string }[] = [
   { id: 'onderdelen', naam: 'Onderdelen', vraag: 'Wat heb je nodig?' },
   { id: 'bouwen', naam: 'Bouwen', vraag: 'Stap voor stap op je breadboard' },
   { id: 'snappen', naam: 'Snappen', vraag: 'Hoe loopt de stroom?' },
-  { id: 'code', naam: 'Code', vraag: 'Wat zeg je tegen het bordje?' },
+  { id: 'code', naam: 'Code', vraag: 'De code voor de ESP32' },
   { id: 'verder', naam: 'Verder', vraag: 'Zelf uitproberen' },
 ]
 
@@ -97,7 +97,7 @@ interface KitRegel { sleutel: string; naam: string; aantal: number; detail?: Rea
 /** De boodschappenlijst van een les: alles wat je uit de doos pakt, met aantallen. */
 export function kitVoor(les: Les): KitRegel[] {
   const regels: KitRegel[] = [
-    { sleutel: 'esp32', naam: 'ESP32-bordje op het uitbreidingsbord', aantal: 1 },
+    { sleutel: 'esp32', naam: 'ESP32 op het uitbreidingsbord', aantal: 1 },
     { sleutel: 'breadboard', naam: 'Breadboard', aantal: 1 },
     { sleutel: 'usb', naam: 'USB-kabel', aantal: 1 },
   ]
@@ -106,7 +106,7 @@ export function kitVoor(les: Les): KitRegel[] {
     const [sleutel, naam, kaart] =
       o.type === 'led' ? [`led-${o.kleur}`, `LED, ${o.kleur}`, 'led']
       : o.type === 'weerstand' ? [`r-${o.ohm}`, `Weerstand ${formatOhm(o.ohm)}`, 'weerstand']
-      : o.type === 'draad' ? ['draad', 'Draadjes', undefined]
+      : o.type === 'draad' ? ['draad', 'Verbindingsdraden', undefined]
       : o.type === 'knop' ? ['knop', 'Drukknop', undefined]
       : [`chip-${o.model}`, `Chip ${CHIP_NAAM[o.model]}`, o.model]
     const g = groep.get(sleutel) ?? { regel: { sleutel, naam, aantal: 0, kaart: kaart && KAARTEN[kaart] ? kaart : undefined }, delen: [] }
@@ -177,7 +177,7 @@ export function OnderdelenDeel({ les, begrepen, compact, onKaart, actie }: {
           </div>
         )}
       </div>
-      <p className="ld-klaar-teller" aria-live="polite">{klaar.size === kit.length ? 'Alles ligt klaar. Op naar het bouwen!' : `${klaar.size} van ${kit.length} klaar`}</p>
+      <p className="ld-klaar-teller" aria-live="polite">{klaar.size === kit.length ? 'Alles ligt klaar. Je kunt gaan bouwen.' : `${klaar.size} van ${kit.length} klaar`}</p>
       {actie && <div className="ld-actie">{actie}</div>}
     </section>
   )
@@ -252,8 +252,8 @@ export function SnappenDeel({ staat, verdieping, compact, actie }: { staat: LesS
         <StroomKeuze staat={staat} />
       </div>
       <p className="ld-lead">
-        Het schema laat zien <em>waarom</em> het werkt, los van waar de draadjes zitten. De stroom gaat van de pin, door de
-        onderdelen, terug naar GND. Tik een stukje aan om te zien wat het is.
+        Het schema laat zien <em>waarom</em> het werkt, los van waar de draden zitten. De stroom gaat van de pin, door de
+        onderdelen, terug naar GND. Tik een onderdeel of verbinding aan om te zien wat het is.
       </p>
       <SchemaBeeld staat={staat} verdieping={verdieping} />
       {actie && <div className="ld-actie">{actie}</div>}
@@ -342,7 +342,13 @@ export function CodeBeeld({ staat, verdieping, markeer }: { staat: LesStaat; ver
   useEffect(() => {
     if (!markeer?.length) return
     const el = doek.current?.querySelector(`[data-regel="${markeer[0]}"]`)
-    el?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+    // Alleen de dichtstbijzijnde scrollbare ouder verschuiven, niet de hele pagina of het paneel eromheen.
+    let doos = el?.parentElement ?? null
+    while (doos && !(/(auto|scroll)/.test(getComputedStyle(doos).overflowY) && doos.scrollHeight > doos.clientHeight)) doos = doos.parentElement
+    if (el instanceof HTMLElement && doos) {
+      const doel = el.getBoundingClientRect().top - doos.getBoundingClientRect().top + doos.scrollTop - doos.clientHeight / 2 + el.offsetHeight / 2
+      doos.scrollTo({ top: doel, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    }
   }, [markeer])
 
   return (
@@ -394,7 +400,7 @@ export function Speelknoppen({ staat }: { staat: LesStaat }) {
         <h2 className="ld-kop">Probeer het</h2>
         {gewijzigd && <button className="knop-tekst" onClick={staat.herstelWaarden}>Zoals in het boek</button>}
       </div>
-      <p className="ld-klein">Schuif en kijk wat er gebeurt. De code verandert mee, en het lampje ook.</p>
+      <p className="ld-klein">Schuif en kijk wat er gebeurt. De code verandert mee, en de LED ook.</p>
       {knoppen.map((k, i) => (
         <label key={k.regel} className="ld-schuif">
           <span className="ld-schuif-label">{k.label} <small>regel {k.regel}</small></span>
@@ -411,9 +417,9 @@ export function OpHetBordje({ les, verdieping, zonderStappen }: { les: Les; verd
   return (
     <div className="ld-blok ld-bordje">
       {!zonderStappen && <>
-        <h2 className="ld-kop">Zet hem op je ESP32</h2>
+        <h2 className="ld-kop">Zet de code op je ESP32</h2>
         <ol className="ld-stappenlijst">
-          <li>Sluit het bordje met de USB-kabel aan op de computer.</li>
+          <li>Sluit de ESP32 met de USB-kabel aan op de computer.</li>
           <li>Open <b>Thonny</b> en kies rechtsonder <b>MicroPython (ESP32)</b>.</li>
           <li>Open <code>{les.code.bestand}</code> (of plak de code hierboven) en druk op <b>Run ▶</b>.</li>
         </ol>
@@ -447,7 +453,7 @@ export function CodeDeel({ staat, verdieping, compact, actie }: {
   // Wat is er anders dan in het boek? (Ook een waarde die je van de schuifjes meenam.)
   const gewijzigd = useMemo(() => (staat.eigen !== null ? gewijzigdeRegels(basis.code.bron, staat.eigen) : new Set<number>()), [basis.code.bron, staat.eigen])
 
-  // Gaf het bordje een fout op jouw code? Dan die regel markeren, tot je weer iets verandert.
+  // Gaf de ESP32 een fout op jouw code? Dan die regel markeren, tot je weer iets verandert.
   const b = useBordje()
   const laatste = b.uitvoer.at(-1)
   const foutTekst = laatste?.soort === 'fout' ? laatste.tekst : null
@@ -464,7 +470,7 @@ export function CodeDeel({ staat, verdieping, compact, actie }: {
     <section className={`ld ld-codedeel${compact ? ' ld--compact' : ''}`}>
       <div className="ld-codedeel-hoofd">
         <p className="ld-boven">Code</p>
-        <h1 className="ld-titel">Wat zeg je tegen het bordje?</h1>
+        <h1 className="ld-titel">De code</h1>
         {!eigen && <CodeIdeeBlok les={les} verdieping={verdieping} gekozen={ideeStap} onKies={setIdeeStap} />}
 
         <div className="ld-versie">
@@ -490,7 +496,7 @@ export function CodeDeel({ staat, verdieping, compact, actie }: {
               <CodeEditor waarde={eigenCode} onWijzig={staat.zetEigen} gewijzigd={gewijzigd} fout={foutLijn} label={`Jouw versie van ${les.code.bestand}`} />
             </div>
             {foutLijn !== null && (
-              <p className="ld-eigen-fout" role="status">Het bordje snapt <b>regel {foutLijn}</b> niet. Kijk bij <i>Wat het bordje zegt</i> wat er misging.</p>
+              <p className="ld-eigen-fout" role="status">De ESP32 kan <b>regel {foutLijn}</b> niet uitvoeren. Kijk bij <i>Uitvoer van de ESP32</i> wat er misging.</p>
             )}
             <p className="ld-klein ld-eigen-noot">
               Jouw versie draait alleen op je echte ESP32. Het schema en de bouwtafel volgen de code uit het boek.
@@ -537,7 +543,7 @@ export function VerderDeel({ les, compact, volgende, onVolgende, onOverzicht }: 
     <section className={`ld ld-verder${compact ? ' ld--compact' : ''}`}>
       <p className="ld-boven">Verder</p>
       <h1 className="ld-titel">Zelf uitproberen</h1>
-      <p className="ld-lead">Het werkt! Nu ben jij aan de beurt. Kies een uitdaging en pas de code of de schakeling aan.</p>
+      <p className="ld-lead">Het werkt. Nu ben jij aan de beurt: kies een uitdaging en pas de code of de schakeling aan.</p>
       <ul className="ld-uitdagingen">
         {les.uitdagingen.map((u, i) => (
           <li key={u.titel} className={gedaan.has(i) ? 'is-gedaan' : ''}>

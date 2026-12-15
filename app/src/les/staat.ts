@@ -66,7 +66,7 @@ export interface LesStaat {
   maakEigen(): void
   /** Gooi jouw versie weg en ga terug naar het boek. */
   naarBoek(): void
-  /** De code die Run naar het bordje stuurt: wat je nu ziet. */
+  /** De code die Run naar de ESP32 stuurt: wat je nu ziet. */
   actieveCode: string
 }
 

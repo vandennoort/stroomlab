@@ -9,15 +9,19 @@ const SLEUTEL = 'stroomlab.voortgang.v1'
 export interface Voortgang {
   begrepen: string[]
   verdieping: boolean
+  /** Geluidjes op de bouwtafel. */
+  geluid: boolean
   /** Lessen die op de bouwtafel helemaal gebouwd zijn. */
   gebouwd: string[]
   /** Per les: welke delen je al bekeken hebt (missie, bouwen, code …). */
   delen: Record<string, string[]>
+  /** Per les: wat je bij Onderdelen al klaargelegd hebt. */
+  klaargelegd: Record<string, string[]>
   /** De les waar je het laatst mee bezig was, voor "Verder waar je was". */
   laatsteLes: string | null
 }
 
-const LEEG: Voortgang = { begrepen: [], verdieping: false, gebouwd: [], delen: {}, laatsteLes: null }
+const LEEG: Voortgang = { begrepen: [], verdieping: false, geluid: true, gebouwd: [], delen: {}, klaargelegd: {}, laatsteLes: null }
 
 function lees(): Voortgang {
   try {

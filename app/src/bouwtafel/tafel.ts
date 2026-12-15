@@ -28,7 +28,7 @@ export interface TafelGebeurtenissen {
   zelfGedraaid?(): void
 }
 
-export type Aanzicht = 'schuin' | 'boven' | 'dichtbij' | 'stap'
+export type Aanzicht = 'schuin' | 'boven' | 'stap'
 
 const ACCENT = new Color('#2dd4bf')
 const GOED = new Color('#4ade80')
@@ -52,6 +52,8 @@ export class Tafel {
   private frame = 0
   private ro: ResizeObserver
   private maatVeranderd = false
+  /** Je hebt het beeld vast, maar het is nog niet bewogen. */
+  private vastgepakt = false
   /** Niets laten pulseren of ademen: je bent ergens anders mee bezig. */
   rustig = false
   /** De technische tekening ligt over het beeld: wel bijblijven, niet tekenen. */
@@ -150,7 +152,18 @@ export class Tafel {
     this.controls.minDistance = 10
     this.controls.maxDistance = 140
     this.controls.maxPolarAngle = Math.PI * 0.46
-    this.controls.addEventListener('start', () => { this.tweens = this.tweens.filter((t) => !(t as { camera?: boolean }).camera); this.op.zelfGedraaid?.() })
+    this.controls.addEventListener('start', () => {
+      const aantal = this.tweens.length
+      this.tweens = this.tweens.filter((t) => !(t as { camera?: boolean }).camera)
+      // Een vlucht onderbroken: de camera staat nu ergens halverwege. Anders telt het pas als hij beweegt.
+      if (this.tweens.length < aantal) this.op.zelfGedraaid?.()
+      else this.vastgepakt = true
+    })
+    this.controls.addEventListener('change', () => {
+      if (!this.vastgepakt) return
+      this.vastgepakt = false
+      this.op.zelfGedraaid?.()
+    })
 
     this.composer = new EffectComposer(this.renderer)
     this.composer.addPass(new RenderPass(this.scene, this.camera))
@@ -361,17 +374,30 @@ export class Tafel {
     if (this.bord) this.bord.aanLampje.emissiveIntensity = bordAan ? 4 : 0
   }
 
+  /** Röntgen aan of uit: een scanlijn trekt over het breadboard en laat de koperen strips zien. */
   rontgen(aan: boolean) {
-    this.bb.strips.visible = aan
-    const [lichaam, boven] = this.bb.huid
-    lichaam.opacity = aan ? 0.08 : 1
-    boven.opacity = aan ? 0.22 : 1
-    // Alleen doorzichtig in röntgenmodus: een doorzichtig breadboard wordt ná de LED's getekend als
+    const { scan, strips, huid } = this.bb
+    const doel = aan ? scan.tot : scan.van
+    if (scan.x.value === doel) return
+    this.tweens = this.tweens.filter((t) => !(t as { scan?: boolean }).scan)
+    // Alleen doorzichtig zolang het nodig is: een doorzichtig breadboard wordt ná de LED's getekend als
     // die verder van de camera staan, en snijdt ze dan af.
-    for (const mat of [lichaam, boven]) {
-      if (mat.transparent !== aan) { mat.transparent = aan; mat.needsUpdate = true }
-      mat.depthWrite = !aan
+    const doorzichtig = (ja: boolean) => {
+      strips.visible = ja
+      for (const mat of huid) {
+        if (mat.transparent !== ja) { mat.transparent = ja; mat.needsUpdate = true }
+        mat.depthWrite = !ja
+      }
     }
+    doorzichtig(true)
+    const van = scan.x.value
+    const klaar = () => { scan.x.value = doel; if (!aan) doorzichtig(false) }
+    if (verminderd) { klaar(); return }
+    const t: Tween & { scan: boolean } = {
+      scan: true, duur: 0.75, t: 0, klaar,
+      stap: (u) => { scan.x.value = van + (doel - van) * (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2) },
+    }
+    this.tween(t)
   }
 
   private rimpel(p: Vector3, kleur: Color) {
@@ -397,10 +423,8 @@ export class Tafel {
     const doel = rond?.clone() ?? new Vector3(0, -1, 1.5)
     const richting =
       naam === 'boven' ? new Vector3(0, 1, 0.02) :
-      naam === 'dichtbij' ? this.camera.position.clone().sub(this.controls.target).normalize() :
       new Vector3(-0.08, 0.78, 0.62)
-    if (naam === 'dichtbij' && richting.y < 0.45) richting.set(-0.08, 0.78, 0.62)
-    const afstand = naam === 'dichtbij' ? 34 : naam === 'stap' ? 50 : this.passendeAfstand(naam === 'boven' ? 70 : 74)
+    const afstand = naam === 'stap' ? 50 : this.passendeAfstand(naam === 'boven' ? 70 : 74)
     this.vlieg(doel.clone().add(richting.normalize().multiplyScalar(afstand)), doel, duur)
   }
 
@@ -433,7 +457,7 @@ export class Tafel {
     this.vlieg(midden.clone().add(new Vector3(-0.08, 0.78, 0.62).normalize().multiplyScalar(afstand)), midden, duur)
   }
 
-  /** Het midden van een paar onderdelen (voor 'dichtbij'). */
+  /** Het midden van een paar onderdelen (voor 'stap'). */
   middenVan(ids: string[]) {
     const ms = ids.map((id) => this.onderdelen.get(id)?.midden).filter((v): v is Vector3 => !!v)
     if (!ms.length) return undefined
@@ -443,6 +467,7 @@ export class Tafel {
   }
 
   private vlieg(naarPos: Vector3, naarDoel: Vector3, duur: number) {
+    this.vastgepakt = false
     this.tweens = this.tweens.filter((t) => !(t as { camera?: boolean }).camera)
     if (duur <= 0 || verminderd) {
       this.camera.position.copy(naarPos)

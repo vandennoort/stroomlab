@@ -1,9 +1,7 @@
 .ko { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: clamp(10px, 3vh, 32px) clamp(10px, 3vw, 40px); border: 0; background: rgb(8 9 11 / 0.62); color: var(--tekst); overflow: hidden; }
 .ko[open] { display: grid; place-items: center; }
 .ko::backdrop { background: transparent; }
-.ko-venster { position: relative; width: min(1040px, 100%); max-height: 100%; min-height: 0; display: flex; background: var(--bg); border: 1px solid var(--rand); border-radius: 24px; overflow: hidden; box-shadow: 0 40px 90px -30px rgb(0 0 0 / 0.7); outline: none; }
-.ko-inhoud { flex: 1; min-width: 0; overflow: auto; overscroll-behavior: contain; padding: clamp(20px, 4vw, 40px); }
-.ko-sluit { position: absolute; top: 14px; right: 18px; z-index: 4; width: 44px; height: 44px; border-radius: 13px; border: 1px solid var(--rand); background: var(--vlak); color: var(--tekst-2); display: grid; place-items: center; cursor: pointer; transition: color 0.2s, background 0.2s; }
-.ko-sluit:hover { background: var(--vlak-2); color: var(--tekst); }
-.ko-sluit svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.ko .kaart-held { padding-right: 52px; }
+.ko-venster { position: relative; width: min(960px, 100%); max-height: 100%; min-height: 0; display: flex; background: var(--bg); border: 1px solid var(--rand); border-radius: 18px; overflow: hidden; box-shadow: 0 40px 90px -30px rgb(0 0 0 / 0.7); outline: none; }
+.ko-inhoud { flex: 1; min-width: 0; overflow: auto; overscroll-behavior: contain; padding: clamp(16px, 3vw, 28px); }
+.ko-sluit { position: absolute; top: 12px; right: 12px; z-index: 4; }
+.ko .kaart-held { padding-right: 44px; }

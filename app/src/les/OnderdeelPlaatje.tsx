@@ -2,6 +2,7 @@
  * Kleine tekening van een onderdeel, zodat je ziet wat je uit de doos moet pakken. Altijd op een
  * licht vlakje: zwarte chips en borden vallen anders weg op een donkere achtergrond.
  */
+import type { ReactNode } from 'react'
 import { kleurcode } from '../hardware/onderdelen'
 import { LED_KLEUR_HEX } from '../model/elektriciteit'
 import type { Draad, LedKleur } from '../model/types'
@@ -18,11 +19,12 @@ const METAAL = '#9aa0a8'
 const reeks = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 export function OnderdeelPlaatje({ plaatje, groot }: { plaatje: Plaatje; groot?: boolean }) {
-  return (
-    <span className={`ld-plaatje${groot ? ' ld-plaatje--groot' : ''}`} aria-hidden>
-      <svg viewBox="0 0 64 48"><Tekening p={plaatje} /></svg>
-    </span>
-  )
+  return <PlaatjeVlak groot={groot}><Tekening p={plaatje} /></PlaatjeVlak>
+}
+
+/** Het lichte vlakje; de tekening erin is 64 bij 48. */
+export function PlaatjeVlak({ groot, children }: { groot?: boolean; children: ReactNode }) {
+  return <span className={`ld-plaatje${groot ? ' ld-plaatje--groot' : ''}`} aria-hidden><svg viewBox="0 0 64 48">{children}</svg></span>
 }
 
 function Tekening({ p }: { p: Plaatje }) {

@@ -6,6 +6,7 @@
  */
 import { animate, AnimatePresence, motion, MotionConfig, useMotionValue, useTransform } from 'motion/react'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useBordje } from '../bordje/bordje'
 import { CHIP_NAAM } from '../hardware/chips'
 import { volgendeLes } from '../lessen/overzicht'
 import { analyseer } from '../model/netten'
@@ -14,8 +15,14 @@ import { ga } from '../route'
 import { t } from '../taal'
 import type { Voortgang } from '../voortgang'
 import { KaartOverlay } from '../weergave/KaartOverlay'
-import { Codewerkplek, RunKnoppen } from './Codewerkplek'
-import { DELEN, DeelIcoon, isDeel, MissieDeel, OnderdelenDeel, type DeelId } from './delen'
+import { geluidAan } from '../bouwtafel/geluid'
+import { Icoon } from '../ui/Icoon'
+import { Knop } from '../ui/Knop'
+import { Tips } from '../ui/Tips'
+import { Codewerkplek } from './Codewerkplek'
+import { DELEN, isDeel, MissieDeel, OnderdelenDeel, type DeelId } from './delen'
+import { Draad } from './Draad'
+import { EspStatus } from './EspStatus'
 import { useLesStaat } from './staat'
 import './lespagina.css'
 
@@ -24,13 +31,12 @@ const Bouwtafel = lazy(() => import('../bouwtafel/Bouwtafel'))
 
 type Focus = 'bouwen' | 'lezen' | 'schrijven'
 
-const RAIL = 84
 const LINKS_MINI = 340
 /** Smaller dan dit: de tafel boven, het paneel eronder en de stappen als balk onderaan. */
 const SMAL = 900
 /** Hoogte van de strook met de kleine tafel en je pinnen, als je op een smal scherm zelf schrijft. */
 const STROOK = 210
-const TABBALK = 66
+const TABBALK = 57
 const veer = { type: 'spring', stiffness: 210, damping: 30, mass: 1 } as const
 
 export function Lespagina({ les, deel: deelUitRoute, voortgang, wijzig }: {
@@ -43,6 +49,8 @@ export function Lespagina({ les, deel: deelUitRoute, voortgang, wijzig }: {
   const verdieping = voortgang.verdieping
   const [kaart, setKaart] = useState<string | null>(null)
   const staat = useLesStaat(les, deel === 'code')
+
+  useEffect(() => { geluidAan(voortgang.geluid) }, [voortgang.geluid])
 
   const focus: Focus = deel === 'bouwen' ? 'bouwen' : staat.schrijft ? 'schrijven' : 'lezen'
 
@@ -57,7 +65,7 @@ export function Lespagina({ les, deel: deelUitRoute, voortgang, wijzig }: {
 
   // ── Maten: gemeten ruimte → kolommen (breed) of rijen (smal), geveerd ────────
   const romp = useRef<HTMLDivElement>(null)
-  const [{ w, h }, setMaat] = useState(() => ({ w: innerWidth, h: innerHeight - 58 }))
+  const [{ w, h }, setMaat] = useState(() => ({ w: innerWidth, h: innerHeight - 49 }))
   useLayoutEffect(() => {
     const el = romp.current
     if (!el) return
@@ -71,7 +79,7 @@ export function Lespagina({ les, deel: deelUitRoute, voortgang, wijzig }: {
   const smal = w < SMAL
   const vrij = h - TABBALK
   const leesMaat = smal ? Math.round(vrij * 0.58) : Math.round(Math.min(540, Math.max(424, w * 0.37)))
-  const schrijfMaat = smal ? vrij - (h > 700 ? STROOK : 0) : Math.max(leesMaat, w - RAIL - LINKS_MINI)
+  const schrijfMaat = smal ? vrij - (h > 700 ? STROOK : 0) : Math.max(leesMaat, w - LINKS_MINI)
   const paneelDoel = focus === 'bouwen' ? 0 : focus === 'lezen' ? leesMaat : schrijfMaat
 
   const paneel = useMotionValue(paneelDoel)
@@ -82,11 +90,11 @@ export function Lespagina({ les, deel: deelUitRoute, voortgang, wijzig }: {
     const loop = animate(paneel, paneelDoel, veer)
     return () => loop.stop()
   }, [paneel, paneelDoel, smal])
-  const kolommen = useTransform(() => (smal ? 'minmax(0, 1fr)' : `${RAIL}px minmax(0, 1fr) ${Math.max(0, paneel.get())}px`))
+  const kolommen = useTransform(() => (smal ? 'minmax(0, 1fr)' : `minmax(0, 1fr) ${Math.max(0, paneel.get())}px`))
   const rijen = useTransform(() => (smal ? `minmax(0, 1fr) ${Math.max(0, paneel.get())}px auto` : 'minmax(0, 1fr)'))
 
   // Is er te weinig plek voor de hele tafel? Dan de kleine tafel met je pinnen ernaast of eronder.
-  const mini = focus !== 'bouwen' && (smal ? focus === 'schrijven' : w - RAIL - paneelDoel < 470)
+  const mini = focus !== 'bouwen' && (smal ? focus === 'schrijven' : w - paneelDoel < 470)
 
   // ── Navigatie ─────────────────────────────────────────────────────────────
   const naarDeel = useCallback((d: DeelId) => ga({ naam: 'les', id: les.id, deel: d === 'missie' ? null : d }, true), [les.id])
@@ -104,14 +112,19 @@ export function Lespagina({ les, deel: deelUitRoute, voortgang, wijzig }: {
     return () => removeEventListener('keydown', op)
   }, [naarDeel])
 
+  const wisselKlaar = (s: string) => wijzig((v) => {
+    const al = v.klaargelegd[les.id] ?? []
+    return { ...v, klaargelegd: { ...v.klaargelegd, [les.id]: al.includes(s) ? al.filter((x) => x !== s) : [...al, s] } }
+  })
+
   const aantal = les.bouwstappen.length
-  const klaarGebouwd = staat.stap >= aantal
   const gebouwd = voortgang.gebouwd.includes(les.id)
-  const door = (label: string, d: DeelId) => <button className="knop-hoofd" onClick={() => naarDeel(d)}>{label} <span aria-hidden>→</span></button>
+  const door = (label: string, d: DeelId) => <Knop soort="hoofd" onClick={() => naarDeel(d)}>{label}<Icoon naam="verder" /></Knop>
+  const draad = <Draad deel={deel} gezien={voortgang.delen[les.id] ?? []} bouwStap={staat.stap} bouwTotaal={aantal} gebouwd={gebouwd} onKies={naarDeel} onder={smal} />
   const paneelInhoud = (() => {
     switch (deel) {
       case 'missie': return <MissieDeel les={les} verdieping={verdieping} actie={door(t.lespagina.watNodig, 'onderdelen')} />
-      case 'onderdelen': return <OnderdelenDeel les={les} begrepen={voortgang.begrepen} onKaart={setKaart} actie={door(t.lespagina.beginBouwen, 'bouwen')} />
+      case 'onderdelen': return <OnderdelenDeel les={les} klaargelegd={voortgang.klaargelegd[les.id] ?? []} onWissel={wisselKlaar} onKaart={setKaart} actie={door(t.lespagina.beginBouwen, 'bouwen')} />
       case 'code': return <Codewerkplek staat={staat} verdieping={verdieping} />
       case 'bouwen': return null
     }
@@ -121,47 +134,34 @@ export function Lespagina({ les, deel: deelUitRoute, voortgang, wijzig }: {
     <MotionConfig reducedMotion="user">
       <div className={`lp lp--${focus}${smal ? ' lp--smal' : ''}`}>
         <header className="lp-kop">
-          <button className="lp-terug" onClick={() => ga({ naam: 'overzicht' })} aria-label={t.lespagina.alleLessen}>
-            <span aria-hidden>←</span> <span className="lp-lang">{t.lespagina.lessen}</span>
-          </button>
-          <div className="lp-titel">
-            <span className="lp-nummer">{les.nummer}</span>
-            <span className="lp-naam">{les.titel}</span>
+          <div className="lp-kop-links">
+            <Knop icoon="terug" tip={t.lespagina.alleLessen} onClick={() => ga({ naam: 'overzicht' })} />
+            <div className="lp-titel">
+              <span className="lp-nummer">{les.nummer}</span>
+              <span className="lp-naam">{les.titel}</span>
+            </div>
           </div>
+          {smal ? <span /> : draad}
           <div className="lp-kop-rechts">
-            {deel !== 'code' && <RunKnoppen code={staat.actieveCode} />}
-            <button className={`lp-diepte${verdieping ? ' aan' : ''}`} aria-pressed={verdieping} aria-label={t.lespagina.verdieping} onClick={() => wijzig((x) => ({ ...x, verdieping: !verdieping }))}>
-              <span className="lp-schakel" aria-hidden /> <span className="lp-lang">{t.lespagina.verdieping}</span>
-            </button>
+            {deel !== 'code' && <><EspStatus code={staat.actieveCode} /><span className="streep" /></>}
+            <Knop icoon="verdieping" aan={verdieping} tip={t.lespagina.verdieping} onClick={() => wijzig((x) => ({ ...x, verdieping: !verdieping }))} />
+            <Knop icoon={voortgang.geluid ? 'geluid' : 'stil'} aria-pressed={voortgang.geluid} aria-label={t.lespagina.geluid}
+              tip={voortgang.geluid ? t.lespagina.geluidUit : t.lespagina.geluidAan} onClick={() => wijzig((x) => ({ ...x, geluid: !x.geluid }))} />
             {volgende && (
-              <button className={`lp-volgende${gebouwd ? ' lp-volgende--klaar' : ''}`} onClick={() => ga({ naam: 'les', id: volgende.id, deel: null })}
-                title={t.lespagina.volgendeLes(volgende.nummer, volgende.titel)} aria-label={t.lespagina.volgendeLes(volgende.nummer, volgende.titel)}>
-                <span className="lp-lang">{t.lespagina.les(volgende.nummer)}</span> <span aria-hidden>→</span>
-              </button>
+              // Is deze les gebouwd, dan mag de volgende opvallen.
+              <Knop className={gebouwd ? 'lp-volgende--klaar' : undefined} tip={t.lespagina.volgendeLes(volgende.nummer, volgende.titel)}
+                aria-label={t.lespagina.volgendeLes(volgende.nummer, volgende.titel)} onClick={() => ga({ naam: 'les', id: volgende.id, deel: null })}>
+                {gebouwd && <span className="lp-lang">{t.lespagina.les(volgende.nummer)}</span>}<Icoon naam="verder" />
+              </Knop>
             )}
           </div>
         </header>
 
         <motion.div ref={romp} className="lp-romp" style={{ gridTemplateColumns: kolommen, gridTemplateRows: rijen }}>
-          <nav className="lp-rail" aria-label={t.lespagina.stappen}>
-            {DELEN.map((d, i) => {
-              const actief = d.id === deel
-              return (
-                <motion.button key={d.id} className={`lp-rail-knop${actief ? ' actief' : ''}`} onClick={() => naarDeel(d.id)} whileTap={{ scale: 0.94 }}
-                  aria-current={actief ? 'page' : undefined} title={`${i + 1} · ${d.vraag}`}>
-                  {actief && <motion.span layoutId="lp-rail-actief" className="lp-rail-blok" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
-                  <DeelIcoon id={d.id} />
-                  <span>{d.naam}</span>
-                  {d.id === 'bouwen' && <span className={`lp-rail-badge${klaarGebouwd ? ' klaar' : ''}`}>{klaarGebouwd ? '✓' : `${staat.stap + 1}/${aantal}`}</span>}
-                </motion.button>
-              )
-            })}
-          </nav>
-
           <section className={`lp-links${mini ? ' lp-links--mini' : ''}`}>
             <motion.div className="lp-tafel" layout transition={veer} onClick={mini ? () => naarDeel('bouwen') : undefined}>
               <Suspense fallback={<div className="lp-laden">{t.bouwtafel.laden}</div>}>
-                <Bouwtafel staat={staat} verdieping={verdieping} mini={mini}
+                <Bouwtafel staat={staat} verdieping={verdieping} mini={mini} bouwen={deel === 'bouwen'} voorbeeld={deel === 'missie' || deel === 'onderdelen'}
                   onGebouwd={() => wijzig((x) => (x.gebouwd.includes(les.id) ? x : { ...x, gebouwd: [...x.gebouwd, les.id] }))}
                   naKlaar={{ label: t.lespagina.naarDeCode, actie: () => naarDeel('code') }} />
               </Suspense>
@@ -178,10 +178,7 @@ export function Lespagina({ les, deel: deelUitRoute, voortgang, wijzig }: {
               {mini && (
                 <motion.div className="lp-pinnen-vak" layout initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={veer}>
                   <Pinnen les={les} />
-                  <p className="lp-echt">
-                    <span className="lp-echt-stip" aria-hidden />
-                    {t.werkplek.echteEsp}
-                  </p>
+                  <EchteEsp />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -191,12 +188,10 @@ export function Lespagina({ les, deel: deelUitRoute, voortgang, wijzig }: {
             {/* Tijdens het in- en uitschuiven houdt de inhoud zijn maat, zodat tekst niet herloopt. */}
             <div className="lp-paneel-binnen" style={focus === 'lezen' ? (smal ? { minHeight: leesMaat } : { minWidth: leesMaat }) : undefined}>
               {deel !== 'code' && (
-                <button className="lp-sluit" onClick={() => naarDeel('bouwen')} aria-label={t.lespagina.paneelSluiten}>
-                  <svg viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-                </button>
+                <Knop icoon="sluit" className="lp-sluit" tip={t.lespagina.paneelSluiten} toets="Esc" onClick={() => naarDeel('bouwen')} />
               )}
               <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={deel} className={`lp-paneel-inhoud${deel === 'code' ? ' lp-paneel-inhoud--code' : ''}`}
+                <motion.div key={deel} className="lp-paneel-inhoud"
                   initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }}
                   transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}>
                   {paneelInhoud}
@@ -204,10 +199,26 @@ export function Lespagina({ les, deel: deelUitRoute, voortgang, wijzig }: {
               </AnimatePresence>
             </div>
           </aside>
+          {smal && draad}
         </motion.div>
+        <Tips />
         <KaartOverlay sleutel={kaart} voortgang={voortgang} wijzig={wijzig} onSluit={() => setKaart(null)} />
       </div>
     </MotionConfig>
+  )
+}
+
+/** Draait jouw code ook echt? Zegt alleen wat er nu met de ESP32 aan de hand is. */
+function EchteEsp() {
+  const { status } = useBordje()
+  const draait = status === 'draait'
+  return (
+    <p className={`lp-echt${draait ? ' lp-echt--draait' : ''}`} role="status">
+      <i aria-hidden />
+      {status === 'niet-ondersteund' ? t.werkplek.chromeTip
+        : draait ? t.werkplek.echteEsp.draait
+        : status === 'los' || status === 'verbinden' ? t.werkplek.echteEsp.los : t.werkplek.echteEsp.verbonden}
+    </p>
   )
 }
 

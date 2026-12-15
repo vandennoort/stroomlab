@@ -3,6 +3,7 @@ import { KAARTEN, gebruiktIn } from './kaarten'
 import { LESSEN } from './lessen'
 import { ga, pad, useRoute, type Route } from './route'
 import { t } from './taal'
+import { useSchuifblok } from './ui/schuifblok'
 import { useVoortgang } from './voortgang'
 import { Controleweergave } from './weergave/Controleweergave'
 import { Kaart } from './weergave/Kaart'
@@ -39,16 +40,13 @@ export default function App() {
   const werkLes = route.naam === 'werk' ? LESSEN.find((l) => l.id === route.id) ?? LESSEN[0] : null
 
   return (
-    <div className="pagina">
+    <div className={`pagina${route.naam === 'werk' ? ' pagina--breed' : ''}`}>
       <header className="balk">
         <button className="merk merk-knop" onClick={() => ga({ naam: 'overzicht' })}>
           <span className="merk-teken" aria-hidden />
           <span>{t.app.naam}</span>
         </button>
-        <nav className="segment hoofdnav" aria-label={t.app.hoofdmenu}>
-          <button className={route.naam === 'overzicht' || route.naam === 'les' ? 'actief' : ''} onClick={() => ga({ naam: 'overzicht' })}>{t.app.lessen}</button>
-          <button className={route.naam === 'onderdelen' ? 'actief' : ''} onClick={() => ga({ naam: 'onderdelen', kaart: null })}>{t.app.onderdelen}</button>
-        </nav>
+        <Hoofdnav nu={route.naam === 'onderdelen' ? 'onderdelen' : route.naam === 'werk' ? null : 'overzicht'} />
         <span className="balk-ruimte" />
       </header>
 
@@ -92,5 +90,22 @@ export default function App() {
         )}
       </main>
     </div>
+  )
+}
+
+/** Lessen of Onderdelen, met hetzelfde schuivende blok als de keuzes in de app. */
+function Hoofdnav({ nu }: { nu: 'overzicht' | 'onderdelen' | null }) {
+  const { houder, blok } = useSchuifblok<HTMLDivElement>(nu)
+  const knop = (id: 'overzicht' | 'onderdelen', label: string, naar: Route) => (
+    <button type="button" className="k k--stil" data-actief={nu === id} aria-current={nu === id ? 'page' : undefined} onClick={() => ga(naar)}>{label}</button>
+  )
+  return (
+    <nav className="balkje" aria-label={t.app.hoofdmenu}>
+      <div ref={houder} className="segm">
+        <span ref={blok} className="segm-blok" aria-hidden />
+        {knop('overzicht', t.app.lessen, { naam: 'overzicht' })}
+        {knop('onderdelen', t.app.onderdelen, { naam: 'onderdelen', kaart: null })}
+      </div>
+    </nav>
   )
 }

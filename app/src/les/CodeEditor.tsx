@@ -48,7 +48,7 @@ const kleuren = HighlightStyle.define([
 ])
 
 const thema = EditorView.theme({
-  '&': { backgroundColor: '#15171b', color: '#e7e9ee', fontSize: '14.5px' },
+  '&': { backgroundColor: '#15171b', color: '#e7e9ee', fontSize: '13px' },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: "'JetBrains Mono', ui-monospace, monospace", lineHeight: '1.6' },
   '.cm-content': { padding: '8px 0', caretColor: '#ffd58a' },

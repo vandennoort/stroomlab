@@ -28,11 +28,13 @@ export interface Toestand {
   pwm: Map<Esp32Pin, number>
   /** Wat een module laat zien, per onderdeel-id. */
   beeld: Map<string, ModuleBeeld>
+  /** Toonhoogte (Hz) van het PWM-signaal, voor een passieve zoemer. Geen toon: null. */
+  toon: number | null
 }
 
 /** Een lege toestand: alles uit. */
 export function legeToestand(t: Partial<Toestand> = {}): Toestand {
-  return { hoog: new Set(), ingedrukt: new Set(), chips: new Map(), pwm: new Map(), beeld: new Map(), ...t }
+  return { hoog: new Set(), ingedrukt: new Set(), chips: new Map(), pwm: new Map(), beeld: new Map(), toon: null, ...t }
 }
 
 /** Alles aan, alles ingedrukt: zo zie je elke kring die er kán zijn. */
@@ -43,6 +45,7 @@ export function volleToestand(les: Les): Toestand {
     chips: new Map(les.onderdelen.filter((o) => o.type === 'chip').map((o) => [o.id, 0xff])),
     pwm: new Map(),
     beeld: new Map(),
+    toon: null,
   }
 }
 
@@ -293,7 +296,7 @@ export function analyseer(les: Les, toestand: Toestand = volleToestand(les)): An
 
 /** Alle bronnen die nu stroom leveren: hoge ESP32-uitgangen, de voeding, en aan staande chipuitgangen. */
 function zoekStroompaden(les: Les, toestand: Toestand, netten: Net[], netVan: Map<string, Net>, chipsWerken: Map<string, boolean>): Stroompad[] {
-  const bruggen = les.onderdelen.flatMap((o) => bruggenVan(o, toestand.ingedrukt.has(o.id)))
+  const bruggen = les.onderdelen.flatMap((o) => bruggenVan(o, o.type !== 'transistor' && toestand.ingedrukt.has(o.id)))
   const bronnen: { sleutel: string; bron: Bron; net: Net | undefined; duty: number }[] = []
 
   for (const s of les.signalen) {
@@ -316,12 +319,22 @@ function zoekStroompaden(les: Les, toestand: Toestand, netten: Net[], netVan: Ma
     })
   }
 
-  const paden: Stroompad[] = []
-  for (const b of bronnen) {
-    const stappen = b.net && zoekPad(b.net, netVan, bruggen)
-    if (stappen) paden.push({ sleutel: b.sleutel, bron: b.bron, stappen, duty: b.duty })
+  const zoek = (bruggen: Brug[]) => {
+    const paden: Stroompad[] = []
+    for (const b of bronnen) {
+      const stappen = b.net && zoekPad(b.net, netVan, bruggen)
+      if (stappen) paden.push({ sleutel: b.sleutel, bron: b.bron, stappen, duty: b.duty })
+    }
+    return paden
   }
-  return paden
+
+  // Een transistor gaat pas open (collector → emitter) als er stroom door zijn basis loopt. Eerst zoeken
+  // met alle transistors dicht; daarna die met basisstroom openzetten en opnieuw zoeken.
+  const dicht = zoek(bruggen)
+  const open = new Set(dicht.flatMap((p) => p.stappen.flatMap((s) => (s.soort === 'onderdeel' && s.brug.sleutel === `${s.onderdeel.id}.be` ? [s.onderdeel.id] : []))))
+  if (!open.size) return dicht
+  const transistors = les.onderdelen.filter((o) => o.type === 'transistor' && open.has(o.id))
+  return zoek([...bruggen, ...transistors.flatMap((o) => bruggenVan(o, true).filter((b) => b.sleutel.endsWith('.ce')))])
 }
 
 /** Diepte-eerst zoeken door netten en bruggen, van het net van de bron naar een net met GND. */

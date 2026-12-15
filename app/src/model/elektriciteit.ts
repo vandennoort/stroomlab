@@ -2,6 +2,7 @@
  * Het eenvoudige rekenmodel achter de speeltuinen: genoeg om het gedrag te laten zien,
  * geen precieze simulatie.
  */
+import type { Brug } from '../hardware/onderdelen'
 import type { Bron, Stroompad } from './netten'
 import type { LedKleur } from './types'
 
@@ -10,6 +11,11 @@ export const DREMPEL: Record<LedKleur, number> = { rood: 2.0, geel: 2.05, groen:
 
 export const LED_KLEUR_HEX: Record<LedKleur, string> = {
   rood: '#ff3b3b', geel: '#ffd60a', groen: '#2fd27a', blauw: '#3d8bff', wit: '#f4f4f8',
+}
+
+/** De spanning die over een brug wegvalt als er stroom loopt: een LED naar kleur, een transistor ± 0,7 V. */
+export function drempelVan(b: Brug): number {
+  return b.drempel ?? (b.licht ? DREMPEL[b.licht] : 0)
 }
 
 /** Stroom in mA door een LED met serieweerstand. Verkeerd om of onder de drempel: 0. */
@@ -47,7 +53,7 @@ export function rekenPad(pad: Stroompad): { mA: number; piek: number; spanning: 
   const V = bronSpanning(pad.bron)
   const bruggen = pad.stappen.flatMap((s) => (s.soort === 'onderdeel' ? [s.brug] : []))
   const netten = pad.stappen.flatMap((s) => (s.soort === 'net' ? [s.net] : []))
-  const drempels = bruggen.reduce((t, b) => t + (b.licht ? DREMPEL[b.licht] : 0), 0)
+  const drempels = bruggen.reduce((t, b) => t + drempelVan(b), 0)
   const ohm = bruggen.reduce((t, b) => t + (b.ohm ?? 0), 0)
   const over = V - drempels
   const vol = over <= 0 ? 0 : ohm === 0 ? Infinity : (over / ohm) * 1000
@@ -59,7 +65,7 @@ export function rekenPad(pad: Stroompad): { mA: number; piek: number; spanning: 
     const b = bruggen[i]
     if (!b) return
     if (b.ohm) v -= vol === Infinity ? v : (vol / 1000) * b.ohm
-    if (b.licht) v = vol > 0 ? v - DREMPEL[b.licht] : 0
+    if (drempelVan(b)) v = vol > 0 ? v - drempelVan(b) : 0
   })
   const duty = pad.duty ?? 1
   return { mA: vol === Infinity || vol === 0 ? vol : vol * duty, piek: vol, spanning }
@@ -73,8 +79,8 @@ export function helderheden(paden: Stroompad[]): Map<string, number> {
     const h = (pad.duty ?? 1) > 0 ? helderheid(rekenPad(pad).piek) * Math.sqrt(pad.duty ?? 1) : 0
     for (const s of pad.stappen) {
       if (s.soort === 'onderdeel' && s.brug.licht) uit.set(s.brug.sleutel, Math.max(uit.get(s.brug.sleutel) ?? 0, h))
-      // Een module die stroom krijgt, staat aan (scherm verlicht, ledstrip klaar voor kleuren).
-      if (s.soort === 'onderdeel' && s.brug.onderdeel.type === 'module') uit.set(s.brug.sleutel, 1)
+      // Een module die stroom krijgt, staat aan (scherm verlicht, ledstrip klaar voor kleuren); een zoemer zoemt.
+      if (s.soort === 'onderdeel' && (s.brug.onderdeel.type === 'module' || s.brug.geluid)) uit.set(s.brug.sleutel, 1)
     }
   }
   return uit

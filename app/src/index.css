@@ -213,6 +213,16 @@ path.raakvlak { fill: none; }
 .strip-band { fill: #f1f0ea; stroke: #cfccc3; stroke-width: 1; }
 .strip-huis { fill: #fbfaf6; stroke: #d6d3ca; }
 .strip-lens { stroke: rgb(0 0 0 / 0.15); }
+.transistor-lijf { fill: #1b1c20; stroke: #0b0b0d; stroke-width: 1; }
+.transistor-tekst { font: 600 6px var(--mono, ui-monospace, monospace); fill: #d9dade; text-anchor: middle; pointer-events: none; }
+.zoemer-lijf { fill: #1b1c20; stroke: #0b0b0d; stroke-width: 1.2; }
+.zoemer-lijf--passief { stroke: #1f6b3a; stroke-width: 2.5; }
+.zoemer-ring { fill: none; stroke: #33343a; stroke-width: 1.2; }
+.zoemer-gat { fill: #050506; }
+.zoemer-plus { font: 700 12px Inter, sans-serif; fill: #d9dade; text-anchor: middle; pointer-events: none; }
+.zoemer-golf { fill: none; stroke: var(--stroom, #38bdf8); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: zoemer-golf 1s ease-out infinite; pointer-events: none; }
+@keyframes zoemer-golf { from { transform: scale(1); opacity: 0.8; } to { transform: scale(1.9); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .zoemer-golf { animation: none; opacity: 0.5; transform: scale(1.3); } }
 .module-pin { font: 600 9px var(--mono, ui-monospace, monospace); fill: #e8eaed; pointer-events: none; }
 @keyframes schijn-in { from { opacity: 0; } }
 .led-plus { font: 700 10px Inter, sans-serif; fill: var(--fout); }
@@ -631,6 +641,10 @@ td { border-bottom: 1px solid var(--rand); padding: 6px 8px; font-variant-numeri
 main.main--breed { max-width: 1680px; padding-top: 16px; padding-bottom: 24px; }
 .tafel--laden { display: grid; place-items: center; color: #a6a9b2; height: clamp(560px, calc(100dvh - 120px), 980px); border-radius: 20px; background: #101216; }
 
+.schema-symbool .schema-pad { stroke: var(--tekst-2); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.schema-symbool .schema-pijl { fill: var(--tekst-2); stroke-width: 1; }
+.schema-symbool .schema-golf { stroke: var(--stroom, #38bdf8); animation: zoemer-golf-schema 0.8s ease-in-out infinite alternate; }
+@keyframes zoemer-golf-schema { from { opacity: 0.35; } to { opacity: 1; } }
 .schema-module { transition: fill 0.2s; }
 .schema-module--aan { fill: color-mix(in srgb, #9fd13a 35%, transparent); }
 .schema-module-regels { stroke-width: 2; opacity: 0.5; fill: none; }

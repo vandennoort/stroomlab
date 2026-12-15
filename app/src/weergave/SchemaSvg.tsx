@@ -81,6 +81,13 @@ function naamVan(o: Onderdeel, verdieping: boolean, ingedrukt: boolean, brug?: B
     case 'weerstand': return verdieping ? [o.id.toUpperCase(), formatOhm(o.ohm)] : [t.schema.onderdeel.weerstand, o.ohm >= 1000 ? t.schema.weerstandHoudtVast(formatOhm(o.ohm)) : t.schema.remtStroom]
     case 'led': return verdieping ? [o.id.toUpperCase(), t.schema.drempel(t.kleur[o.kleur], komma(DREMPEL[o.kleur]))] : [t.schema.onderdeel.led, t.schema.led]
     case 'knop': return verdieping ? [o.id.toUpperCase(), ingedrukt ? t.schema.gesloten : t.schema.open] : [t.schema.onderdeel.knop, ingedrukt ? t.schema.ingedruktDicht : t.schema.losOpen]
+    case 'transistor': {
+      const basis = brug?.sleutel.endsWith('.be') ?? true
+      return verdieping
+        ? [`${o.id.toUpperCase()} · ${basis ? 'B→E' : 'C→E'}`, basis ? 'V_BE ± 0,7 V' : 'V_CE ± 0,2 V']
+        : [t.schema.onderdeel.transistor, basis ? t.schema.transistorBasis : t.schema.transistorSchakelt]
+    }
+    case 'zoemer': return verdieping ? [o.id.toUpperCase(), o.soort] : [t.schema.onderdeel.zoemer, t.schema.zoemt]
     default: return ['', '']
   }
 }
@@ -253,6 +260,8 @@ function BaanTekening({ baan, loopt, duty, compact, verdieping, geplaatst, deelA
             {o.type === 'weerstand' && <WeerstandSymbool breedte={s.breedte} />}
             {licht && <LedSymbool breedte={s.breedte} kleur={LED_KLEUR_HEX[licht]} licht={loopt ? baanLicht : 0} />}
             {o.type === 'module' && <ModuleSymbool breedte={s.breedte} aan={loopt} />}
+            {o.type === 'transistor' && <TransistorSymbool breedte={s.breedte} basis={s.brug.sleutel.endsWith('.be')} />}
+            {o.type === 'zoemer' && <ZoemerSymbool breedte={s.breedte} aan={loopt} />}
             {o.type === 'knop' && <KnopSymbool breedte={s.breedte} ingedrukt={isIn} />}
             {!compact && <text x={s.breedte / 2} y="40" className="schema-naam">{naam}</text>}
             {!compact && <text x={s.breedte / 2} y="55" className="schema-onder">{sub}</text>}
@@ -335,6 +344,38 @@ function ModuleSymbool({ breedte, aan }: { breedte: number; aan: boolean }) {
       <rect x="12" y="-16" width={lijf} height="32" rx="4" className={`schema-lijf schema-module${aan ? ' schema-module--aan' : ''}`} />
       <path d={`M20,-7 h${lijf - 16} M20,0 h${lijf - 16} M20,7 h${lijf - 28}`} className="schema-module-regels" />
       <line x1={12 + lijf} x2={breedte} y1="0" y2="0" />
+    </g>
+  )
+}
+
+/** NPN-transistor: een cirkel met de basis als streep en de emitter als pijl naar buiten. */
+function TransistorSymbool({ breedte, basis }: { breedte: number; basis: boolean }) {
+  const m = breedte / 2
+  return (
+    <g className="schema-symbool">
+      <circle cx={m} cy="0" r="17" className="schema-lijf" />
+      {/* De ingang: via de basis (streep links) of via de collector (schuin van boven). */}
+      {basis
+        ? <><line x1="0" x2={m - 7} y1="0" y2="0" /><line x1={m - 7} x2={m - 7} y1="-10" y2="10" /><line x1={m - 7} x2={m + 7} y1="-4" y2="-12" /></>
+        : <><line x1="0" x2={m - 7} y1="0" y2="0" /><line x1={m - 7} x2={m - 7} y1="-10" y2="10" strokeOpacity="0.35" /><path d={`M0,0 L${m - 14},0 L${m - 14},-14 L${m + 7},-14 L${m + 7},-6 L${m - 7},-4`} className="schema-pad" fill="none" /></>}
+      <line x1={m - 7} x2={m + 7} y1="4" y2="12" />
+      <path d={`M${m + 7},12 l-6,-1 l3,-5 Z`} className="schema-pad schema-pijl" />
+      <line x1={m + 7} x2={m + 7} y1="12" y2="0" />
+      <line x1={m + 7} x2={breedte} y1="0" y2="0" />
+    </g>
+  )
+}
+
+/** Zoemer: een halve koepel op een streep. Zoemt hij, dan gaan er boogjes vanaf. */
+function ZoemerSymbool({ breedte, aan }: { breedte: number; aan: boolean }) {
+  const m = breedte / 2
+  return (
+    <g className="schema-symbool">
+      <line x1="0" x2={m - 12} y1="0" y2="0" />
+      <path d={`M${m - 12},4 L${m - 12},0 L${m + 12},0 L${m + 12},4 M${m - 14},4 L${m + 14},4`} className="schema-pad" fill="none" />
+      <path d={`M${m - 11},0 A11,11 0 0 1 ${m + 11},0`} className="schema-lijf" />
+      {aan && <path d={`M${m - 8},-16 q8,-6 16,0 M${m - 12},-21 q12,-8 24,0`} className="schema-pad schema-golf" fill="none" />}
+      <line x1={m + 12} x2={breedte} y1="0" y2="0" />
     </g>
   )
 }

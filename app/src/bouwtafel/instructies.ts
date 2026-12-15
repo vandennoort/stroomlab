@@ -34,6 +34,12 @@ export function steekplan(o: Onderdeel): Steek[] {
     case 'cijfer': return [{ punt: o.pin1, soort: 'pin1', wat: t.steek.pin1Cijfer }]
     // Een module zit niet in het breadboard: hij ligt ernaast, de draden komen in de volgende stap.
     case 'module': return []
+    case 'transistor': return [
+      { punt: o.pootjes.e, soort: 'pootje', wat: t.steek.emitter },
+      { punt: o.pootjes.b, soort: 'pootje', wat: t.steek.basis },
+      { punt: o.pootjes.c, soort: 'pootje', wat: t.steek.collector },
+    ]
+    case 'zoemer': return [{ punt: o.pootjes.plus, soort: 'anode', wat: t.steek.plus }, { punt: o.pootjes.min, soort: 'kathode', wat: t.steek.min }]
   }
 }
 
@@ -47,6 +53,8 @@ export function omschrijf(o: Onderdeel): string {
     case 'rgb-led': return t.steek.rgbLed
     case 'cijfer': return t.steek.cijfer
     case 'module': return t.steek.module(t.onderdelen.module[o.model] ?? MODULES[o.model].naam)
+    case 'transistor': return t.steek.transistor
+    case 'zoemer': return t.steek.zoemer(o.soort)
   }
 }
 

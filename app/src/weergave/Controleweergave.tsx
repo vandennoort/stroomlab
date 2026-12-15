@@ -34,11 +34,15 @@ export function omschrijf(o: Onderdeel) {
     case 'rgb-led': return 'RGB-LED, gemeenschappelijke kathode'
     case 'cijfer': return '7-segmentdisplay, gemeenschappelijke kathode'
     case 'module': return `Module, ${o.model}`
+    case 'transistor': return 'Transistor, S8050 (NPN)'
+    case 'zoemer': return `Zoemer, ${o.soort}`
   }
 }
 
 /** Uitleg voor onderdelen die (nog) geen onderdelenkaart hebben. */
-const BEELDSPRAAK_ZONDER_KAART: Partial<Record<Onderdeel['type'], string>> = { knop: t.schema.beeldspraakKnop }
+const BEELDSPRAAK_ZONDER_KAART: Partial<Record<Onderdeel['type'], string>> = {
+  knop: t.schema.beeldspraakKnop, transistor: t.schema.beeldspraakTransistor, zoemer: t.schema.beeldspraakZoemer,
+}
 const GEEN: Markering = { netten: new Set(), onderdeel: null }
 
 export function Controleweergave({ les }: { les: Les }) {

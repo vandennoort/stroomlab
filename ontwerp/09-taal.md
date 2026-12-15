@@ -7,7 +7,7 @@
 | **Functioneel en technisch** | Knoppen, meldingen, bouwstappen, uitleg per coderegel, "Werkt het niet?", verdieping | Helder en zakelijk. ESP32, breadboard, LED, bit, puls, latch. Nooit "bordje". |
 | **Uitleg met beeldspraak** | "Eerst het idee" bij de code, de beeldspraak en speeltuin op een onderdeelkaart | Beeldend en speels, met een goede metafoor. Niet kinderlijk: een metafoor plaatst het technische in iets wat je al kent. |
 
-Eén metafoor per concept, overal dezelfde. De 74HC595 is een **trein met 8 wagons langs een perron**: passagiers stappen één voor één in (SHcp schuift de trein een wagon door), bij het **fluitsignaal** (STcp, de latch) stapt iedereen tegelijk uit op het perron (de LEDs). Andere voorbeelden: een pin als **kraantje** voor stroom, de knop uitlezen als een **portier** die steeds door het kijkgaatje kijkt, een weerstand als **vernauwing in een tuinslang**.
+Eén metafoor per concept, overal dezelfde. De 74HC595 is een **trein met 8 wagons langs een perron**: passagiers stappen één voor één in (SHcp schuift de trein een wagon door), bij het **fluitsignaal** (STcp, de latch) stapt iedereen tegelijk uit op het perron (de LEDs). Andere voorbeelden: een pin als **kraantje** voor stroom, de knop uitlezen als een **portier** die steeds door het kijkgaatje kijkt, een weerstand als **vernauwing in een tuinslang**, een transistor als **klep in een dikke waterleiding** die een klein straaltje uit een dun slangetje (de basis) openduwt, een zoemer als **trommeltje** waarvan het plaatje bij elke stroomstoot tikt.
 
 ## Taalbestanden
 

@@ -257,3 +257,20 @@ Getest met de bouwbestanden van **2.2 t/m 2.7**. Wat erbij kwam:
   breadboardplaatsing berekent, moeten daar precies mee overeenkomen. Zo controleren twee onafhankelijke
   bronnen elkaar: een verkeerd gaatje in de breadboardtekening valt op tegen het schema. Een nieuwe les
   is pas af als haar schakelschema in deze test staat.
+
+## Uitbreiding (15 december): hoofdstuk 3, geluid
+
+Getest met **3.1 Piep!** en **3.2 Eigen melodie**.
+
+- **Transistor** (`type: 'transistor'`, S8050 NPN): pootjes `e b c`. Twee bruggen: basis → emitter
+  (`t1.be`, 0,7 V drempel) is er altijd; collector → emitter (`t1.ce`, 0,2 V) alleen als de transistor
+  open staat. De analyse zoekt eerst met alle transistors dicht, zet daarna de transistors open waar
+  basisstroom loopt, en zoekt opnieuw. Zo zie je in het schema twee kringen: de kleine stuurstroom
+  (IO14 → 1 kΩ → basis) en de grote (3V3 → zoemer → collector).
+- Een brug kan een eigen `drempel` hebben (transistor), naast de drempel van een LED-kleur.
+- **Zoemer** (`type: 'zoemer'`, `soort: 'actief' | 'passief'`): pootjes `plus min`, ± 100 Ω belasting.
+  In de tekening en in 3D gaan er golven vanaf zolang er stroom loopt.
+- **Geluid**: bij "Code" klinkt de zoemer echt (Web Audio), als het geluid aan staat. Een actieve zoemer
+  op zijn eigen toon (± 2,3 kHz); een passieve alleen op de toon uit het gedrag (`Beeld.toon`, in Hz).
+  Bij "Aan" blijft het stil, anders piept het continu.
+- Zonder breadboard (alleen modules) verbergen de tafel en de tekening het breadboard.

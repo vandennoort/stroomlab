@@ -5,7 +5,10 @@
 let ctx: AudioContext | null = null
 let aan = true
 
-export function geluidAan(ja: boolean) { aan = ja }
+export function geluidAan(ja: boolean) {
+  aan = ja
+  if (!ja) zoemer(null)
+}
 
 function context() {
   if (!aan) return null
@@ -68,4 +71,41 @@ export function fout() {
 /** De kring is gesloten: een opgaand akkoordje. */
 export function kring() {
   ;[523.25, 659.25, 783.99, 1046.5].forEach((f, i) => toon(f, i * 0.07, 0.5 - i * 0.05, 0.05))
+}
+
+// ── De zoemer ─────────────────────────────────────────────────────────────────
+
+let zoem: { o: OscillatorNode; g: GainNode } | null = null
+
+/**
+ * Laat de zoemer klinken op deze toonhoogte, of zet hem stil (null). Een blokgolf, zacht en door een
+ * filter, zodat het op een zoemer lijkt maar niet schril wordt. Blijft klinken tot de volgende aanroep.
+ */
+export function zoemer(freq: number | null) {
+  const c = freq ? context() : ctx
+  if (!c) return
+  const t = c.currentTime
+  if (!freq) {
+    if (zoem) {
+      zoem.g.gain.setTargetAtTime(0, t, 0.01)
+      const oud = zoem
+      setTimeout(() => oud.o.stop(), 80)
+      zoem = null
+    }
+    return
+  }
+  if (!zoem) {
+    const o = c.createOscillator()
+    const filter = c.createBiquadFilter()
+    const g = c.createGain()
+    o.type = 'square'
+    filter.type = 'lowpass'
+    filter.frequency.value = 3200
+    g.gain.setValueAtTime(0, t)
+    o.connect(filter).connect(g).connect(c.destination)
+    o.start(t)
+    zoem = { o, g }
+  }
+  zoem.o.frequency.setValueAtTime(freq, t)
+  zoem.g.gain.setTargetAtTime(0.03, t, 0.005)
 }

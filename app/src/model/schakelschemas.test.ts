@@ -11,6 +11,9 @@ import { LESSEN } from '../lessen'
 import { analyseer } from './netten'
 import type { Les } from './types'
 
+/** IO14 → 1 kΩ → basis; 3,3 V → zoemer → collector; emitter → GND. */
+const ZOEMER_KRING = [['IO14', 'r1.a'], ['r1.b', 't1.b'], ['3V3', 'z1.plus'], ['z1.min', 't1.c'], ['GND', 't1.e']]
+
 const LED_KRING = [['IO26', 'r1.a'], ['r1.b', 'led1.anode'], ['GND', 'led1.kathode']]
 
 interface Schakelschema {
@@ -65,6 +68,8 @@ const SCHAKELSCHEMAS: Record<string, Schakelschema> = {
     bron: 'circuit_2.7_ws2812.png',
     netten: [['GND', 'strip1.GND'], ['IO14', 'strip1.DIN'], ['5V', 'strip1.5V']],
   },
+  '3.1': { bron: 'circuit_3.1_buzzer.png', netten: ZOEMER_KRING, ohm: { r1: 1000 } },
+  '3.2': { bron: 'circuit_3.1_buzzer.png', netten: ZOEMER_KRING, ohm: { r1: 1000 } },
   '5.1': {
     bron: 'circuit_5.1_button.png',
     netten: [

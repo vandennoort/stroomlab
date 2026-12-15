@@ -10,7 +10,7 @@ import { CHIP_NAAM, chipGaatjes } from '../hardware/chips'
 import { SEGMENTEN, cijferGaatjes } from '../hardware/cijfer'
 import { MODULES, STRIP_PIXELS } from '../hardware/modules'
 import { helderheden } from '../model/elektriciteit'
-import type { Aansluitpunt, Chip, Cijferdisplay, Draad, Knop, Led, Les, Module, ModuleBeeld, Onderdeel, RgbLed, Weerstand } from '../model/types'
+import type { Aansluitpunt, Chip, Cijferdisplay, Draad, Knop, Led, Les, Module, ModuleBeeld, Onderdeel, RgbLed, Transistor, Weerstand, Zoemer } from '../model/types'
 import {
   BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, HEADER_START_KOLOM, J3_Y, J6_Y, KANAAL_Y, P,
   headerPositie, moduleHoek, positie, railY, rijY,
@@ -187,6 +187,10 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
             return <CijferVorm key={o.id} c={o} x={x} y={y} helder={helder} {...props} />
           case 'module':
             return <ModuleVorm key={o.id} m={o} x={x} y={y} bk={bk} aan={(helder.get(o.id) ?? 0) > 0} beeld={analyse.toestand.beeld.get(o.id)} {...props} />
+          case 'transistor':
+            return <TransistorVorm key={o.id} tr={o} x={x} y={y} {...props} />
+          case 'zoemer':
+            return <ZoemerVorm key={o.id} z={o} x={x} y={y} aan={(helder.get(o.id) ?? 0) > 0} {...props} />
         }
       })}
     </svg>
@@ -348,6 +352,52 @@ function RgbVorm({ led, x, y, pos, helder, ...g }: VormProps & { led: RgbLed; he
       {xs.map((px, i) => <text key={i} className="rgb-letter" x={px} y={ys[i] - P * 0.55}>{letters[i]}</text>)}
       {xs.map((px, i) => <circle key={i} cx={px} cy={ys[i]} r={P * 0.12} className="poot-eind" />)}
       <rect x={cx - r * 1.4} y={voetY - r * 2.4} width={r * 2.8} height={Math.max(...ys) - voetY + r * 2.6} className="raakvlak" />
+    </g>
+  )
+}
+
+/** Een TO-92-transistor van boven: een halve schijf met de platte kant naar voren, pootjes naar het gaatje. */
+function TransistorVorm({ tr, x, y, pos, ...g }: VormProps & { tr: Transistor }) {
+  const namen = ['e', 'b', 'c'] as const
+  const ps = namen.map((n) => pos(tr.pootjes[n]))
+  if (ps.some((q) => !q)) return null
+  const xs = ps.map((q) => x(q!.kolom)), ys = ps.map((q) => y(q!.y))
+  const cx = xs[1]
+  const r = P * 0.95
+  const voetY = Math.min(...ys) - P * 1.1
+  const lijf = `M${cx - r},${voetY} A${r},${r} 0 0 1 ${cx + r},${voetY} Z`
+  return (
+    <g {...g} data-onderdeel={tr.id}>
+      {xs.map((px, i) => (
+        <path key={i} d={`M${px},${ys[i]} L${px},${voetY + P * 0.45} L${cx + (i - 1) * r * 0.55},${voetY}`} className="poot" strokeWidth={P * 0.1} fill="none" />
+      ))}
+      <path d={lijf} className="transistor-lijf" />
+      <text className="transistor-tekst" x={cx} y={voetY - r * 0.3}>S8050</text>
+      {xs.map((px, i) => <text key={i} className="rgb-letter" x={px} y={ys[i] - P * 0.45}>{['E', 'B', 'C'][i]}</text>)}
+      {xs.map((px, i) => <circle key={i} cx={px} cy={ys[i]} r={P * 0.12} className="poot-eind" />)}
+      <rect x={cx - r * 1.2} y={voetY - r * 1.2} width={Math.max(r * 2.4, Math.max(...xs) - cx + r * 1.2 + r * 1.2)} height={Math.max(...ys) - voetY + r * 1.4} className="raakvlak" />
+    </g>
+  )
+}
+
+/** Een ronde zoemer van boven, over zijn twee pootjes. Zoemt hij, dan gaan er golven vanaf. */
+function ZoemerVorm({ z, x, y, pos, aan, ...g }: VormProps & { z: Zoemer; aan: boolean }) {
+  const plus = pos(z.pootjes.plus), min = pos(z.pootjes.min)
+  if (!plus || !min) return null
+  const px = x(plus.kolom), py = y(plus.y), mx = x(min.kolom), my = y(min.y)
+  const cx = (px + mx) / 2, cy = (py + my) / 2
+  const r = P * 2.35
+  const naarPlus = px > cx ? 1 : -1
+  return (
+    <g {...g} data-onderdeel={z.id}>
+      {aan && [0, 1, 2].map((i) => <circle key={i} cx={cx} cy={cy} r={r} className="zoemer-golf" style={{ animationDelay: `${i * 0.33}s` }} />)}
+      <circle cx={cx} cy={cy} r={r} className={`zoemer-lijf${z.soort === 'passief' ? ' zoemer-lijf--passief' : ''}`} />
+      <circle cx={cx} cy={cy} r={r * 0.68} className="zoemer-ring" />
+      <circle cx={cx} cy={cy} r={r * 0.2} className="zoemer-gat" />
+      <text className="zoemer-plus" x={cx + naarPlus * r * 0.45} y={cy + P * 0.25}>+</text>
+      <circle cx={px} cy={py} r={P * 0.14} className="poot-eind" />
+      <circle cx={mx} cy={my} r={P * 0.14} className="poot-eind" />
+      <circle cx={cx} cy={cy} r={r} className="raakvlak" />
     </g>
   )
 }

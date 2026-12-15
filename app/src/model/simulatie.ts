@@ -46,7 +46,7 @@ export function toestandVoor(les: Les, modus: StroomModus, stap: number, ingedru
     case 'reeks': {
       const beeld = g.beelden[stap % g.beelden.length]
       const pwm = new Map(Object.entries(beeld.pwm ?? {}) as [Esp32Pin, number][])
-      return { ...basis, hoog: new Set([...pwm].filter(([, d]) => d > 0).map(([p]) => p)), pwm, beeld: modulesVan(beeld) }
+      return { ...basis, hoog: new Set([...pwm].filter(([, d]) => d > 0).map(([p]) => p)), pwm, beeld: modulesVan(beeld), toon: beeld.toon ?? null }
     }
   }
 }

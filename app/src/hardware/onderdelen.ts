@@ -41,6 +41,10 @@ export function aansluitingenVan(o: Onderdeel): Aansluiting[] {
     }
     case 'module':
       return MODULES[o.model].pinnen.map((p) => maak(p.naam, `mod:${o.model}:${p.naam}`))
+    case 'transistor':
+      return [maak('e', o.pootjes.e), maak('b', o.pootjes.b), maak('c', o.pootjes.c)]
+    case 'zoemer':
+      return [maak('plus', o.pootjes.plus), maak('min', o.pootjes.min)]
   }
 }
 
@@ -71,7 +75,14 @@ export interface Brug {
   licht?: LedKleur
   /** Weerstand in ohm (weerstand, of een module als belasting). */
   ohm?: number
+  /** Spanning die over de brug wegvalt als er stroom loopt (een LED: zie DREMPEL per kleur). */
+  drempel?: number
+  /** Maakt geluid als er stroom loopt (een zoemer). */
+  geluid?: true
 }
+
+/** Een zoemer als belasting: ± 30 mA bij 3,3 V, zoals een kleine magnetische zoemer. */
+const ZOEMER_OHM = 100
 
 /** Een module als belasting: ongeveer de stroom die hij in het echt trekt. */
 const MODULE_OHM: Record<string, number> = { lcd1602: 250, ws2812: 100 }
@@ -98,6 +109,15 @@ export function bruggenVan(o: Onderdeel, ingedrukt = true): Brug[] {
       const min = pinnen.find((p) => p.soort === 'gnd')!
       return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.${plus.naam}`, naar: `${o.id}.${min.naam}`, richting: 'een', ohm: MODULE_OHM[o.model] }]
     }
+    case 'transistor':
+      // Basis → emitter is altijd een weg (± 0,7 V). Collector → emitter alleen als de transistor open staat
+      // (`ingedrukt`); netten.ts zet hem open zodra er basisstroom loopt.
+      return [
+        { onderdeel: o, sleutel: `${o.id}.be`, van: `${o.id}.b`, naar: `${o.id}.e`, richting: 'een', drempel: 0.7 },
+        ...(ingedrukt ? [{ onderdeel: o, sleutel: `${o.id}.ce`, van: `${o.id}.c`, naar: `${o.id}.e`, richting: 'een' as const, drempel: 0.2 }] : []),
+      ]
+    case 'zoemer':
+      return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.plus`, naar: `${o.id}.min`, richting: 'een', ohm: ZOEMER_OHM, geluid: true }]
     case 'draad':
     case 'chip':
       // Een chip is geen brug: zijn uitgangen zijn zelf een bron (zie netten.ts).
@@ -133,6 +153,7 @@ export function kitSleutel(o: Onderdeel): string {
     case 'chip': return o.model
     case 'cijfer': return '7-segment'
     case 'module': return o.model === 'lcd1602' ? 'lcd' : 'ws2812'
+    case 'zoemer': return 'buzzer'
     default: return o.type
   }
 }

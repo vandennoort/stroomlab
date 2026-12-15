@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { chipGaatjes } from '../hardware/chips'
 import { schuifregister } from '../taal/nl/lessen/2.4-schuifregister'
 import { drukknop } from '../taal/nl/lessen/5.1-drukknop'
+import { piep } from '../taal/nl/lessen/3.1-piep'
+import { melodie } from '../taal/nl/lessen/3.2-melodie'
+import { rekenPad } from './elektriciteit'
 import { analyseer, legeToestand, type Toestand } from './netten'
 import { maakSchema } from './schema'
 import { leesIngang, toestandVoor } from './simulatie'
@@ -71,5 +74,34 @@ describe('les 2.4 — 74HC595', () => {
     expect(schema.chips[0].banen).toHaveLength(8)
     const pinnen = Object.fromEntries(schema.chips[0].ingangen.map((i) => [i.naam, i.pin]))
     expect(pinnen).toEqual({ DS: 'IO25', SHcp: 'IO26', STcp: 'IO27', OE: 'GND', MR: '3V3' })
+  })
+})
+
+describe('les 3.1 — Piep! (transistor als schakelaar)', () => {
+  const zoemt = (les: Les, t: Toestand) => analyseer(les, t).stroompaden.some((p) => p.stappen.some((s) => s.soort === 'onderdeel' && s.onderdeel.id === 'z1'))
+
+  it('zoemt niet zolang IO14 laag is: de transistor blijft dicht', () => {
+    expect(zoemt(piep, toestand({}))).toBe(false)
+  })
+
+  it('zoemt als IO14 hoog is: basisstroom zet collector → emitter open', () => {
+    const a = analyseer(piep, toestand({ hoog: new Set(['IO14']) }))
+    const basis = a.stroompaden.find((p) => p.sleutel === 'IO14')!
+    const zoemer = a.stroompaden.find((p) => p.sleutel === '3V3')!
+    expect(basis.stappen.flatMap((s) => (s.soort === 'onderdeel' ? [s.brug.sleutel] : []))).toEqual(['r1', 't1.be'])
+    expect(zoemer.stappen.flatMap((s) => (s.soort === 'onderdeel' ? [s.brug.sleutel] : []))).toEqual(['z1', 't1.ce'])
+    // ± 2,6 mA in de basis, ± 31 mA door de zoemer.
+    expect(rekenPad(basis).mA).toBeCloseTo(2.6, 1)
+    expect(rekenPad(zoemer).mA).toBeCloseTo(31, 0)
+  })
+
+  it('blijft stil zonder de weerstand naar de basis', () => {
+    expect(zoemt(zonder(piep, 'r1'), toestand({ hoog: new Set(['IO14']) }))).toBe(false)
+  })
+
+  it('geeft in 3.2 de toonhoogte uit de code door aan de simulatie', () => {
+    const tonen = [0, 2, 4, 6, 8, 10, 12].map((stap) => toestandVoor(melodie, 'code', stap, new Set()).toon)
+    expect(tonen).toEqual([262, 294, 330, 349, 392, 440, 494])
+    expect(toestandVoor(melodie, 'code', 1, new Set()).toon).toBeNull()
   })
 })

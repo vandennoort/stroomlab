@@ -168,6 +168,16 @@ export default function Bouwtafel({ staat, verdieping, mini = false, bouwen, voo
     tafel.zetStroom(lijnen, helder, modus !== 'uit' && kringDicht, ingedrukt, analyse.toestand.beeld)
   }, [analyse, kringDicht, modus, fase, ingedrukt, les.bordKolom])
 
+  // Een zoemer die stroom krijgt, hoor je, maar alleen als de code draait ("Code"), niet bij "Aan".
+  // Actief: hij maakt zijn eigen toon (± 2,3 kHz). Passief: alleen met een PWM-toon uit de code.
+  useEffect(() => {
+    const klinkt = modus === 'code' && fase !== 'vallen' && analyse.stroompaden.some((p) => p.stappen.some((s) => s.soort === 'onderdeel' && s.brug.geluid))
+    const zoemers = les.onderdelen.filter((o) => o.type === 'zoemer')
+    const toon = !klinkt ? null : zoemers.some((o) => o.soort === 'actief') ? 2300 : analyse.toestand.toon
+    geluid.zoemer(toon)
+  }, [analyse, modus, fase, les])
+  useEffect(() => () => geluid.zoemer(null), [])
+
   // De kring is net dicht: meld dat, want dan kan er in het echt stroom gaan lopen.
   const vorigeKring = useRef(false)
   useEffect(() => {

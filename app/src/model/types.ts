@@ -115,7 +115,27 @@ export interface Module extends OnderdeelBasis {
   model: ModuleModel
 }
 
-export type Onderdeel = Led | Weerstand | Draad | Knop | Chip | RgbLed | Cijferdisplay | Module
+/**
+ * Een NPN-transistor (S8050) in een TO-92-huisje. Met de platte kant naar je toe: emitter, basis,
+ * collector van links naar rechts. Een kleine stroom van basis naar emitter zet de weg van collector
+ * naar emitter open.
+ */
+export interface Transistor extends OnderdeelBasis {
+  type: 'transistor'
+  pootjes: { e: Aansluitpunt; b: Aansluitpunt; c: Aansluitpunt }
+}
+
+/**
+ * Een zoemer. Actief: piept vanzelf zodra er spanning op staat (dichte achterkant). Passief: heeft een
+ * toon nodig, een PWM-signaal (open printje aan de achterkant). Plus is de langste poot.
+ */
+export interface Zoemer extends OnderdeelBasis {
+  type: 'zoemer'
+  soort: 'actief' | 'passief'
+  pootjes: { plus: Aansluitpunt; min: Aansluitpunt }
+}
+
+export type Onderdeel = Led | Weerstand | Draad | Knop | Chip | RgbLed | Cijferdisplay | Module | Transistor | Zoemer
 export type OnderdeelType = Onderdeel['type']
 
 // ── Bouwstappen ───────────────────────────────────────────────────────────────
@@ -216,6 +236,8 @@ export interface Beeld {
   pwm?: Partial<Record<Esp32Pin, number>>
   /** Wat een module laat zien, per onderdeel-id. */
   modules?: Record<string, ModuleBeeld>
+  /** Toonhoogte in Hz van het PWM-signaal (voor een passieve zoemer). */
+  toon?: number
 }
 
 /** Wat een module laat zien: tekst op een scherm, of een kleur per pixel (`#rrggbb`). */

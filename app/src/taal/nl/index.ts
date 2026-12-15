@@ -10,13 +10,15 @@ import { schuifregister } from './lessen/2.4-schuifregister'
 import { cijferdisplay } from './lessen/2.5-cijferdisplay'
 import { lcd } from './lessen/2.6-lcd'
 import { ledstrip } from './lessen/2.7-ledstrip'
+import { piep } from './lessen/3.1-piep'
+import { melodie } from './lessen/3.2-melodie'
 import { drukknop } from './lessen/5.1-drukknop'
 import { hoofdstukken, lessenlijst } from './overzicht'
 import { nl as ui } from './ui'
 
 export const nl: Taalpakket = {
   ui,
-  lessen: [halloLed, ademendeLed, kleurenlicht, schuifregister, cijferdisplay, lcd, ledstrip, drukknop],
+  lessen: [halloLed, ademendeLed, kleurenlicht, schuifregister, cijferdisplay, lcd, ledstrip, piep, melodie, drukknop],
   kaarten: { led: ledKaart, weerstand: weerstandKaart, '74hc595': schuifregisterKaart },
   kit,
   hoofdstukken,

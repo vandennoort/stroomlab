@@ -5,7 +5,7 @@
 import {
   BoxGeometry, CanvasTexture, Color, CurvePath, CylinderGeometry, Group, InstancedMesh, LatheGeometry,
   LineCurve3, Mesh, MeshBasicMaterial, MeshStandardMaterial, MultiplyBlending, Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace,
-  TubeGeometry, Vector2, Vector3, type Material,
+  TorusGeometry, TubeGeometry, Vector2, Vector3, type Material,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { KOLOMMEN, RAILS, RIJEN_BOVEN, RIJEN_ONDER, railGatBestaat } from '../hardware/breadboard'
@@ -14,7 +14,7 @@ import { kleurcode } from '../hardware/onderdelen'
 import { LED_KLEUR_HEX } from '../model/elektriciteit'
 import { SEGMENTEN, cijferGaatjes } from '../hardware/cijfer'
 import { MODULES, STRIP_PIXELS } from '../hardware/modules'
-import type { Aansluitpunt, Chip, Cijferdisplay, Draad, Knop, Led, Module, ModuleBeeld, Onderdeel, RgbLed, Weerstand } from '../model/types'
+import type { Aansluitpunt, Chip, Cijferdisplay, Draad, Knop, Led, Module, ModuleBeeld, Onderdeel, RgbLed, Transistor, Weerstand, Zoemer } from '../model/types'
 import { BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, KANAAL_Y, moduleHoek, railY, rijY } from '../weergave/geometrie'
 import { DRAAD_KLEUR, RING_HEX } from '../weergave/kleuren'
 import { BB_DIKTE, HEADER_TOP, MODULE_PIN_TOP, PCB_TOP, STEKKER, draadBoog, draadLijn, type DraadBaan, headerPosities, punt3d, wereldX, wereldZ } from './ruimte'
@@ -584,6 +584,118 @@ export function maakOnderdeel(o: Onderdeel, bordKolom: number, baan?: DraadBaan)
     case 'rgb-led': return maakRgbLed(o, bordKolom)
     case 'cijfer': return maakCijfer(o, bordKolom)
     case 'module': return o.model === 'lcd1602' ? maakLcd(o, bordKolom) : maakStrip(o, bordKolom)
+    case 'transistor': return maakTransistor(o, bordKolom)
+    case 'zoemer': return maakZoemer(o, bordKolom)
+  }
+}
+
+// ── Transistor ────────────────────────────────────────────────────────────────
+
+/** Een TO-92-huisje: een halve cilinder met de platte kant naar voren (naar rij j), drie pootjes eronder. */
+export function maakTransistor(tr: Transistor, bordKolom: number): OnderdeelModel {
+  const groep = new Group()
+  const namen = ['e', 'b', 'c'] as const
+  const p = namen.map((n) => punt3d(tr.pootjes[n], bordKolom))
+  const m = midden(p)
+  const voet = 1.3
+  // Het huisje staat boven de middelste poot; de buitenste poten buigen er schuin naartoe.
+  const lijfX = p[1].x
+  p.forEach((q, i) => {
+    const naarVoet = new Vector3(lijfX + (i - 1) * 0.5, voet, m.z)
+    groep.add(poot([q.clone().setY(-0.5), q.clone().setY(0.5), naarVoet], 0.06))
+  })
+  const hoogte = 1.8
+  const vorm = new CylinderGeometry(0.9, 0.9, hoogte, 32, 1, false, -Math.PI / 2, Math.PI)
+  const lijf = new Mesh(vorm, zwartPlastic)
+  // De halve cilinder: de ronde kant naar achteren (−z), de platte kant naar voren (+z).
+  lijf.rotation.y = Math.PI
+  lijf.position.set(lijfX, voet + hoogte / 2, m.z)
+  const [tc, g] = canvas(128, 128)
+  g.fillStyle = '#1b1c20'
+  g.fillRect(0, 0, 128, 128)
+  g.fillStyle = '#d9dade'
+  g.font = 'bold 30px system-ui, sans-serif'
+  g.textAlign = 'center'
+  g.fillText('S8050', 64, 60)
+  g.font = 'bold 40px system-ui, sans-serif'
+  g.fillText('N', 64, 104)
+  const vlak = new Mesh(new PlaneGeometry(1.75, hoogte * 0.96), new MeshStandardMaterial({ map: textuur(tc), roughness: 0.6 }))
+  vlak.position.set(lijfX, voet + hoogte / 2, m.z + 0.005)
+  groep.add(lijf, vlak)
+  return {
+    onderdeel: tr, groep: markeer(groep, tr.id), gaatjes: p, midden: m.clone().setY(1.5),
+    doorgang: (van, naar) => {
+      const a = p[namen.indexOf(van as (typeof namen)[number])] ?? p[1]
+      const b = p[namen.indexOf(naar as (typeof namen)[number])] ?? p[0]
+      return doorgangVia(a, b, voet, new Vector3(lijfX, voet + hoogte * 0.5, m.z + 0.3))
+    },
+  }
+}
+
+// ── Zoemer ────────────────────────────────────────────────────────────────────
+
+/** Een ronde zoemer (12 mm) op twee pootjes, met geluidsringen die uitdijen zolang hij zoemt. */
+export function maakZoemer(z: Zoemer, bordKolom: number): OnderdeelModel {
+  const groep = new Group()
+  const plus = punt3d(z.pootjes.plus, bordKolom)
+  const min = punt3d(z.pootjes.min, bordKolom)
+  const m = midden([plus, min])
+  const voet = 0.3
+  const hoogte = 3.6
+  for (const q of [plus, min]) groep.add(poot([q.clone().setY(-0.5), q.clone().setY(voet + 0.2)], 0.07))
+  const lijf = new Mesh(new CylinderGeometry(2.35, 2.35, hoogte, 48), zwartPlastic)
+  lijf.position.set(m.x, voet + hoogte / 2, m.z)
+  groep.add(lijf)
+  if (z.soort === 'passief') {
+    // Een passieve zoemer: het groene printje is aan de onderkant te zien.
+    const print = new Mesh(new CylinderGeometry(2.2, 2.2, 0.16, 48), new MeshStandardMaterial({ color: '#1f6b3a', roughness: 0.7 }))
+    print.position.set(m.x, voet + 0.08, m.z)
+    groep.add(print)
+  }
+  const gat = new Mesh(new CylinderGeometry(0.45, 0.45, 0.05, 24), new MeshStandardMaterial({ color: '#050506' }))
+  gat.position.set(m.x, voet + hoogte + 0.01, m.z)
+  const ring = new Mesh(new TorusGeometry(1.6, 0.05, 8, 48).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: '#2c2d32', roughness: 0.5 }))
+  ring.position.set(m.x, voet + hoogte + 0.01, m.z)
+  // Het plusje bovenop, aan de kant van de pluspoot.
+  const plusTeken = new Mesh(new BoxGeometry(0.6, 0.03, 0.14), new MeshStandardMaterial({ color: '#d9dade' }))
+  const plusTeken2 = new Mesh(new BoxGeometry(0.14, 0.03, 0.6), plusTeken.material)
+  const plek = plus.clone().sub(m).setY(0).normalize().multiplyScalar(1.1).add(m).setY(voet + hoogte + 0.02)
+  plusTeken.position.copy(plek)
+  plusTeken2.position.copy(plek)
+  groep.add(gat, ring, plusTeken, plusTeken2)
+
+  // Geluidsgolven: drie ringen die om de beurt opstijgen en vervagen.
+  const golfMat = new MeshBasicMaterial({ color: '#7fd6ff', transparent: true, opacity: 0, depthWrite: false, toneMapped: false })
+  const golven = [0, 1, 2].map(() => {
+    const g = new Mesh(new TorusGeometry(1, 0.06, 6, 48).rotateX(Math.PI / 2), golfMat.clone())
+    g.userData.geenSchaduw = true
+    g.userData.gloed = true
+    g.visible = false
+    groep.add(g)
+    return g
+  })
+  let aan = false
+  let fase = 0
+  return {
+    onderdeel: z, groep: markeer(groep, z.id), gaatjes: [plus, min], midden: m.clone().setY(2),
+    doorgang: (van) => {
+      const [a, b] = van === 'plus' ? [plus, min] : [min, plus]
+      return doorgangVia(a, b, voet, m.clone().setY(voet + hoogte * 0.6))
+    },
+    helderheid(h) {
+      aan = h > 0
+      for (const g of golven) g.visible = aan
+    },
+    tik(dt) {
+      if (!aan) return
+      fase = (fase + dt * 1.1) % 1
+      golven.forEach((g, i) => {
+        const u = (fase + i / 3) % 1
+        g.scale.setScalar(1.2 + u * 2.2)
+        g.position.set(m.x, voet + hoogte + 0.3 + u * 1.6, m.z)
+        ;(g.material as MeshBasicMaterial).opacity = 0.7 * (1 - u)
+      })
+    },
   }
 }
 

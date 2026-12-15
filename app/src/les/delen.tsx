@@ -8,7 +8,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CHIP_NAAM } from '../hardware/chips'
-import { aansluitingenVan, formatOhm } from '../hardware/onderdelen'
+import { formatOhm, gebruiktBreadboard } from '../hardware/onderdelen'
 import { KAARTEN } from '../kaarten'
 import { pythonGetal } from '../model/speelknoppen'
 import type { CodeAnnotatie, Les, Onderdeel } from '../model/types'
@@ -96,7 +96,7 @@ function plaatjeVan(o: Onderdeel): Plaatje {
 /** De boodschappenlijst van een les: alles wat je uit de doos pakt, met aantallen. */
 export function kitVoor(les: Les): KitRegel[] {
   // Hangt alles met draden direct aan de ESP32 (een LCD, een ledstrip), dan blijft het breadboard in de doos.
-  const metBreadboard = les.onderdelen.flatMap(aansluitingenVan).some((a) => !a.punt.startsWith('esp32:') && !a.punt.startsWith('mod:'))
+  const metBreadboard = gebruiktBreadboard(les)
   const regels: KitRegel[] = [
     { sleutel: 'esp32', naam: t.onderdelen.esp32, plaatje: { soort: 'esp32' }, aantal: 1 },
     ...(metBreadboard ? [{ sleutel: 'breadboard', naam: t.onderdelen.breadboard, plaatje: { soort: 'breadboard' } as Plaatje, aantal: 1 }] : []),

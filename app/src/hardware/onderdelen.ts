@@ -136,3 +136,8 @@ export function kitSleutel(o: Onderdeel): string {
     default: return o.type
   }
 }
+
+/** Steekt er iets in het breadboard? Een les met alleen modules aan de ESP32 (LCD, ledstrip) heeft het niet nodig. */
+export function gebruiktBreadboard(les: { onderdelen: Onderdeel[] }) {
+  return les.onderdelen.flatMap(aansluitingenVan).some((a) => !a.punt.startsWith('esp32:') && !a.punt.startsWith('mod:'))
+}

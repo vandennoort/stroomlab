@@ -3,7 +3,7 @@
  * stroomdeeltjes. React (Bouwtafel.tsx) bepaalt wát er te zien is; deze klasse hoe het eruitziet.
  */
 import {
-  ACESFilmicToneMapping, AdditiveBlending, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog,
+  ACESFilmicToneMapping, AdditiveBlending, Box3, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog,
   Group, HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
   PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Raycaster, RepeatWrapping, RingGeometry,
   Scene, SphereGeometry, SRGBColorSpace, Timer, TorusGeometry, Vector2, Vector3, WebGLRenderer, type Material,
@@ -14,6 +14,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { gebruiktBreadboard } from '../hardware/onderdelen'
 import type { Aansluitpunt, Les, ModuleBeeld } from '../model/types'
 import { HEADER_START_KOLOM } from '../weergave/geometrie'
 import { maakBord, maakBreadboard, maakOnderdeel, type BordModel, type BreadboardModel, type OnderdeelModel } from './modellen'
@@ -62,6 +63,8 @@ export class Tafel {
   private bb: BreadboardModel
   private bord: BordModel | null = null
   private bordKolom = HEADER_START_KOLOM
+  /** Waar het overzicht op richt, en hoe breed het moet zijn (in gaatjes). Standaard: het hele breadboard. */
+  private overzicht = { midden: new Vector3(0, -1, 1.5), breedte: 74 }
   private onderdelen = new Map<string, OnderdeelModel>()
   private laag = new Group()
 
@@ -220,12 +223,22 @@ export class Tafel {
     this.bordKolom = les.bordKolom ?? HEADER_START_KOLOM
     this.bord = maakBord(this.bordKolom)
     this.scene.add(this.bord.groep)
+    // Zonder breadboard (alleen modules aan de ESP32) laten we het weg en kijken we naar bord en module.
+    const metBreadboard = gebruiktBreadboard(les)
+    this.bb.groep.visible = metBreadboard
     const banen = draadBanen(les.onderdelen.filter((o) => o.type === 'draad'), this.bordKolom)
     for (const o of les.onderdelen) {
       const m = maakOnderdeel(o, this.bordKolom, banen.get(o.id))
       m.groep.visible = false
       this.onderdelen.set(o.id, m)
       this.laag.add(m.groep)
+    }
+    if (metBreadboard) this.overzicht = { midden: new Vector3(0, -1, 1.5), breedte: 74 }
+    else {
+      const kader = new Box3().setFromObject(this.bord.groep)
+      for (const m of this.onderdelen.values()) kader.union(new Box3().setFromObject(m.groep))
+      const midden = kader.getCenter(new Vector3()).setY(-1)
+      this.overzicht = { midden, breedte: kader.max.x - kader.min.x + 8 }
     }
     this.zetSpook([])
     this.zetDoelen([], false)
@@ -421,11 +434,11 @@ export class Tafel {
   // ── Camera ──────────────────────────────────────────────────────────────────
 
   aanzicht(naam: Aanzicht, rond?: Vector3, duur = 1.1) {
-    const doel = rond?.clone() ?? new Vector3(0, -1, 1.5)
+    const doel = rond?.clone() ?? this.overzicht.midden.clone()
     const richting =
       naam === 'boven' ? new Vector3(0, 1, 0.02) :
       new Vector3(-0.08, 0.78, 0.62)
-    const afstand = naam === 'stap' ? 50 : this.passendeAfstand(naam === 'boven' ? 70 : 74)
+    const afstand = naam === 'stap' ? 50 : this.passendeAfstand(this.overzicht.breedte - (naam === 'boven' ? 4 : 0))
     this.vlieg(doel.clone().add(richting.normalize().multiplyScalar(afstand)), doel, duur)
   }
 
@@ -448,13 +461,21 @@ export class Tafel {
 
   /** Schuin overzicht dat precies om deze onderdelen past. */
   passend(ids: string[], duur = 1.4) {
-    const ms = ids.flatMap((id) => this.onderdelen.get(id)?.gaatjes ?? [])
+    // Zonder breadboard zijn er geen gaatjes om op te richten; dan telt de hele vorm (een module is groot).
+    const ms = this.bb.groep.visible
+      ? ids.flatMap((id) => this.onderdelen.get(id)?.gaatjes ?? [])
+      : ids.flatMap((id) => {
+          const g = this.onderdelen.get(id)?.groep
+          if (!g) return []
+          const k = new Box3().setFromObject(g)
+          return k.isEmpty() ? [] : [k.min, k.max]
+        })
     if (!ms.length) return this.aanzicht('schuin', undefined, duur)
     const xs = ms.map((v) => v.x)
     const zs = ms.map((v) => v.z)
     const midden = new Vector3((Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...zs) + Math.max(...zs)) / 2 + 1.5)
     const breedte = Math.max(36, Math.max(...xs) - Math.min(...xs) + 14)
-    const afstand = Math.min(this.passendeAfstand(74), this.passendeAfstand(breedte))
+    const afstand = Math.min(this.passendeAfstand(Math.max(74, this.overzicht.breedte)), this.passendeAfstand(breedte))
     this.vlieg(midden.clone().add(new Vector3(-0.08, 0.78, 0.62).normalize().multiplyScalar(afstand)), midden, duur)
   }
 

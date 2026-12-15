@@ -3,7 +3,7 @@ import { t } from '../taal'
 import { useMemo } from 'react'
 import { KOLOMMEN, RAILS, RIJEN_BOVEN, RIJEN_ONDER, railGatBestaat, stripVan } from '../hardware/breadboard'
 import { HEADER_J3, HEADER_J6, type Esp32Pin } from '../hardware/esp32'
-import { aansluitingenVan, kleurcode } from '../hardware/onderdelen'
+import { aansluitingenVan, gebruiktBreadboard, kleurcode } from '../hardware/onderdelen'
 import { RING_HEX } from './kleuren'
 import type { Analyse, Net } from '../model/netten'
 import { CHIP_NAAM, chipGaatjes } from '../hardware/chips'
@@ -57,11 +57,15 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
   const breedte = Math.max(bbBreedte, ...modules.map((m) => x(moduleHoek(m.model, bk).kolom + MODULES[m.model].breedte) + P))
   const hoogte = Math.max(y(BORD_Y + BORD_HOOGTE), ...modules.map((m) => y(moduleHoek(m.model, bk).y + MODULES[m.model].hoogte))) + P * 0.6
   // LEDs bovenin (poot in de bovenste rail) steken boven het breadboard uit: daar ruimte voor maken.
-  const top = Math.min(0, ...les.onderdelen.flatMap((o) => {
+  const ledTop = Math.min(0, ...les.onderdelen.flatMap((o) => {
     if (o.type !== 'led') return []
     const ys = [pos(o.pootjes.anode), pos(o.pootjes.kathode)].map((q) => (q ? y(q.y) : Infinity))
     return [Math.min(...ys) - P * 2.9]
   }))
+  // Zonder breadboard (alleen modules aan de ESP32): alleen het bord en de modules, strak bijgesneden.
+  const metBreadboard = useMemo(() => gebruiktBreadboard(les), [les])
+  const links = metBreadboard ? 0 : x(bk) - P * 2.8
+  const top = metBreadboard ? ledTop : Math.min(y(BORD_Y), ...modules.map((m) => y(moduleHoek(m.model, bk).y))) - P * 0.8
 
   const bezet = useMemo(() => new Set(les.onderdelen.flatMap(aansluitingenVan).map((a) => a.punt)), [les])
   const stroomNetten = useMemo(
@@ -96,7 +100,7 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
   const isGedimd = (o: Onderdeel) => markering.onderdeel !== null && markering.onderdeel !== o.id
 
   return (
-    <svg className="bb" viewBox={`0 ${top} ${breedte} ${hoogte - top}`} role="img" aria-label={`Breadboard voor les ${les.nummer}`} onMouseLeave={wis}>
+    <svg className="bb" viewBox={`${links} ${top} ${breedte - links} ${hoogte - top}`} role="img" aria-label={`Breadboard voor les ${les.nummer}`} onMouseLeave={wis}>
       <defs>
         <filter id="gloed" x="-100%" y="-100%" width="300%" height="300%">
           <feGaussianBlur stdDeviation="6" result="b" />
@@ -109,6 +113,7 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
       </defs>
 
       {/* ── Breadboard ── */}
+      {metBreadboard && <>
       <rect className="bb-plaat" x={P * 0.3} y={y(-0.6)} width={bbBreedte - P * 0.6} height={BREADBOARD_HOOGTE * P + P * 0.4} rx={P * 0.5} />
       <rect className="bb-kanaal" x={P * 0.3} y={y(KANAAL_Y) - P * 0.35} width={bbBreedte - P * 0.6} height={P * 0.7} />
       {(['boven', 'onder'] as const).map((kant) => (
@@ -140,6 +145,7 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
       {RIJEN_BOVEN.concat(RIJEN_ONDER).map((r) => (
         <text key={r} className="bb-label bb-label--rij" x={x(kMin) - P * 0.75} y={y(rijY(r)) + P * 0.18}>{r}</text>
       ))}
+      </>}
 
       {/* ── Uitbreidingsbord ── */}
       <rect className="bord" x={x(bk) - P * 2.2} y={y(BORD_Y)} width={P * (HEADER_J3.length + 3.4)} height={BORD_HOOGTE * P} rx={P * 0.6} />

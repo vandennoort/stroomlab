@@ -93,6 +93,7 @@ function plaatjeVan(o: Onderdeel): Plaatje {
     case 'module': return { soort: 'kit', sleutel: MODULES[o.model].kit }
     case 'transistor': return { soort: 'kit', sleutel: 'transistor' }
     case 'zoemer': return { soort: 'kit', sleutel: 'buzzer' }
+    case 'sensor': return { soort: 'kit', sleutel: o.model }
   }
 }
 
@@ -117,6 +118,7 @@ export function kitVoor(les: Les): KitRegel[] {
       : o.type === 'module' ? [`module-${o.model}`, t.onderdelen.module[o.model], MODULES[o.model].kit]
       : o.type === 'transistor' ? ['transistor', t.onderdelen.transistor, 'transistor']
       : o.type === 'zoemer' ? [`zoemer-${o.soort}`, t.onderdelen.zoemer[o.soort], 'buzzer']
+      : o.type === 'sensor' ? [`sensor-${o.model}`, t.onderdelen.sensor[o.model], o.model]
       : [`chip-${o.model}`, t.onderdelen.chip(CHIP_NAAM[o.model]), o.model]
     const g = groep.get(sleutel) ?? { regel: { sleutel, naam, plaatje: plaatjeVan(o), aantal: 0, kaart: kaart && KAARTEN[kaart] ? kaart : undefined }, delen: [] }
     g.regel.aantal++

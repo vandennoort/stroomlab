@@ -89,6 +89,16 @@ function naamVan(o: Onderdeel, verdieping: boolean, ingedrukt: boolean, brug?: B
         : [t.schema.onderdeel.transistor, basis ? t.schema.transistorBasis : t.schema.transistorSchakelt]
     }
     case 'zoemer': return verdieping ? [o.id.toUpperCase(), o.soort] : [t.schema.onderdeel.zoemer, t.schema.zoemt]
+    case 'sensor': {
+      const naam = t.schema.sensor[o.model]
+      if (o.model === 'kantel') return [verdieping ? o.id.toUpperCase() : naam, brug ? t.schema.kantelDicht : t.schema.kantelOpen]
+      if (o.model === 'potmeter') {
+        const stuk = brug?.sleutel.endsWith('.aw') ? 'a–w' : 'w–b'
+        return [verdieping ? `${o.id.toUpperCase()} · ${stuk}` : naam, verdieping && brug?.ohm ? formatOhm(Math.round(brug.ohm)) : t.schema.sensorSub.potmeter]
+      }
+      if (verdieping && brug?.ohm && (o.model === 'ldr' || o.model === 'thermistor')) return [o.id.toUpperCase(), `${formatOhm(Math.round(brug.ohm / 100) * 100)} nu`]
+      return [naam, t.schema.sensorSub[o.model] ?? '']
+    }
     default: return ['', '']
   }
 }
@@ -97,12 +107,12 @@ function naamVan(o: Onderdeel, verdieping: boolean, ingedrukt: boolean, brug?: B
 function Kopjes({ baan, verdieping }: { baan: Baan; verdieping: boolean }) {
   return (
     <g transform="translate(0, 22)">
-      {baan.onderdelen.map((s) => {
+      {baan.onderdelen.map((s, i) => {
         const [naam, sub] = s.onderdeel.type === 'led' ? (verdieping ? ['LED1–8', 'Vf ± 2–3 V'] : [t.schema.leds, t.schema.ledsSub])
           : s.onderdeel.type === 'cijfer' ? (verdieping ? [`${s.onderdeel.id.toUpperCase()} · a–dp`, 'Vf ± 2,0 V'] : [t.schema.onderdeel.cijfer, t.schema.ledsSub])
           : naamVan(s.onderdeel, verdieping, false, s.brug)
         return (
-          <g key={s.onderdeel.id}>
+          <g key={`${s.onderdeel.id}-${i}`}>
             <text x={s.x + s.breedte / 2} y="0" className="schema-naam">{s.onderdeel.type === 'weerstand' && verdieping ? 'R1–8' : naam}</text>
             <text x={s.x + s.breedte / 2} y="15" className="schema-onder">{sub}</text>
           </g>
@@ -242,7 +252,7 @@ function BaanTekening({ baan, loopt, duty, compact, verdieping, geplaatst, deelA
       })}
 
       {/* Onderdelen */}
-      {baan.onderdelen.map((s) => {
+      {baan.onderdelen.map((s, i) => {
         const o = s.onderdeel
         const klasse = ['schema-onderdeel']
         if (!geplaatst.has(o.id)) klasse.push('schema-onderdeel--spook')
@@ -254,11 +264,13 @@ function BaanTekening({ baan, loopt, duty, compact, verdieping, geplaatst, deelA
         const drukbaar = o.type === 'knop' && onDruk && geplaatst.has(o.id)
         const los = () => drukbaar && onDruk(o.id, false)
         return (
-          <g key={o.id} className={klasse.join(' ') + (drukbaar ? ' schema-onderdeel--drukbaar' : '')} transform={`translate(${s.x}, 0)`} onMouseEnter={() => markeerOnderdeel(s)}
+          <g key={`${o.id}-${i}`} className={klasse.join(' ') + (drukbaar ? ' schema-onderdeel--drukbaar' : '')} transform={`translate(${s.x}, 0)`} onMouseEnter={() => markeerOnderdeel(s)}
             onPointerDown={drukbaar ? (e) => { e.currentTarget.setPointerCapture?.(e.pointerId); onDruk(o.id, true) } : undefined}
             onPointerUp={drukbaar ? los : undefined} onPointerCancel={drukbaar ? los : undefined}>
             <rect x="0" y="-22" width={s.breedte} height="44" className="schema-raak" />
-            {o.type === 'weerstand' && <WeerstandSymbool breedte={s.breedte} />}
+            {(o.type === 'weerstand' || (o.type === 'sensor' && ['ldr', 'thermistor', 'potmeter'].includes(o.model))) && <WeerstandSymbool breedte={s.breedte} />}
+            {o.type === 'sensor' && o.model === 'kantel' && <KnopSymbool breedte={s.breedte} ingedrukt />}
+            {o.type === 'sensor' && (o.model === 'dht11' || o.model === 'ir') && <ModuleSymbool breedte={s.breedte} aan={loopt} />}
             {licht && <LedSymbool breedte={s.breedte} kleur={LED_KLEUR_HEX[licht]} licht={loopt ? baanLicht : 0} />}
             {o.type === 'module' && (isMotor(o.model)
               ? <MotorSymbool breedte={s.breedte} aan={loopt} linksom={s.in !== s.brug.van} />

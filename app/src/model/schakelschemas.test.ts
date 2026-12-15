@@ -90,6 +90,62 @@ const SCHAKELSCHEMAS: Record<string, Schakelschema> = {
     ],
     ohm: { r1: 10_000, r2: 220 },
   },
+  '5.2': {
+    bron: 'circuit_5.2_tilt.png',
+    netten: [
+      ['IO26', 'r2.b'], ['r2.a', 'led1.anode'], ['GND', 'led1.kathode', 'r1.b'],
+      ['3V3', 'kantel1.b'], ['IO14', 'kantel1.a', 'r1.a'],
+    ],
+    ohm: { r1: 10_000, r2: 220 },
+  },
+  // De bedradingstekening zet VCC op 5V, het schema op 3,3 V; we volgen het schema (zie de les).
+  '5.3': { bron: 'circuit_5.3_avoid.png', netten: [['IO14', 'obst1.OUT'], ['GND', 'obst1.GND'], ['3V3', 'obst1.VCC']] },
+  '5.4': { bron: 'circuit_5.4_line.png', netten: [['GND', 'lijn1.G'], ['3V3', 'lijn1.V+'], ['IO14', 'lijn1.S']] },
+  '5.5': {
+    bron: 'circuit_5.5_pir.png',
+    netten: [
+      ['IO26', 'r1.b'], ['r1.a', 'led1.anode'], ['GND', 'led1.kathode', 'pir1.GND'],
+      ['3V3', 'pir1.VCC'], ['IO14', 'pir1.OUT'],
+    ],
+    ohm: R220('r1'),
+  },
+  '5.6': {
+    bron: 'circuit_5.6_S8050.png',
+    netten: [
+      ['IO14', 'knop1.a1', 'knop1.a2', 'r1.a'], ['3V3', 'knop1.b1', 'knop1.b2', 'r3.b'], ['GND', 'r1.b', 'q1.e'],
+      ['IO26', 'r2.b'], ['r2.a', 'q1.b'], ['r3.a', 'led1.anode'], ['led1.kathode', 'q1.c'],
+    ],
+    ohm: { r1: 10_000, r2: 1000, r3: 220 },
+  },
+  '5.7': {
+    bron: 'circuit_5.7_photoresistor.png',
+    netten: [['GND', 'ldr1.a'], ['IO35', 'ldr1.b', 'r1.a'], ['3V3', 'r1.b']],
+    ohm: { r1: 10_000 },
+  },
+  '5.8': {
+    bron: 'circuit_5.8_potentiometer.png',
+    netten: [
+      ['GND', 'pot1.a', 'led1.kathode'], ['3V3', 'pot1.b'], ['IO35', 'pot1.w'],
+      ['IO26', 'r1.b'], ['r1.a', 'led1.anode'],
+    ],
+    ohm: R220('r1'),
+  },
+  '5.9': { bron: 'circuit_5.9_soil_moisture.png', netten: [['GND', 'grond1.GND'], ['3V3', 'grond1.VCC'], ['IO35', 'grond1.AOUT']] },
+  '5.10': {
+    bron: 'circuit_5.10_thermistor.png',
+    netten: [['GND', 'ntc1.a'], ['IO35', 'ntc1.b', 'r1.a'], ['3V3', 'r1.b']],
+    ohm: { r1: 10_000 },
+  },
+  '5.11': {
+    bron: 'circuit_5.11_joystick.png',
+    netten: [['GND', 'joy1.GND'], ['3V3', 'joy1.VCC'], ['IO34', 'joy1.VRX'], ['IO35', 'joy1.VRY'], ['IO33', 'joy1.SW']],
+  },
+  '5.12': {
+    bron: 'circuit_5.12_ultrasonic.png',
+    netten: [['5V', 'us1.Vcc'], ['IO26', 'us1.Trig'], ['IO25', 'us1.Echo'], ['GND', 'us1.Gnd']],
+  },
+  '5.13': { bron: 'circuit_5.13_dht11.png', netten: [['3V3', 'dht1.VCC'], ['IO14', 'dht1.DATA'], ['GND', 'dht1.GND']] },
+  '5.14': { bron: 'circuit_5.14_receiver.png', netten: [['IO14', 'ir1.OUT'], ['GND', 'ir1.GND'], ['3V3', 'ir1.VCC']] },
 }
 
 /** Elk net als gesorteerde lijst; de lijst van netten ook gesorteerd, zodat de volgorde niet uitmaakt. */

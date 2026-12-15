@@ -10,7 +10,8 @@ import { CHIP_NAAM, chipGaatjes } from '../hardware/chips'
 import { SEGMENTEN, cijferGaatjes } from '../hardware/cijfer'
 import { MODULES, STRIP_PIXELS, isMotor } from '../hardware/modules'
 import { draairichting, helderheden } from '../model/elektriciteit'
-import type { Aansluitpunt, Chip, Cijferdisplay, Draad, Knop, Led, Les, Module, ModuleBeeld, Onderdeel, RgbLed, Transistor, Weerstand, Zoemer } from '../model/types'
+import type { Aansluitpunt, Chip, Cijferdisplay, Draad, Knop, Led, Les, Module, ModuleBeeld, Onderdeel, RgbLed, Sensor, Transistor, Weerstand, Zoemer } from '../model/types'
+import { SENSOREN, sensorWaarde } from '../hardware/sensoren'
 import {
   BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, HEADER_START_KOLOM, J3_Y, J6_Y, KANAAL_Y, P,
   headerPositie, moduleHoek, positie, railY, rijY,
@@ -186,11 +187,13 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
           case 'cijfer':
             return <CijferVorm key={o.id} c={o} x={x} y={y} helder={helder} {...props} />
           case 'module':
-            return <ModuleVorm key={o.id} m={o} x={x} y={y} bk={bk} aan={(helder.get(o.id) ?? 0) > 0} draai={draairichting(helder, o.id)} beeld={analyse.toestand.beeld.get(o.id)} {...props} />
+            return <ModuleVorm key={o.id} m={o} x={x} y={y} bk={bk} aan={(helder.get(o.id) ?? 0) > 0} draai={draairichting(helder, o.id)} beeld={analyse.toestand.beeld.get(o.id)} sensoren={analyse.toestand.sensoren} {...props} />
           case 'transistor':
             return <TransistorVorm key={o.id} tr={o} x={x} y={y} {...props} />
           case 'zoemer':
             return <ZoemerVorm key={o.id} z={o} x={x} y={y} aan={(helder.get(o.id) ?? 0) > 0} {...props} />
+          case 'sensor':
+            return <SensorVorm key={o.id} s={o} x={x} y={y} sensoren={analyse.toestand.sensoren} {...props} />
         }
       })}
     </svg>
@@ -434,7 +437,7 @@ function CijferVorm({ c, x, y, pos, helder, ...g }: VormProps & { c: Cijferdispl
   )
 }
 
-function ModuleVorm({ m, x, y, pos, bk, aan, draai, beeld, ...g }: VormProps & { m: Module; bk: number; aan: boolean; draai: number; beeld?: ModuleBeeld }) {
+function ModuleVorm({ m, x, y, pos, bk, aan, draai, beeld, sensoren, ...g }: VormProps & { m: Module; bk: number; aan: boolean; draai: number; beeld?: ModuleBeeld; sensoren: Map<string, number> }) {
   const def = MODULES[m.model]
   const hoek = moduleHoek(m.model, bk)
   const [x1, y1] = [x(hoek.kolom), y(hoek.y)]
@@ -444,7 +447,7 @@ function ModuleVorm({ m, x, y, pos, bk, aan, draai, beeld, ...g }: VormProps & {
   const px = (k: number) => x1 + k * P
   const py = (k: number) => y1 + k * P
   const draaiKlasse = draai ? ` draait${draai < 0 ? ' draait--linksom' : ''}` : ''
-  let lijf: ReactNode
+  let lijf: ReactNode = null
   switch (m.model) {
     case 'lcd1602':
       lijf = (
@@ -524,6 +527,7 @@ function ModuleVorm({ m, x, y, pos, bk, aan, draai, beeld, ...g }: VormProps & {
       break
     }
   }
+  if (!lijf) lijf = <SensorModuleLijf m={m} px={px} py={py} b={b} h={h} aan={aan} sensoren={sensoren} />
   return (
     <g {...g} data-onderdeel={m.id}>
       {lijf}
@@ -535,6 +539,171 @@ function ModuleVorm({ m, x, y, pos, bk, aan, draai, beeld, ...g }: VormProps & {
         </g>
       ))}
       <rect x={x1 - P} y={y1} width={b + P} height={h} className="raakvlak" />
+    </g>
+  )
+}
+
+/** Een sensormodule van boven: het printje, en wat hem herkenbaar maakt. Laat ook zien wat hij nu meet. */
+function SensorModuleLijf({ m, px, py, b, h, aan, sensoren }: { m: Module; px: (k: number) => number; py: (k: number) => number; b: number; h: number; aan: boolean; sensoren: Map<string, number> }) {
+  const w = (s: string) => sensorWaarde(sensoren, m, s)
+  const print = (kleur: string) => <rect x={px(0)} y={py(0)} width={b} height={h} rx={P * 0.4} fill={kleur} className="sensor-print" />
+  const trimpot = (k: number, r: number) => (
+    <g>
+      <rect x={px(k - 0.9)} y={py(r - 0.9)} width={P * 1.8} height={P * 1.8} rx={P * 0.2} className="sensor-trimpot" />
+      <circle cx={px(k)} cy={py(r)} r={P * 0.55} className="sensor-trimknop" />
+    </g>
+  )
+  const lampje = (k: number, r: number, brandt: boolean) => <circle cx={px(k)} cy={py(r)} r={P * 0.35} className={`sensor-lampje${brandt ? ' sensor-lampje--aan' : ''}`} />
+  switch (m.model) {
+    case 'obstakel':
+      return (
+        <>
+          {print('#2d6fd6')}
+          <rect x={px(14)} y={py(0.9)} width={P * 3.4} height={P * 1.6} rx={P * 0.8} className="sensor-led-helder" />
+          <rect x={px(14)} y={py(3.4)} width={P * 3.4} height={P * 1.6} rx={P * 0.8} className="sensor-led-donker" />
+          {trimpot(7, 3)}
+          {lampje(4, 1.2, aan)}
+          {lampje(4, 4.8, aan && !!w('obstakel'))}
+          {aan && w('obstakel') ? <rect x={px(18.6)} y={py(0.2)} width={P * 1.2} height={P * 5.6} rx={P * 0.3} className="sensor-ding" /> : null}
+        </>
+      )
+    case 'lijn':
+      return (
+        <>
+          {print('#2d6fd6')}
+          <rect x={px(11)} y={py(0.7)} width={P * 2.4} height={P * 3.6} rx={P * 0.3} className="sensor-blok" />
+          {trimpot(6.5, 2.5)}
+          {lampje(3.4, 2.5, aan && !w('zwart'))}
+          <rect x={px(14.4)} y={py(-0.4)} width={P * 1.4} height={P * 5.8} className={w('zwart') ? 'sensor-ondergrond--zwart' : 'sensor-ondergrond--wit'} />
+        </>
+      )
+    case 'pir':
+      return (
+        <>
+          {print('#2b8a4b')}
+          <circle cx={px(7.1)} cy={py(5)} r={P * 4.2} className={`sensor-koepel${aan && w('beweging') ? ' sensor-koepel--ziet' : ''}`} />
+          {[0, 1, 2].map((i) => <circle key={i} cx={px(7.1)} cy={py(5)} r={P * (1.4 + i * 1.3)} className="sensor-koepel-ring" />)}
+        </>
+      )
+    case 'grond': {
+      const nat = w('vocht') / 100
+      return (
+        <>
+          <path d={`M${px(0)},${py(0)} H${px(24)} L${px(30)},${py(4.25)} L${px(24)},${py(8.5)} H${px(0)} Z`} className="sensor-pen" />
+          <rect x={px(13)} y={py(0)} width={P * 17} height={h} className="sensor-aarde" style={{ opacity: 0.25 + nat * 0.6 }} />
+          <rect x={px(3)} y={py(3.1)} width={P * 2.2} height={P * 2.2} rx={P * 0.2} className="sensor-blok" />
+          <text className="sensor-tekst" x={px(8)} y={py(4.6)}>Soil</text>
+        </>
+      )
+    }
+    case 'joystick': {
+      const dx = (w('x') - 50) / 50, dy = (w('y') - 50) / 50
+      return (
+        <>
+          {print('#1c1d21')}
+          <rect x={px(5)} y={py(2)} width={P * 7} height={P * 7} rx={P * 0.6} className="sensor-voet" />
+          <circle cx={px(8.5 + dx * 1.6)} cy={py(5.5 - dy * 1.6)} r={P * (w('knop') ? 2.1 : 2.4)} className="sensor-hendel" />
+        </>
+      )
+    }
+    case 'ultrasoon':
+      return (
+        <>
+          {print('#1f5fb8')}
+          {[2.2, 6.8].map((r) => (
+            <g key={r}>
+              <circle cx={px(11)} cy={py(r)} r={P * 1.9} className="sensor-oog" />
+              <circle cx={px(11)} cy={py(r)} r={P * 1.3} className="sensor-oog-gaas" />
+            </g>
+          ))}
+          <text className="sensor-tekst" x={px(4.5)} y={py(4.9)}>HC-SR04</text>
+          {aan && <text className="sensor-meet" x={px(14.6)} y={py(4.9)}>{`${Math.round(w('afstand'))} cm`}</text>}
+        </>
+      )
+    default:
+      return print('#2b2c30')
+  }
+}
+
+/** Een sensor in het breadboard: kantel, LDR, thermistor, potmeter, DHT11 of IR-ontvanger. */
+function SensorVorm({ s, x, y, pos, sensoren, ...g }: VormProps & { s: Sensor; sensoren: Map<string, number> }) {
+  const namen = SENSOREN[s.model].pinnen.map((p) => p.naam)
+  const ps = namen.map((n) => (s.pootjes[n] ? pos(s.pootjes[n]) : null))
+  if (ps.some((q) => !q)) return null
+  const xs = ps.map((q) => x(q!.kolom)), ys = ps.map((q) => y(q!.y))
+  const [x1, x2] = [Math.min(...xs), Math.max(...xs)]
+  const cx = (x1 + x2) / 2
+  const boven = Math.min(...ys)
+  const w = (k: string) => sensorWaarde(sensoren, s, k)
+  let lijf: ReactNode
+  let lijfY = boven - P * 1.6
+  switch (s.model) {
+    case 'kantel':
+      lijf = (
+        <g style={{ transform: `rotate(${w('rechtop') ? 0 : 35}deg)`, transformOrigin: `${cx}px ${boven}px`, transition: 'transform .3s' }}>
+          <rect x={cx - P * 0.9} y={boven - P * 3} width={P * 1.8} height={P * 2.8} rx={P * 0.5} className="sensor-buis" />
+          <circle cx={cx} cy={boven - P * (w('rechtop') ? 0.75 : 2.4)} r={P * 0.45} className="sensor-balletje" style={{ transition: 'cy .3s' }} />
+        </g>
+      )
+      lijfY = boven - P * 3
+      break
+    case 'ldr':
+      lijf = (
+        <g>
+          <circle cx={cx} cy={boven - P * 1.3} r={P * 1.05} className="sensor-ldr" />
+          <path d={`M${cx - P * 0.6},${boven - P * 1.8} h${P * 1.2} M${cx - P * 0.6},${boven - P * 1.3} h${P * 1.2} M${cx - P * 0.6},${boven - P * 0.8} h${P * 1.2}`} className="sensor-ldr-kronkel" />
+          <circle cx={cx} cy={boven - P * 1.3} r={P * 1.6} className="sensor-licht" style={{ opacity: w('licht') / 140 }} />
+        </g>
+      )
+      lijfY = boven - P * 2.4
+      break
+    case 'thermistor':
+      lijf = (
+        <g>
+          <ellipse cx={cx} cy={boven - P * 1.3} rx={P * 1.0} ry={P * 0.9} className="sensor-kraal" />
+          <text className="sensor-kraal-tekst" x={cx} y={boven - P * 1.05}>103</text>
+        </g>
+      )
+      break
+    case 'potmeter': {
+      const hoek = -135 + (w('stand') / 100) * 270
+      lijf = (
+        <g>
+          <rect x={x1 - P * 0.8} y={boven - P * 3.2} width={x2 - x1 + P * 1.6} height={P * 3} rx={P * 0.3} className="sensor-potmeter" />
+          <circle cx={cx} cy={boven - P * 1.7} r={P * 1.15} className="sensor-potknop" />
+          <line x1={cx} y1={boven - P * 1.7} x2={cx} y2={boven - P * 2.7} className="sensor-potstreep" style={{ transform: `rotate(${hoek}deg)`, transformOrigin: `${cx}px ${boven - P * 1.7}px` }} />
+        </g>
+      )
+      lijfY = boven - P * 3.2
+      break
+    }
+    case 'dht11':
+      lijf = (
+        <g>
+          <rect x={x1 - P * 0.8} y={boven - P * 6.4} width={x2 - x1 + P * 1.6} height={P * 6} rx={P * 0.3} className="sensor-dht" />
+          {[0, 1, 2, 3].map((r) => [0, 1, 2].map((k) => (
+            <rect key={`${r}${k}`} x={cx + (k - 1.5) * P * 1.2 + P * 0.1} y={boven - P * (5.8 - r * 1.3)} width={P} height={P * 0.6} rx={P * 0.1} className="sensor-dht-gleuf" />
+          )))}
+        </g>
+      )
+      lijfY = boven - P * 6.4
+      break
+    case 'ir':
+      lijf = (
+        <g>
+          <rect x={x1 - P * 0.6} y={boven - P * 3} width={x2 - x1 + P * 1.2} height={P * 2.6} rx={P * 0.3} className="sensor-ir" />
+          <circle cx={cx} cy={boven - P * 1.9} r={P * 0.75} className="sensor-ir-bol" />
+        </g>
+      )
+      lijfY = boven - P * 3
+      break
+  }
+  return (
+    <g {...g} data-onderdeel={s.id}>
+      {xs.map((px, i) => <line key={i} x1={px} y1={ys[i]} x2={px} y2={boven - P * 0.5} className="poot" strokeWidth={P * 0.1} />)}
+      {lijf}
+      {xs.map((px, i) => <circle key={i} cx={px} cy={ys[i]} r={P * 0.12} className="poot-eind" />)}
+      <rect x={x1 - P} y={lijfY} width={x2 - x1 + P * 2} height={Math.max(...ys) - lijfY + P * 0.4} className="raakvlak" />
     </g>
   )
 }

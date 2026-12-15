@@ -40,6 +40,7 @@ export function steekplan(o: Onderdeel): Steek[] {
       { punt: o.pootjes.c, soort: 'pootje', wat: t.steek.collector },
     ]
     case 'zoemer': return [{ punt: o.pootjes.plus, soort: 'anode', wat: t.steek.plus }, { punt: o.pootjes.min, soort: 'kathode', wat: t.steek.min }]
+    case 'sensor': return Object.entries(o.pootjes).map(([naam, punt]) => ({ punt, soort: 'pootje' as const, wat: t.steek.sensorPin(naam) }))
   }
 }
 
@@ -55,6 +56,7 @@ export function omschrijf(o: Onderdeel): string {
     case 'module': return t.steek.module(t.onderdelen.module[o.model] ?? MODULES[o.model].naam)
     case 'transistor': return t.steek.transistor
     case 'zoemer': return t.steek.zoemer(o.soort)
+    case 'sensor': return t.steek.sensor(t.onderdelen.sensor[o.model] ?? o.model)
   }
 }
 

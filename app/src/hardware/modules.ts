@@ -7,8 +7,12 @@ import type { ModuleModel } from '../model/types'
 
 export interface ModulePinDef {
   naam: string
-  /** `klem`: een aansluiting zonder vaste rol, zoals de twee lipjes van een motor. */
-  soort: 'gnd' | 'voeding' | 'data' | 'klem'
+  /**
+   * `data`: de ESP32 stuurt een signaal naar de module. `uit`: de module geeft zelf een 0 of 1 terug
+   * (een sensor). `analoog`: de module geeft een spanning terug die de ESP32 meet (ADC).
+   * `klem`: een aansluiting zonder vaste rol, zoals de twee lipjes van een motor.
+   */
+  soort: 'gnd' | 'voeding' | 'data' | 'uit' | 'analoog' | 'klem'
 }
 
 export interface ModuleDef {
@@ -57,6 +61,46 @@ export const MODULES: Record<ModuleModel, ModuleDef> = {
     naam: 'Servo',
     pinnen: [{ naam: 'SIG', soort: 'data' }, { naam: 'VCC', soort: 'voeding' }, { naam: 'GND', soort: 'gnd' }],
     breedte: 14, hoogte: 9, pinY: 3, kit: 'servo', ohm: 50,
+  },
+  // Een infrarood-obstakelsensor: een zender en een ontvanger vooraan, een draaiknopje voor de afstand.
+  // OUT is 0 als er iets voor zit (dan brandt het tweede lampje), anders 1.
+  obstakel: {
+    naam: 'Obstakelsensor',
+    pinnen: [{ naam: 'OUT', soort: 'uit' }, { naam: 'GND', soort: 'gnd' }, { naam: 'VCC', soort: 'voeding' }],
+    breedte: 17, hoogte: 6, pinY: 2, kit: 'obstakel', ohm: 200,
+  },
+  // Een lijnvolger (TCRT5000): kijkt met infrarood naar de grond. S is 1 boven zwart, 0 boven wit.
+  lijn: {
+    naam: 'Lijnvolger',
+    pinnen: [{ naam: 'G', soort: 'gnd' }, { naam: 'V+', soort: 'voeding' }, { naam: 'S', soort: 'uit' }],
+    breedte: 14, hoogte: 5, pinY: 1.5, kit: 'lijn', ohm: 200,
+  },
+  // Een PIR-bewegingssensor met een witte koepel. OUT wordt 1 als er iets warms beweegt.
+  pir: {
+    naam: 'PIR',
+    pinnen: [{ naam: 'GND', soort: 'gnd' }, { naam: 'OUT', soort: 'uit' }, { naam: 'VCC', soort: 'voeding' }],
+    breedte: 13, hoogte: 10, pinY: 4, kit: 'pir', ohm: 50000,
+  },
+  // Een capacitieve bodemvochtsensor: een lange pen die je in de aarde steekt. Natter is een lagere spanning.
+  grond: {
+    naam: 'Bodemvochtsensor',
+    pinnen: [{ naam: 'GND', soort: 'gnd' }, { naam: 'VCC', soort: 'voeding' }, { naam: 'AOUT', soort: 'analoog' }],
+    breedte: 30, hoogte: 8.5, pinY: 3.2, kit: 'grond', ohm: 660,
+  },
+  // Een joystick: twee draaiknoppen (x en y) onder één hendel, en een drukknop als je hem indrukt.
+  joystick: {
+    naam: 'Joystick',
+    pinnen: [
+      { naam: 'GND', soort: 'gnd' }, { naam: 'VCC', soort: 'voeding' },
+      { naam: 'VRX', soort: 'analoog' }, { naam: 'VRY', soort: 'analoog' }, { naam: 'SW', soort: 'uit' },
+    ],
+    breedte: 15, hoogte: 11, pinY: 3, kit: 'joystick', ohm: 10000,
+  },
+  // Een ultrasone afstandssensor (HC-SR04) met twee "ogen": een luidspreker en een microfoon.
+  ultrasoon: {
+    naam: 'HC-SR04',
+    pinnen: [{ naam: 'Vcc', soort: 'voeding' }, { naam: 'Trig', soort: 'data' }, { naam: 'Echo', soort: 'uit' }, { naam: 'Gnd', soort: 'gnd' }],
+    breedte: 18, hoogte: 9, pinY: 3, kit: 'ultrasoon', ohm: 330,
   },
 }
 

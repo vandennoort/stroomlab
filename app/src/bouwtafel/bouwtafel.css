@@ -136,3 +136,6 @@
 @media (prefers-reduced-motion: reduce) {
   .tafel *, .tafel *::before { animation: none !important; transition: none !important; }
 }
+
+/* Sensorpaneel op de tafel: boven de stroombalk, rechtsonder. De opmaak zelf staat in les/sensorpaneel.css. */
+.tafel-sensoren { position: absolute; right: var(--tafel-marge); bottom: calc(var(--tafel-marge) + var(--balk-h) + 8px); z-index: 3; }

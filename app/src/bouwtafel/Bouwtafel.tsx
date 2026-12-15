@@ -5,7 +5,9 @@ import { stripVan } from '../hardware/breadboard'
 import { aansluitingenVan } from '../hardware/onderdelen'
 import { helderheden, LED_KLEUR_HEX } from '../model/elektriciteit'
 import { analyseer } from '../model/netten'
-import { toestandVoor } from '../model/simulatie'
+import { toestandVoor, uitvoerVan } from '../model/simulatie'
+import { Sensorpaneel } from '../les/Sensorpaneel'
+import { heeftSensoren } from '../hardware/sensoren'
 import type { Aansluitpunt, Les, Onderdeel } from '../model/types'
 import type { LesStaat } from '../les/staat'
 import { t } from '../taal'
@@ -40,7 +42,13 @@ function kleurVan(o: Onderdeel) {
   if (o.type === 'draad') return DRAAD_KLEUR[o.kleur]
   if (o.type === 'led') return LED_KLEUR_HEX[o.kleur]
   if (o.type === 'rgb-led') return 'conic-gradient(#ff3b3b, #2fd27a, #3d8bff, #ff3b3b)'
-  if (o.type === 'module') return ({ lcd1602: '#9fd13a', ws2812: '#f1f0ea', motor: '#b9bec6', pomp: '#5b5e66', servo: '#2f74e6' } as const)[o.model]
+  if (o.type === 'module') {
+    return ({
+      lcd1602: '#9fd13a', ws2812: '#f1f0ea', motor: '#b9bec6', pomp: '#5b5e66', servo: '#2f74e6',
+      obstakel: '#2d6fd6', lijn: '#2d6fd6', pir: '#2b8a4b', grond: '#26272b', joystick: '#26272b', ultrasoon: '#1f5fb8',
+    } as const)[o.model]
+  }
+  if (o.type === 'sensor') return ({ kantel: '#3a3c42', ldr: '#d9a23a', thermistor: '#3a3c42', potmeter: '#2d6fd6', dht11: '#3aa0e8', ir: '#26272b' } as const)[o.model]
   return o.type === 'weerstand' ? '#9fc2e8' : '#5b5e66'
 }
 
@@ -63,7 +71,7 @@ export default function Bouwtafel({ staat, verdieping, mini = false, bouwen, voo
   /** Na het bouwen door naar het volgende deel. */
   naKlaar: { label: string; actie(): void }
 }) {
-  const { les, modus, tik, ingedrukt, stap, fase } = staat
+  const { les, modus, tik, ingedrukt, sensoren, stap, fase } = staat
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wijzerRef = useRef<HTMLDivElement>(null)
   const tafelRef = useRef<Tafel | null>(null)
@@ -100,7 +108,7 @@ export default function Bouwtafel({ staat, verdieping, mini = false, bouwen, voo
     [les, stap, fase, heel],
   )
   const deel = useMemo(() => ({ ...les, onderdelen: les.onderdelen.filter((o) => geplaatst.has(o.id)) }), [les, geplaatst])
-  const toestand = useMemo(() => toestandVoor(deel, modus, tik, ingedrukt), [deel, modus, tik, ingedrukt])
+  const toestand = useMemo(() => toestandVoor(deel, modus, tik, ingedrukt, sensoren), [deel, modus, tik, ingedrukt, sensoren])
   const analyse = useMemo(() => analyseer(deel, toestand), [deel, toestand])
   const structuur = useMemo(() => analyseer(deel), [deel])
   const kringDicht = structuur.stroompaden.length > 0
@@ -485,6 +493,12 @@ export default function Bouwtafel({ staat, verdieping, mini = false, bouwen, voo
           </section>
         </BorderBeam>
       </div>
+
+      {/* Boven de stroom: de sensoren bedienen, zodra alles staat. */}
+      {heel && !mini && heeftSensoren(les) && (
+        <Sensorpaneel className={`tafel-sensoren${toonTekening ? '' : ' donker'}`} les={deel} sensoren={sensoren} zetSensor={staat.zetSensor}
+          uitvoer={uitvoerVan(deel, analyse, modus)} stroomAan={modus !== 'uit'} />
+      )}
 
       {/* Onder rechts: de kring en de stroom */}
       <div className={`${balk} tafel-stroom`}>

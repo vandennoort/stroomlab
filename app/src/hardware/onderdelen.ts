@@ -6,6 +6,7 @@ import type { Aansluitpunt, LedKleur, Onderdeel } from '../model/types'
 import { CHIP_PINNEN, GND_L293D, chipGaatjes } from './chips'
 import { CIJFER_PINNEN, SEGMENTEN, cijferGaatjes } from './cijfer'
 import { MODULES, isMotor } from './modules'
+import { SENSOREN, ldrOhm, potmeterOhm, sensorWaarde, thermistorOhm } from './sensoren'
 import { t } from '../taal'
 
 export interface Aansluiting {
@@ -45,6 +46,9 @@ export function aansluitingenVan(o: Onderdeel): Aansluiting[] {
       return [maak('e', o.pootjes.e), maak('b', o.pootjes.b), maak('c', o.pootjes.c)]
     case 'zoemer':
       return [maak('plus', o.pootjes.plus), maak('min', o.pootjes.min)]
+    case 'sensor':
+      // Een pootje dat in het bouwbestand ontbreekt, wijst naar het eerste; de analyse meldt het.
+      return SENSOREN[o.model].pinnen.map((p) => maak(p.naam, o.pootjes[p.naam] ?? Object.values(o.pootjes)[0]))
   }
 }
 
@@ -87,7 +91,11 @@ export interface Brug {
 /** Een zoemer als belasting: ± 30 mA bij 3,3 V, zoals een kleine magnetische zoemer. */
 const ZOEMER_OHM = 100
 
-export function bruggenVan(o: Onderdeel, ingedrukt = true): Brug[] {
+/**
+ * `ingedrukt`: staat een knop ingedrukt (of een transistor open)? `sensoren`: de stand van de
+ * sensoren (licht, temperatuur, kantelen), zie hardware/sensoren.ts.
+ */
+export function bruggenVan(o: Onderdeel, ingedrukt = true, sensoren: Map<string, number> = new Map()): Brug[] {
   switch (o.type) {
     case 'led':
       return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.anode`, naar: `${o.id}.kathode`, richting: 'een', licht: o.kleur }]
@@ -123,6 +131,23 @@ export function bruggenVan(o: Onderdeel, ingedrukt = true): Brug[] {
       ]
     case 'zoemer':
       return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.plus`, naar: `${o.id}.min`, richting: 'een', ohm: ZOEMER_OHM, geluid: true }]
+    case 'sensor': {
+      const brug = (van: string, naar: string, ohm: number, sleutel = o.id): Brug =>
+        ({ onderdeel: o, sleutel, van: `${o.id}.${van}`, naar: `${o.id}.${naar}`, richting: 'beide', ohm })
+      switch (o.model) {
+        // Rechtop rolt het balletje tegen de twee contacten: dicht. Gekanteld: open.
+        case 'kantel': return sensorWaarde(sensoren, o, 'rechtop') ? [brug('a', 'b', 0)] : []
+        case 'ldr': return [brug('a', 'b', ldrOhm(sensorWaarde(sensoren, o, 'licht')))]
+        case 'thermistor': return [brug('a', 'b', thermistorOhm(sensorWaarde(sensoren, o, 'temp')))]
+        case 'potmeter': {
+          const [aw, wb] = potmeterOhm(sensorWaarde(sensoren, o, 'stand'))
+          return [brug('a', 'w', aw, `${o.id}.aw`), brug('w', 'b', wb, `${o.id}.wb`)]
+        }
+        default:
+          // DHT11 en IR-ontvanger: een chipje dat stroom gebruikt van VCC naar GND.
+          return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.VCC`, naar: `${o.id}.GND`, richting: 'een', ohm: SENSOREN[o.model].ohm }]
+      }
+    }
     case 'draad':
     case 'chip':
       // Een chip is geen brug: zijn uitgangen zijn zelf een bron (zie netten.ts).
@@ -159,6 +184,7 @@ export function kitSleutel(o: Onderdeel): string {
     case 'cijfer': return '7-segment'
     case 'module': return MODULES[o.model].kit
     case 'zoemer': return 'buzzer'
+    case 'sensor': return o.model
     default: return o.type
   }
 }

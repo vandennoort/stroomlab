@@ -20,7 +20,10 @@ export type Gat = `${Rij}${number}` | `${Rail}:${number}`
 /** Een pin op de header van het ESP32-uitbreidingsbord (`esp32:IO26`). */
 export type BordPin = `esp32:${Esp32Pin}`
 
-export type ModuleModel = 'lcd1602' | 'ws2812' | 'motor' | 'pomp' | 'servo'
+export type ModuleModel = 'lcd1602' | 'ws2812' | 'motor' | 'pomp' | 'servo' | 'obstakel' | 'lijn' | 'pir' | 'grond' | 'joystick' | 'ultrasoon'
+
+/** Sensoren die zelf in het breadboard steken (zie hardware/sensoren.ts voor hun pootjes). */
+export type SensorModel = 'kantel' | 'ldr' | 'thermistor' | 'potmeter' | 'dht11' | 'ir'
 
 /**
  * Een pin van een losse module die met draden direct aan de ESP32 hangt (`mod:lcd1602:SDA`).
@@ -135,7 +138,18 @@ export interface Zoemer extends OnderdeelBasis {
   pootjes: { plus: Aansluitpunt; min: Aansluitpunt }
 }
 
-export type Onderdeel = Led | Weerstand | Draad | Knop | Chip | RgbLed | Cijferdisplay | Module | Transistor | Zoemer
+/**
+ * Een sensor in het breadboard. Welke pootjes hij heeft, staat per model in hardware/sensoren.ts:
+ * kantel, ldr en thermistor `a` en `b`; potmeter `a`, `w` (de loper, het middelste pootje) en `b`;
+ * dht11 `VCC`, `DATA`, `NC`, `GND`; ir `OUT`, `GND`, `VCC` (van links naar rechts, met de voorkant naar je toe).
+ */
+export interface Sensor extends OnderdeelBasis {
+  type: 'sensor'
+  model: SensorModel
+  pootjes: Record<string, Aansluitpunt>
+}
+
+export type Onderdeel = Led | Weerstand | Draad | Knop | Chip | RgbLed | Cijferdisplay | Module | Transistor | Zoemer | Sensor
 export type OnderdeelType = Onderdeel['type']
 
 // ── Bouwstappen ───────────────────────────────────────────────────────────────
@@ -208,6 +222,8 @@ export interface Uitdaging {
 export interface Signaal {
   pin: Esp32Pin
   richting: 'uit' | 'in'
+  /** Leest de code een spanning (ADC, 0–4095) in plaats van 0 of 1? */
+  analoog?: true
 }
 
 /**
@@ -217,8 +233,12 @@ export interface Signaal {
 export type Gedrag =
   /** Een uitgang knippert: `aan` en `uit` in seconden. */
   | { soort: 'knipper'; pin: Esp32Pin; aan: number; uit: number }
-  /** Een uitgang volgt een ingang: knop ingedrukt → LED aan. */
-  | { soort: 'volg'; ingang: Esp32Pin; uitgang: Esp32Pin }
+  /** Een uitgang volgt een ingang: knop ingedrukt → LED aan. `omgekeerd`: aan als de ingang 0 leest. */
+  | { soort: 'volg'; ingang: Esp32Pin; uitgang: Esp32Pin; omgekeerd?: true }
+  /** De code leest alleen en print wat hij meet (zie `Les.uitvoer`); er gaat niets aan of uit. */
+  | { soort: 'lees' }
+  /** Een uitgang volgt een analoge ingang met PWM: 0 V is uit, 3,3 V helemaal aan. */
+  | { soort: 'analoog'; ingang: Esp32Pin; uitgang: Esp32Pin }
   /** Een chip krijgt steeds de volgende waarde (bit 0 = Q0). */
   | { soort: 'patroon'; chip: string; waarden: number[]; stapMs: number }
   /**
@@ -248,6 +268,20 @@ export interface ModuleBeeld {
   hoek?: number
 }
 
+/** Wat de code op dit moment meet: voor `Les.uitvoer`. */
+export interface Meting {
+  /** Wat `Pin(...).value()` leest: 0 of 1. */
+  digitaal(pin: Esp32Pin): 0 | 1
+  /** Wat `ADC(...).read()` leest: 0–4095. */
+  analoog(pin: Esp32Pin): number
+  /** De spanning op een pin in volt (`read_uv() / 1000000`). */
+  spanning(pin: Esp32Pin): number
+  /** Een waarde die een sensor zelf doorgeeft (afstand, temperatuur, toets): `id.sleutel`. */
+  waarde(sleutel: string): number
+  /** Krijgt dit onderdeel stroom en zit zijn signaal aan de ESP32? Anders meet de code niets. */
+  werkt(id: string): boolean
+}
+
 /**
  * Eén les. De app maakt er altijd dezelfde vier stappen van:
  *  1. Missie      missie, leerdoelen, verwachting
@@ -273,6 +307,11 @@ export interface Les {
   bouwstappen: Bouwstap[]
   code: Code
   gedrag: Gedrag
+  /**
+   * Wat de code nu print, voor een les met sensoren: de app laat het zien naast de schuifjes waarmee
+   * je de sensor bedient. Geen echte Python: per les nagebouwd, net als `gedrag`.
+   */
+  uitvoer?: (m: Meting) => string[]
   verwachting: Uitleg
   probleemoplossing: Probleem[]
   uitdagingen: Uitdaging[]

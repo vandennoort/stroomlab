@@ -297,3 +297,32 @@ Getest met **4.1 Kleine ventilator**, **4.2 Pompen** en **4.3 Zwaaiende servo**.
   richting en de duty. De servo krijgt zijn stand uit het gedrag (`ModuleBeeld.hoek`, 0–180°).
 - Een module zit standaard rechts naast het bord, ook als hij met draden aan het breadboard hangt.
   Het overzicht in 3D wordt dan breder, zodat de motor in beeld blijft.
+
+## Uitbreiding (15 december): hoofdstuk 5, sensoren
+
+Getest met **5.2 t/m 5.14**: kantelschakelaar, obstakel-, lijn- en bewegingssensor, transistor als
+schakelaar, LDR, potmeter, bodemvocht, thermistor, joystick, ultrasoon, DHT11 en IR-ontvanger.
+
+- **Losse sensoren** (`type: 'sensor'`, `model: 'kantel' | 'ldr' | 'thermistor' | 'potmeter' | 'dht11' | 'ir'`)
+  steken in het breadboard, met `pootjes` zoals een module zijn `pinnen` heeft. De pinsoorten staan
+  in `hardware/sensoren.ts`. **Sensormodules** (obstakel, lijn, pir, grond, joystick, ultrasoon) zijn
+  gewone modules naast het bord, met twee nieuwe pinsoorten: `uit` (digitaal signaal naar de ESP32)
+  en `analoog` (een spanning tussen 0 en 3,3 V).
+- **Regelaars.** Elke sensor heeft schuifjes, schakelaars of toetsen (`REGELAARS`), met een
+  standaardwaarde. De stand staat in `Toestand.sensoren` (sleutel `id.sleutel`). Je ziet ze in het
+  **sensorpaneel** op de bouwtafel en in de controleweergave.
+- **Wat een sensor elektrisch doet.** Kantel: een schakelaar die dicht is als hij rechtop staat.
+  LDR en thermistor: een weerstand die met licht of temperatuur verandert. Potmeter: twee weerstanden
+  in serie, met de loper ertussen. Een module geeft op zijn `uit`- of `analoog`-pin een spanning,
+  maar alleen als hij voeding heeft.
+- **Lezen.** De gedragsvormen `lees` (alleen inlezen), `analoog` (een analoge ingang stuurt de
+  helderheid van een uitgang) en `volg` met `omgekeerd` lezen de spanning op een pin uit de
+  berekende netten. `Les.uitvoer` bootst na wat de code print (in de Thonny-shell), uit een `Meting`
+  met `digitaal`, `analoog` (0–4095), `spanning` en de stand van de regelaars.
+- **Meer takken per bron.** Een bron (3V3, 5V) kan nu meer stroompaden voeden: één per tak die
+  uit het bron-net vertrekt en ergens uitkomt. Nodig voor 5.6, waar 3,3 V zowel de knop als de LED
+  aan de collector voedt.
+- Controles: een ontbrekend pootje is een fout. Een losse `klem`-pin (behalve NC van de DHT11) is
+  een waarschuwing. Een `uit`- of `analoog`-signaal hoort aan een ESP32-pin; een pin die alleen
+  kan inlezen (IO34–39) mag ook. Een ingang die met een `uit`-signaal of via een weerstand aan
+  GND/3V3 hangt, telt niet als zwevend.

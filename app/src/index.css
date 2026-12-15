@@ -239,6 +239,42 @@ path.raakvlak { fill: none; }
 .servo-kop { fill: #2763c9; stroke: #1d4fa6; stroke-width: 1; }
 .servo-arm { transition: transform 0.12s linear; }
 .servo-armpje { fill: #f6f6f4; stroke: #a9a69c; stroke-width: 1; }
+.sensor-print { stroke: rgb(0 0 0 / 0.35); stroke-width: 1.2; }
+.sensor-trimpot { fill: #2d6fd6; stroke: #1d4fa6; stroke-width: 1; }
+.sensor-trimknop { fill: #f2f2ee; stroke: #a9a69c; stroke-width: 0.8; }
+.sensor-lampje { fill: #3a1414; stroke: rgb(0 0 0 / 0.4); stroke-width: 0.6; transition: fill 0.15s; }
+.sensor-lampje--aan { fill: #ff4040; filter: drop-shadow(0 0 3px #ff4040); }
+.sensor-led-helder { fill: #e8f0ff; stroke: #9aa6bd; stroke-width: 1; }
+.sensor-led-donker { fill: #1a1b1f; stroke: #000; stroke-width: 1; }
+.sensor-ding { fill: #c98a4a; stroke: #8a5a2a; stroke-width: 1; }
+.sensor-blok { fill: #1b1c20; }
+.sensor-ondergrond--zwart { fill: #111; }
+.sensor-ondergrond--wit { fill: #f4f4f0; stroke: #c9c6bd; stroke-width: 0.8; }
+.sensor-koepel { fill: #f4f2ec; stroke: #c9c6bd; stroke-width: 1.2; transition: fill 0.2s; }
+.sensor-koepel--ziet { fill: #fff1c9; filter: drop-shadow(0 0 6px #ffcf5a); }
+.sensor-koepel-ring { fill: none; stroke: #dedbd2; stroke-width: 0.8; }
+.sensor-pen { fill: #1c1d21; stroke: #000; stroke-width: 1; }
+.sensor-aarde { fill: #6b4a2b; }
+.sensor-tekst { font: 600 7px Inter, sans-serif; fill: #e8e8e4; pointer-events: none; }
+.sensor-meet { font: 700 9px var(--mono, ui-monospace, monospace); fill: var(--stroom, #ff9a3d); pointer-events: none; }
+.sensor-voet { fill: #8a8d94; stroke: #5d6067; stroke-width: 1; }
+.sensor-hendel { fill: #26272b; stroke: #000; stroke-width: 1; transition: cx 0.15s, cy 0.15s, r 0.15s; }
+.sensor-oog { fill: #c9ccd2; stroke: #8a8d94; stroke-width: 1; }
+.sensor-oog-gaas { fill: #3a3c42; }
+.sensor-buis { fill: #26272b; stroke: #000; stroke-width: 1; }
+.sensor-balletje { fill: #c9ccd2; }
+.sensor-ldr { fill: #e9e4d6; stroke: #a9a69c; stroke-width: 1; }
+.sensor-ldr-kronkel { fill: none; stroke: #c4462b; stroke-width: 1.6; }
+.sensor-licht { fill: #ffe68a; pointer-events: none; filter: blur(2px); }
+.sensor-kraal { fill: #2a2b30; stroke: #000; stroke-width: 1; }
+.sensor-kraal-tekst { font: 600 6px var(--mono, ui-monospace, monospace); fill: #e8e8e4; text-anchor: middle; pointer-events: none; }
+.sensor-potmeter { fill: #2d6fd6; stroke: #1d4fa6; stroke-width: 1; }
+.sensor-potknop { fill: #f2f2ee; stroke: #a9a69c; stroke-width: 1; }
+.sensor-potstreep { stroke: #3a3c42; stroke-width: 2; stroke-linecap: round; transition: transform 0.15s; }
+.sensor-dht { fill: #3aa0e8; stroke: #1d6fb0; stroke-width: 1; }
+.sensor-dht-gleuf { fill: #1d5f94; }
+.sensor-ir { fill: #1b1c20; stroke: #000; stroke-width: 1; }
+.sensor-ir-bol { fill: #2c2d33; stroke: #55565c; stroke-width: 0.8; }
 .servo-schroef { fill: #9aa0a8; }
 @media (prefers-reduced-motion: reduce) { .propeller.draait, .pomp-druppel { animation-duration: 3s; } }
 .zoemer-golf { fill: none; stroke: var(--stroom, #38bdf8); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: zoemer-golf 1s ease-out infinite; pointer-events: none; }
@@ -674,3 +710,4 @@ main.main--breed { max-width: 1680px; padding-top: 16px; padding-bottom: 24px; }
 .schema-motor-draai .schema-pijl { fill: var(--stroom, #38bdf8); }
 .schema-motor-draai { animation: zoemer-golf-schema 0.6s ease-in-out infinite alternate; }
 .schema-eind line { stroke: var(--tekst-2); stroke-width: 2.2; stroke-linecap: round; }
+.controle-sensoren { width: auto; max-height: none; margin-top: 12px; }

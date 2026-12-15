@@ -86,7 +86,7 @@ export const CHIP_X = 118
 export const CHIP_BREEDTE = 92
 export const DRAAD_LENGTE = 64
 export const GND_BREEDTE = 60
-const BREEDTE: Record<Onderdeel['type'], number> = { weerstand: 84, led: 60, knop: 72, draad: 0, chip: 0, 'rgb-led': 60, cijfer: 60, module: 96, transistor: 72, zoemer: 72 }
+const BREEDTE: Record<Onderdeel['type'], number> = { weerstand: 84, led: 60, knop: 72, draad: 0, chip: 0, 'rgb-led': 60, cijfer: 60, module: 96, transistor: 72, zoemer: 72, sensor: 84 }
 
 /** Maak het schema. Gebruik de analyse met alles aan (`volleToestand`), zodat er niets verspringt. */
 export function maakSchema(analyse: Analyse): Schema {

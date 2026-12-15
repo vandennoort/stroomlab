@@ -4,8 +4,9 @@
  */
 import { BorderBeam } from 'border-beam'
 import { KIT } from '../kaarten'
-import { DELEN } from '../les/delen'
+import { DELEN, isDeel } from '../les/delen'
 import { HOOFDSTUKKEN, OVERZICHT, type LesKort } from '../lessen/overzicht'
+import { t } from '../taal'
 import type { Voortgang } from '../voortgang'
 import './overzicht.css'
 
@@ -16,9 +17,11 @@ function status(l: LesKort, v: Voortgang): 'gebouwd' | 'bezig' | 'open' | 'later
   return 'open'
 }
 
-function DeelStippen({ gezien }: { gezien: string[] }) {
+function DeelStippen({ gezien: bewaard }: { gezien: string[] }) {
+  // In de opslag kunnen nog stappen staan die er niet meer zijn (Snappen, Verder).
+  const gezien = bewaard.filter(isDeel)
   return (
-    <span className="ov-stippen" aria-label={`${gezien.length} van ${DELEN.length} delen bekeken`}>
+    <span className="ov-stippen" aria-label={t.overzicht.delenBekeken(gezien.length, DELEN.length)}>
       {DELEN.map((d) => <i key={d.id} className={gezien.includes(d.id) ? 'aan' : ''} />)}
     </span>
   )
@@ -34,27 +37,24 @@ export function Lessenoverzicht({ voortgang, onOpen, onWerk }: { voortgang: Voor
     <div className="overzicht">
       <section className="ov-held">
         <div className="ov-held-tekst">
-          <p className="bovenschrift">ESP32 Starter Kit · MicroPython</p>
-          <h1>Wat gaan we bouwen?</h1>
-          <p className="intro-tekst">
-            34 lessen, van één knipperend lampje tot een plant die zichzelf in de gaten houdt. Elke les bouw je echt,
-            op je eigen breadboard; het scherm laat zien hoe.
-          </p>
+          <p className="bovenschrift">{t.overzicht.boven}</p>
+          <h1>{t.overzicht.titel}</h1>
+          <p className="intro-tekst">{t.overzicht.intro}</p>
           <div className="ov-tellers">
-            <span><strong>{gebouwd}</strong> van {OVERZICHT.length} lessen gebouwd</span>
-            <span><strong>{voortgang.begrepen.length}</strong> van {KIT.length} onderdelen begrepen</span>
+            <span>{t.overzicht.lessenGebouwd(gebouwd, OVERZICHT.length)}</span>
+            <span>{t.overzicht.onderdelenBegrepen(voortgang.begrepen.length, KIT.length)}</span>
           </div>
         </div>
 
         {eerste?.les && (
           <BorderBeam size="md" duration={6} strength={0.7}>
             <button className="ov-verder" onClick={() => onOpen(eerste.les!.id)}>
-              <span className="ov-verder-boven">{laatste ? 'Verder waar je was' : 'Begin hier'}</span>
+              <span className="ov-verder-boven">{laatste ? t.overzicht.verderWaarJeWas : t.overzicht.beginHier}</span>
               <span className="ov-verder-nr">{eerste.nummer}</span>
               <span className="ov-verder-titel">{eerste.titel}</span>
               <span className="ov-verder-wat">{eerste.wat}</span>
               {laatste && <DeelStippen gezien={voortgang.delen[eerste.les.id] ?? []} />}
-              <span className="ov-verder-knop">{laatste ? 'Verder' : 'Start'} <span aria-hidden>→</span></span>
+              <span className="ov-verder-knop">{laatste ? t.overzicht.verder : t.overzicht.start} <span aria-hidden>→</span></span>
             </button>
           </BorderBeam>
         )}
@@ -82,7 +82,7 @@ export function Lessenoverzicht({ voortgang, onOpen, onWerk }: { voortgang: Voor
                       <span className="ov-les-kop">
                         <span className="ov-les-nr">{l.nummer}</span>
                         <span className="ov-les-status">
-                          {s === 'gebouwd' ? '✓ Gebouwd' : s === 'bezig' ? 'Bezig' : s === 'open' ? 'Klaar om te bouwen' : 'Komt nog'}
+                          {t.overzicht.status[s]}
                         </span>
                       </span>
                       <span className="ov-les-titel">{l.titel}</span>
@@ -98,8 +98,8 @@ export function Lessenoverzicht({ voortgang, onOpen, onWerk }: { voortgang: Voor
       })}
 
       <footer className="ov-voet">
-        <span>{beschikbaar.length} van de {OVERZICHT.length} lessen staan er al in. De rest volgt.</span>
-        <button className="link" onClick={onWerk}>Werkmenu: controleweergave</button>
+        <span>{t.overzicht.voet(beschikbaar.length, OVERZICHT.length)}</span>
+        <button className="link" onClick={onWerk}>{t.overzicht.werkmenu}</button>
       </footer>
     </div>
   )

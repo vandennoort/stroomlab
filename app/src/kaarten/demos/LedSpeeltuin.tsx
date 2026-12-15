@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t } from '../../taal'
 import type { LedKleur } from '../../model/types'
 import { DREMPEL, LED_KLEUR_HEX, helderheid, ledStroom, stroomDuur } from '../../model/elektriciteit'
 
@@ -6,7 +7,7 @@ const KLEUREN: LedKleur[] = ['rood', 'geel', 'groen', 'blauw', 'wit']
 const MAX_V = 3.3
 const OHM = 220
 
-const komma = (n: number, d = 1) => n.toFixed(d).replace('.', ',')
+const komma = t.getal
 
 export function LedSpeeltuin() {
   const [spanning, setSpanning] = useState(1.2)
@@ -19,17 +20,17 @@ export function LedSpeeltuin() {
   const hex = LED_KLEUR_HEX[kleur]
 
   const status = omgekeerd
-    ? { toon: 'dicht', tekst: 'Verkeerd om: de deur zit op slot. Er loopt geen stroom, en er gaat niets stuk.' }
+    ? { toon: 'dicht', tekst: t.speeltuin.led.verkeerdOm }
     : mA === 0
-      ? { toon: 'onder', tekst: `Onder de drempel van ${komma(drempel)} V: de stroom komt er niet overheen. De LED blijft donker.` }
-      : { toon: 'aan', tekst: `Over de drempel! Er blijft ${komma(spanning - drempel, 2)} V over om stroom door de weerstand te duwen.` }
+      ? { toon: 'onder', tekst: t.speeltuin.led.onderDrempel(komma(drempel)) }
+      : { toon: 'aan', tekst: t.speeltuin.led.overDrempel(komma(spanning - drempel, 2)) }
 
   // Kring: bron links, weerstand, LED, terug naar GND onderlangs.
   const pad = 'M76,70 H200 M260,70 H344 M376,70 H470 V170 H76'
 
   return (
     <div className="speeltuin">
-      <svg viewBox="0 0 540 220" className="speeltuin-svg" role="img" aria-label="Stroomkring met LED">
+      <svg viewBox="0 0 540 220" className="speeltuin-svg" role="img" aria-label={t.speeltuin.led.kring}>
         <defs>
           <filter id="led-gloed-st" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="14" /></filter>
         </defs>
@@ -70,24 +71,24 @@ export function LedSpeeltuin() {
         <div className="drempelmeter-baan">
           <div className={`drempelmeter-vulling${spanning > drempel && !omgekeerd ? ' drempelmeter-vulling--over' : ''}`} style={{ width: `${(spanning / MAX_V) * 100}%` }} />
           <div className="drempelmeter-drempel" style={{ left: `${(drempel / MAX_V) * 100}%` }}>
-            <span>drempel {komma(drempel)} V</span>
+            <span>{t.speeltuin.led.drempel(komma(drempel))}</span>
           </div>
         </div>
       </div>
 
       <div className="speeltuin-bediening">
         <label className="schuif">
-          <span className="schuif-kop"><span>Spanning op de pin</span><strong>{komma(spanning, 2)} V</strong></span>
+          <span className="schuif-kop"><span>{t.speeltuin.led.spanning}</span><strong>{komma(spanning, 2)} V</strong></span>
           <input type="range" min={0} max={MAX_V} step={0.05} value={spanning} onChange={(e) => setSpanning(Number(e.target.value))} />
         </label>
         <div className="keuzes">
-          <div className="kleurkeuze" role="radiogroup" aria-label="Kleur LED">
+          <div className="kleurkeuze" role="radiogroup" aria-label={t.speeltuin.led.kleurLed}>
             {KLEUREN.map((k) => (
-              <button key={k} role="radio" aria-checked={kleur === k} aria-label={k} className={kleur === k ? 'actief' : ''} style={{ ['--kleur' as string]: LED_KLEUR_HEX[k] }} onClick={() => setKleur(k)} />
+              <button key={k} role="radio" aria-checked={kleur === k} aria-label={t.kleur[k]} className={kleur === k ? 'actief' : ''} style={{ ['--kleur' as string]: LED_KLEUR_HEX[k] }} onClick={() => setKleur(k)} />
             ))}
           </div>
           <button className={`knop-wissel${omgekeerd ? ' actief' : ''}`} onClick={() => setOmgekeerd((v) => !v)}>
-            <span aria-hidden>⇄</span> {omgekeerd ? 'Terugdraaien' : 'Draai de LED om'}
+            <span aria-hidden>⇄</span> {omgekeerd ? t.speeltuin.led.terugdraaien : t.speeltuin.led.draaiOm}
           </button>
         </div>
       </div>

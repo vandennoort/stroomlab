@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { halloLed } from '../lessen/2.1-hallo-led'
+import { halloLed } from '../taal/nl/lessen/2.1-hallo-led'
 import { LESSEN } from '../lessen'
 import { kleurcode } from '../hardware/onderdelen'
 import { analyseer } from './netten'

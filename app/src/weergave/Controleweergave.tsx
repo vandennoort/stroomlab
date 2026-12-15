@@ -8,6 +8,7 @@ import { KAARTEN } from '../kaarten'
 import { maakSchema } from '../model/schema'
 import { BreadboardSvg, type Markering } from './BreadboardSvg'
 import { SchemaSvg } from './SchemaSvg'
+import { t } from '../taal'
 
 const BRONAFBEELDINGEN = import.meta.glob<string>('../../../source/esp32-starter-kit-latest/_images/*_bb.png', {
   eager: true, query: '?url', import: 'default',
@@ -34,9 +35,7 @@ export function omschrijf(o: Onderdeel) {
 }
 
 /** Uitleg voor onderdelen die (nog) geen onderdelenkaart hebben. */
-const BEELDSPRAAK_ZONDER_KAART: Partial<Record<Onderdeel['type'], string>> = {
-  knop: 'Een ophaalbrug: ingedrukt ligt de brug neer en kan de stroom erover, losgelaten is de weg onderbroken',
-}
+const BEELDSPRAAK_ZONDER_KAART: Partial<Record<Onderdeel['type'], string>> = { knop: t.schema.beeldspraakKnop }
 const GEEN: Markering = { netten: new Set(), onderdeel: null }
 
 export function Controleweergave({ les }: { les: Les }) {
@@ -69,8 +68,8 @@ export function Controleweergave({ les }: { les: Les }) {
     if (modus !== 'code') return
     const duur = tikDuur(les, tik)
     if (duur === null) return
-    const t = setTimeout(() => setTik((n) => n + 1), duur)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setTik((n) => n + 1), duur)
+    return () => clearTimeout(timer)
   }, [les, modus, tik])
 
   // Wat er nu echt stroomt, in deze bouwstap, met deze knoppen, in deze modus.
@@ -216,23 +215,23 @@ export function SchemaUitleg({ les, analyse, markering, stroom, kringGesloten, v
     const kaart = Object.values(KAARTEN).find((k) => k.type === onderdeel.type)
     kop = `${ONDERDEEL_NAAM[onderdeel.type]} · ${omschrijf(onderdeel).split(', ')[1] ?? ''}`
     tekst = onderdeel.type === 'draad'
-      ? 'Een draad maakt twee plekken één: alles wat eraan vastzit hoort bij hetzelfde net. In het schema is hij daarom gewoon een lijn.'
+      ? t.schema.draad
       : kaart ? `${kaart.beeldspraak}.` : BEELDSPRAAK_ZONDER_KAART[onderdeel.type] ? `${BEELDSPRAAK_ZONDER_KAART[onderdeel.type]}.` : ''
   } else if (net) {
     kop = net.naam
     tekst = verdieping
-      ? `Alles in dit net is met elkaar verbonden en heeft dezelfde spanning. Op het breadboard: ${[...net.strips].filter((s) => !s.startsWith('bord:')).join(', ') || 'alleen een pin van het bord'}.`
-      : 'Eén stuk draad in het schema. Op het breadboard kan dat meerdere gaatjes en draadjes zijn: alles wat oplicht hoort erbij.'
+      ? t.schema.netVerdieping([...net.strips].filter((s) => !s.startsWith('bord:')).join(', ') || t.schema.alleenBordPin)
+      : t.schema.netSimpel
   } else if (!kringGesloten) {
-    kop = 'Kring nog open'
-    tekst = 'Bij de open rondjes ontbreekt nog een verbinding. Zolang de kring niet rond is, kan er geen stroom lopen.'
+    kop = t.schema.kringOpen
+    tekst = t.schema.kringOpenTekst
   } else {
-    kop = stroom ? 'Stroom loopt' : 'Kring gesloten'
+    kop = stroom ? t.schema.stroomLoopt : t.schema.kringGesloten
     tekst = stroom
-      ? 'De stroom gaat van de bron, door de onderdelen, terug naar GND. Wijs een stukje aan om het op het breadboard te zien.'
+      ? t.schema.stroomLooptTekst
       : heeftKnop
-        ? 'Houd de knop ingedrukt (op het breadboard of in het schema) en kijk wat er gebeurt.'
-        : 'De kring is rond. Zet de stroom aan, of laat het lopen zoals de code.'
+        ? t.schema.knopTekst
+        : t.schema.rondTekst
   }
   return (
     <p className="schema-uitleg" aria-live="polite"><strong>{kop}</strong><span key={kop}>{tekst}</span></p>

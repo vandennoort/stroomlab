@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { halloLed } from '../lessen/2.1-hallo-led'
-import { schuifregister } from '../lessen/2.4-schuifregister'
+import { halloLed } from '../taal/nl/lessen/2.1-hallo-led'
+import { schuifregister } from '../taal/nl/lessen/2.4-schuifregister'
 import { metWaarden, pythonGetal } from './speelknoppen'
 
 describe('speelknoppen', () => {

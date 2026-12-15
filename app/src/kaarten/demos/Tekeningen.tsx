@@ -4,6 +4,7 @@
  */
 import { kleurcode } from '../../hardware/onderdelen'
 import type { Herkenpunt } from '../../model/kaart'
+import { t } from '../../taal'
 import { RING_HEX } from '../../weergave/kleuren'
 
 
@@ -30,7 +31,7 @@ function Punt({ id, x, y, punten, actief, onKies }: Props & { id: string; x: num
 export function LedTekening(p: Props) {
   const nadruk = (id: string) => (p.actief === id ? ' tekening-nadruk' : '')
   return (
-    <svg viewBox="0 0 300 340" className="tekening" role="img" aria-label="LED met herkenpunten">
+    <svg viewBox="0 0 300 340" className="tekening" role="img" aria-label={t.speeltuin.tekening.led}>
       <defs>
         <linearGradient id="led-kop-verloop" x1="0" x2="1">
           <stop offset="0" stopColor="#ff6b6b" stopOpacity="0.9" />
@@ -66,7 +67,7 @@ export function WeerstandTekening(p: Props) {
   const ringen = kleurcode(220)
   const xs = [146, 174, 202, 230, 318]
   return (
-    <svg viewBox="0 0 460 190" className="tekening" role="img" aria-label="Weerstand met herkenpunten">
+    <svg viewBox="0 0 460 190" className="tekening" role="img" aria-label={t.speeltuin.tekening.weerstand}>
       <line x1="16" x2="444" y1="100" y2="100" className="tekening-poot" strokeWidth="5" />
       <path d="M104,70 Q104,62 116,62 H132 Q140,62 146,68 H316 Q322,62 330,62 H346 Q358,62 358,70 V130 Q358,138 346,138 H330 Q322,138 316,132 H146 Q140,138 132,138 H116 Q104,138 104,130 Z" className="weerstand-lijf weerstand-lijf--groot" />
       {ringen.map((r, i) => (
@@ -110,7 +111,7 @@ export function ChipTekening(p: Props) {
     )
   }
   return (
-    <svg viewBox="0 0 480 340" className="tekening" role="img" aria-label="74HC595-chip met herkenpunten">
+    <svg viewBox="0 0 480 340" className="tekening" role="img" aria-label={t.speeltuin.tekening.chip}>
       {CHIP_BOVEN.map(pin(true))}
       {CHIP_ONDER.map(pin(false))}
       <rect x="78" y="118" width="344" height="114" rx="8" className="chip-lijf" />

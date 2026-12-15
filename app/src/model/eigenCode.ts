@@ -33,7 +33,7 @@ function regels(code: string): string[] {
 
 /**
  * Het regelnummer uit een MicroPython-foutmelding, als die over jouw code gaat.
- * De code gaat via de raw REPL naar het bordje, dus de fout noemt `File "<stdin>", line 7`.
+ * De code gaat via de raw REPL naar de ESP32, dus de fout noemt `File "<stdin>", line 7`.
  * Bij een fout in een geïmporteerde module telt de laatste regel die over `<stdin>` gaat.
  */
 export function foutRegel(fout: string): number | null {

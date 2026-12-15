@@ -1,4 +1,4 @@
-import type { Les } from '../model/types'
+import type { Les } from '../../../model/types'
 
 /**
  * Les 2.1 — Hallo, LED!
@@ -17,7 +17,7 @@ export const halloLed: Les = {
   ],
   missie: {
     simpel:
-      'Je eerste lampje laten knipperen. Klinkt klein, maar hiermee doe je precies wat elk elektronisch apparaat doet: de computer zet stroom aan en uit.',
+      'Je eerste LED laten knipperen. Klinkt klein, maar dit is de basis van elk elektronisch apparaat: een computer zet stroom aan en uit.',
     verdieping:
       'Het "Hello, world" van hardware: een GPIO-pin als digitale uitgang schakelen tussen 3,3 V (HIGH) en 0 V (LOW).',
   },
@@ -76,25 +76,25 @@ while True:
     time.sleep(0.5)
 `,
     idee: {
-      kort: { simpel: 'Het programma zegt tegen één pinnetje: stroom aan, even wachten, stroom uit, even wachten. En dat herhaalt het voor altijd. Zo knippert het lampje.' },
+      kort: { simpel: 'Een pin is een kraantje voor stroom. Het programma draait het open, telt tot een halve seconde, draait het dicht en telt weer. Dat blijft het doen, zoals een metronoom die nooit stopt. Zo knippert de LED.' },
       stappen: [
-        { titel: 'Gereedschap pakken', regels: [1, 2], simpel: 'Eerst de gereedschapskisten voor pinnen en voor tijd.' },
-        { titel: 'Welk pinnetje?', regels: [4], simpel: 'Pin 26 wordt een uitgang: daar zit het lampje aan.' },
-        { titel: 'Aan, wachten, uit, wachten', regels: [6, 7, 8, 9, 10], simpel: 'De lus die nooit stopt. Hoe lang aan en hoe lang uit, kies je met de getallen in sleep.' },
+        { titel: 'Modules laden', regels: [1, 2], simpel: 'Eerst de gereedschapskisten pakken: machine voor de pinnen, time voor de klok.' },
+        { titel: 'Welke pin?', regels: [4], simpel: 'Pin 26 wordt een uitgang: daar zit de LED aan.' },
+        { titel: 'Aan, wachten, uit, wachten', regels: [6, 7, 8, 9, 10], simpel: 'Een lus die nooit stopt. Hoe lang aan en hoe lang uit, bepaal je met de getallen in sleep.' },
       ],
     },
     annotaties: [
-      { regels: [1, 2], simpel: 'We pakken twee gereedschapskisten: één voor de pinnen, één voor tijd.' },
+      { regels: [1, 2], simpel: 'Twee modules laden: machine voor de pinnen, time voor het wachten.' },
       {
         regels: [4],
-        simpel: 'Pin 26 wordt een uitgang: wij bepalen of er stroom uitkomt.',
+        simpel: 'Pin 26 wordt een uitgang: de code bepaalt of er stroom uitkomt.',
         verdieping: 'machine.Pin(26, machine.Pin.OUT) configureert GPIO26 als digitale uitgang.',
         koppeling: ['esp32:IO26'],
       },
-      { regels: [6], simpel: 'Alles hieronder blijft zich herhalen, voor altijd.' },
-      { regels: [7], simpel: 'Stroom aan: het lampje gaat aan.', verdieping: 'De pin gaat naar 3,3 V (HIGH).', koppeling: ['stroompad'] },
+      { regels: [6], simpel: 'Alles hieronder blijft zich eindeloos herhalen.' },
+      { regels: [7], simpel: 'Stroom aan: de LED gaat aan.', verdieping: 'De pin gaat naar 3,3 V (HIGH).', koppeling: ['stroompad'] },
       { regels: [8], simpel: 'Wacht 1 seconde.' },
-      { regels: [9], simpel: 'Stroom uit: het lampje gaat uit.', verdieping: 'De pin gaat naar 0 V (LOW).' },
+      { regels: [9], simpel: 'Stroom uit: de LED gaat uit.', verdieping: 'De pin gaat naar 0 V (LOW).' },
       { regels: [10], simpel: 'Wacht een halve seconde, en dan opnieuw.' },
     ],
     speelknoppen: [
@@ -117,7 +117,7 @@ while True:
       ],
     },
     {
-      symptoom: 'Thonny ziet het bordje niet',
+      symptoom: 'Thonny ziet de ESP32 niet',
       controleer: ['Rechtsonder "MicroPython (ESP32)" gekozen?', 'Een USB-kabel die ook data doet (niet alleen opladen)?'],
     },
   ],
@@ -125,6 +125,6 @@ while True:
   uitdagingen: [
     { titel: 'SOS', opdracht: 'Laat de LED SOS seinen in morse (··· ––– ···).' },
     { titel: 'Andere pin', opdracht: 'Verplaats de blauwe draad naar IO25 en pas de code aan.' },
-    { titel: 'Wat als…', opdracht: 'Voorspel wat er gebeurt zonder weerstand. Niet doen: beantwoord de vraag!' },
+    { titel: 'Wat als…', opdracht: 'Voorspel wat er gebeurt zonder weerstand. Niet uitproberen, alleen beredeneren.' },
   ],
 }

@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { t } from '../../taal'
 import { formatOhm, kleurcode } from '../../hardware/onderdelen'
 import { RING_HEX } from '../../weergave/kleuren'
 import { LED_KLEUR_HEX, MAX_LED_MA, STANDAARD_WAARDEN, helderheid, ledStroom, stroomDuur } from '../../model/elektriciteit'
 
-const komma = (n: number, d = 1) => n.toFixed(d).replace('.', ',')
+const komma = t.getal
 const START = STANDAARD_WAARDEN.indexOf(220)
 
 export function WeerstandSpeeltuin() {
@@ -15,12 +16,12 @@ export function WeerstandSpeeltuin() {
   const ringen = kleurcode(ohm)
 
   // Hoe smal de slang is: logaritmisch van 10 Ω (wijd) naar 10 kΩ (bijna dicht).
-  const t = Math.log10(ohm / 10) / 3
-  const opening = 46 - t * 40
+  const mate = Math.log10(ohm / 10) / 3
+  const opening = 46 - mate * 40
 
   return (
     <div className="speeltuin">
-      <svg viewBox="0 0 540 220" className="speeltuin-svg" role="img" aria-label={`Weerstand van ${formatOhm(ohm)}`}>
+      <svg viewBox="0 0 540 220" className="speeltuin-svg" role="img" aria-label={t.speeltuin.weerstand.label(formatOhm(ohm))}>
         <defs>
           <filter id="led-gloed-w" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="14" /></filter>
           <clipPath id="slang-clip">
@@ -58,12 +59,12 @@ export function WeerstandSpeeltuin() {
 
       <div className="speeltuin-bediening">
         <label className="schuif">
-          <span className="schuif-kop"><span>Weerstand</span><strong>{formatOhm(ohm)}</strong></span>
+          <span className="schuif-kop"><span>{t.speeltuin.weerstand.weerstand}</span><strong>{formatOhm(ohm)}</strong></span>
           <input type="range" min={0} max={STANDAARD_WAARDEN.length - 1} step={1} value={index} onChange={(e) => setIndex(Number(e.target.value))} aria-valuetext={formatOhm(ohm)} />
-          <span className="schuif-schaal"><span>slang wijd open</span><span>bijna dicht</span></span>
+          <span className="schuif-schaal"><span>{t.speeltuin.weerstand.wijdOpen}</span><span>{t.speeltuin.weerstand.bijnaDicht}</span></span>
         </label>
         <p className="ringtekst">
-          {ringen.map((r, i) => <span key={i} className="ringchip"><i style={{ background: RING_HEX[r] }} />{r}</span>)}
+          {ringen.map((r, i) => <span key={i} className="ringchip"><i style={{ background: RING_HEX[r] }} />{t.kleur[r]}</span>)}
         </p>
       </div>
 
@@ -71,10 +72,10 @@ export function WeerstandSpeeltuin() {
         <span className="meting"><strong>{komma(mA, 1)}</strong> mA</span>
         <p>
           {teVeel
-            ? `Te veel stroom! Een LED kan zo'n ${MAX_LED_MA} mA aan, en de pin van de ESP32 ook niet veel meer. Kies een grotere weerstand.`
+            ? t.speeltuin.weerstand.teVeel(MAX_LED_MA)
             : ohm >= 2200
-              ? 'Weinig stroom: de LED brandt nog, maar zwak. Veilig, maar misschien te zuinig.'
-              : 'Veilige hoeveelheid stroom: de LED brandt goed en gaat lang mee.'}
+              ? t.speeltuin.weerstand.weinig
+              : t.speeltuin.weerstand.veilig}
         </p>
       </div>
     </div>

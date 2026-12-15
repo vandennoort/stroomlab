@@ -51,6 +51,11 @@ export class Tafel {
   private tweens: Tween[] = []
   private frame = 0
   private ro: ResizeObserver
+  private maatVeranderd = false
+  /** Niets laten pulseren of ademen: je bent ergens anders mee bezig. */
+  rustig = false
+  /** De technische tekening ligt over het beeld: wel bijblijven, niet tekenen. */
+  bedekt = false
 
   private bb: BreadboardModel
   private bord: BordModel | null = null
@@ -160,7 +165,9 @@ export class Tafel {
     canvas.addEventListener('pointerdown', this.bijNeer)
     canvas.addEventListener('pointerup', this.bijOp)
     canvas.addEventListener('pointerleave', this.bijWeg)
-    this.ro = new ResizeObserver(() => this.pasGrootteAan())
+    // Een nieuwe maat wist het canvas. Pas hem daarom pas toe vlak voor het tekenen (zie lus), anders
+    // knippert het beeld bij elke stap van een bewegend paneel.
+    this.ro = new ResizeObserver(() => { this.maatVeranderd = true })
     this.ro.observe(canvas)
     this.pasGrootteAan()
     this.lus()
@@ -281,6 +288,10 @@ export class Tafel {
       const m = this.onderdelen.get(id)
       if (!m) continue
       const kopie = m.groep.clone(true)
+      // Een hologram geeft geen licht.
+      const gloed: Object3D[] = []
+      kopie.traverse((o) => { if (o.userData.gloed) gloed.push(o) })
+      gloed.forEach((o) => o.removeFromParent())
       kopie.traverse((o) => {
         if ((o as Mesh).isMesh) {
           // Echte kleuren, half doorzichtig, met een zachte groenblauwe gloed die ademt.
@@ -296,7 +307,6 @@ export class Tafel {
           o.receiveShadow = false
           o.userData = { spook: id }
         }
-        if ((o as { isLight?: boolean }).isLight) o.visible = false
       })
       kopie.visible = true
       kopie.position.set(0, 0, 0)
@@ -356,7 +366,12 @@ export class Tafel {
     const [lichaam, boven] = this.bb.huid
     lichaam.opacity = aan ? 0.08 : 1
     boven.opacity = aan ? 0.22 : 1
-    lichaam.depthWrite = boven.depthWrite = !aan
+    // Alleen doorzichtig in röntgenmodus: een doorzichtig breadboard wordt ná de LED's getekend als
+    // die verder van de camera staan, en snijdt ze dan af.
+    for (const mat of [lichaam, boven]) {
+      if (mat.transparent !== aan) { mat.transparent = aan; mat.needsUpdate = true }
+      mat.depthWrite = !aan
+    }
   }
 
   private rimpel(p: Vector3, kleur: Color) {
@@ -554,12 +569,12 @@ export class Tafel {
     for (const m of this.onderdelen.values()) m.tik?.(dt)
 
     // Pulserende doelringen en zwevend hologram.
-    const puls = 0.5 + 0.5 * Math.sin(tijd * 5)
+    const puls = this.rustig ? 0 : 0.5 + 0.5 * Math.sin(tijd * 5)
     this.doelen.children.forEach((r) => {
       r.scale.setScalar(1 + puls * 0.35)
       ;((r as Mesh).material as MeshBasicMaterial).opacity = 0.55 + puls * 0.45
     })
-    const adem = 0.5 + 0.5 * Math.sin(tijd * 3)
+    const adem = this.rustig ? 0.5 : 0.5 + 0.5 * Math.sin(tijd * 3)
     for (const m of this.spookMats) {
       m.opacity = 0.4 + 0.3 * adem
       if (m.emissive) m.emissiveIntensity = 0.15 + 0.45 * adem
@@ -584,6 +599,8 @@ export class Tafel {
     this.deeltjes.count = n
     this.deeltjes.instanceMatrix.needsUpdate = true
 
+    if (this.bedekt) return
+    if (this.maatVeranderd) { this.maatVeranderd = false; this.pasGrootteAan() }
     this.controls.update()
     this.composer.render()
   }

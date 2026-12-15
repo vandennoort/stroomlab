@@ -27,8 +27,8 @@ van lessen, geen scherm voor de gebruiker.
 
 ## Volgorde vanaf nu
 
-1. **Lespagina** die alles samenvoegt: missie, onderdelen, bouwen, snappen (schema), code en verder
-   (uitdagingen). Eén les, één plek. Zie [ontwerpronde 5](05-lespagina.md). *Klaar: opzet Werkbank.*
+1. **Lespagina** die alles samenvoegt, in vier vaste stappen: missie, onderdelen, bouwen (3D of
+   technische tekening) en code. Eén les, één plek. Zie [ontwerpronde 5](05-lespagina.md). *Klaar.*
 2. **Lessenoverzicht** als startscherm: alle 34 lessen per hoofdstuk, met voortgang. Een rustige
    eerste vorm van de spellaag; een wereldkaart kan daar later op voortbouwen. *Eerste opzet klaar.*
 3. **Lessen bijvullen, in blokken.** Pas als de lespagina staat, zodat we niet 31 lessen op een vorm
@@ -44,6 +44,8 @@ van lessen, geen scherm voor de gebruiker.
 
 ## Vaste besluiten
 
+- Elke les heeft dezelfde vier stappen: Missie → Onderdelen → Bouwen → Code. Extra kijk of uitleg komt
+  binnen een stap, niet ernaast ([05](05-lespagina.md)).
 - MicroPython, niet Arduino C++.
 - Bouwbestanden in TypeScript, met typecontrole.
 - Elektriciteit: aan/uit plus een eenvoudig Ohm-model voor de hoeveelheid. Geen echte simulatie.
@@ -51,7 +53,7 @@ van lessen, geen scherm voor de gebruiker.
 - Schema in baanvorm, zoals de handleiding.
 - De bouwtafel ondersteunt het echte bouwen en vervangt het niet. Geen digitaal bouwspel.
 - Hoofdapparaat: **iPad liggend naast het breadboard**, bediend door volwassene en kind samen.
-  De laptop moet ook goed werken; iPad staand is geen eis.
+  De laptop moet ook goed werken; iPad staand werkt ook (tafel boven, paneel eronder).
 - Code naar het bordje: via USB vanaf de laptop (Chrome, Edge of Brave). Wifi voor de iPad later.
 
 ## Open vragen

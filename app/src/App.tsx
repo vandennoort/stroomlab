@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef } from 'react'
 import { KAARTEN, gebruiktIn } from './kaarten'
-import { Lespagina } from './les/Lespagina'
 import { LESSEN } from './lessen'
 import { ga, pad, useRoute, type Route } from './route'
+import { t } from './taal'
 import { useVoortgang } from './voortgang'
 import { Controleweergave } from './weergave/Controleweergave'
 import { Kaart } from './weergave/Kaart'
 import { Lessenoverzicht } from './weergave/Lessenoverzicht'
 import { Verzameling } from './weergave/Verzameling'
+
+const Lespagina = lazy(() => import('./les/Lespagina').then((m) => ({ default: m.Lespagina })))
 
 export default function App() {
   const route = useRoute()
@@ -30,7 +32,7 @@ export default function App() {
   // De les vult het hele scherm: eigen kopbalk, geen app-balk.
   if (route.naam === 'les') {
     const les = LESSEN.find((l) => l.id === route.id)
-    if (les) return <Lespagina key={les.id} les={les} deel={route.deel} voortgang={voortgang} wijzig={wijzig} />
+    if (les) return <Suspense fallback={null}><Lespagina key={les.id} les={les} deel={route.deel} voortgang={voortgang} wijzig={wijzig} /></Suspense>
   }
 
   const terugNaarLes = vorige.current?.naam === 'les' ? vorige.current : null
@@ -41,11 +43,11 @@ export default function App() {
       <header className="balk">
         <button className="merk merk-knop" onClick={() => ga({ naam: 'overzicht' })}>
           <span className="merk-teken" aria-hidden />
-          <span>Stroomlab</span>
+          <span>{t.app.naam}</span>
         </button>
-        <nav className="segment hoofdnav" aria-label="Hoofdmenu">
-          <button className={route.naam === 'overzicht' || route.naam === 'les' ? 'actief' : ''} onClick={() => ga({ naam: 'overzicht' })}>Lessen</button>
-          <button className={route.naam === 'onderdelen' ? 'actief' : ''} onClick={() => ga({ naam: 'onderdelen', kaart: null })}>Onderdelen</button>
+        <nav className="segment hoofdnav" aria-label={t.app.hoofdmenu}>
+          <button className={route.naam === 'overzicht' || route.naam === 'les' ? 'actief' : ''} onClick={() => ga({ naam: 'overzicht' })}>{t.app.lessen}</button>
+          <button className={route.naam === 'onderdelen' ? 'actief' : ''} onClick={() => ga({ naam: 'onderdelen', kaart: null })}>{t.app.onderdelen}</button>
         </nav>
         <span className="balk-ruimte" />
       </header>
@@ -58,11 +60,9 @@ export default function App() {
         {werkLes && (
           <>
             <div className="intro">
-              <p className="bovenschrift">Werkmenu · les {werkLes.nummer}</p>
-              <h1>Controleweergave</h1>
-              <p className="intro-tekst">
-                Voor het invoeren van lessen: links het breadboard zoals het bouwbestand het beschrijft, rechts het origineel.
-              </p>
+              <p className="bovenschrift">{t.app.werkmenuBoven(werkLes.nummer)}</p>
+              <h1>{t.app.controleweergave}</h1>
+              <p className="intro-tekst">{t.app.controleUitleg}</p>
               <div className="segment werk-lessen">
                 {LESSEN.map((l) => (
                   <button key={l.id} className={l.id === werkLes.id ? 'actief' : ''} onClick={() => ga({ naam: 'werk', id: l.id }, true)}>{l.nummer}</button>
@@ -74,7 +74,7 @@ export default function App() {
         )}
 
         {route.naam === 'onderdelen' && !kaart && (
-          <Verzameling begrepen={voortgang.begrepen} onOpen={(t) => ga({ naam: 'onderdelen', kaart: t })} />
+          <Verzameling begrepen={voortgang.begrepen} onOpen={(sleutel) => ga({ naam: 'onderdelen', kaart: sleutel })} />
         )}
 
         {kaart && (
@@ -86,7 +86,7 @@ export default function App() {
             begrepen={voortgang.begrepen.includes(kaart.sleutel)}
             onVerdieping={(aan) => wijzig((v) => ({ ...v, verdieping: aan }))}
             onBegrepen={markeerBegrepen}
-            terugNaar={terugNaarLes ? `Terug naar les ${LESSEN.find((l) => l.id === (terugNaarLes as { id: string }).id)?.nummer ?? ''}` : 'Verzameling'}
+            terugNaar={terugNaarLes ? t.app.terugNaarLes(LESSEN.find((l) => l.id === (terugNaarLes as { id: string }).id)?.nummer ?? '') : t.app.verzameling}
             onTerug={() => (terugNaarLes ? history.back() : ga({ naam: 'onderdelen', kaart: null }))}
           />
         )}

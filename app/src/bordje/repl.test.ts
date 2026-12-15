@@ -46,7 +46,7 @@ describe('raw REPL', () => {
     await b.repl().run('while True:\n    pass\n')
     await wacht(20)
     expect(b.repl().draait).toBe(true)
-    // Ook zonder print zie je dat de code op het bordje staat.
+    // Ook zonder print zie je dat de code op de ESP32 staat.
     expect(b.uit[0]).toEqual({ tekst: 'De code staat op je ESP32 en draait.\n', soort: 'info' })
     await b.repl().stop()
     expect(b.repl().draait).toBe(false)

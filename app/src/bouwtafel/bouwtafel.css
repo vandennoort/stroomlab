@@ -171,6 +171,25 @@
 @keyframes melding-in { from { opacity: 0; transform: translate(-50%, -8px) scale(0.96); } }
 @keyframes schud { 25% { translate: -5px 0; } 50% { translate: 4px 0; } 75% { translate: -2px 0; } }
 
+/* Technische tekening: ligt over het 3D-beeld, in de kleuren van de app (papier), met dezelfde bediening eromheen */
+.tafel-tekening {
+  position: absolute; inset: -1px; z-index: 2; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px;
+  padding: 76px 20px 72px; background: var(--bg); color: var(--tekst); overflow: auto;
+  animation: opkomen 0.35s var(--zacht) both;
+}
+.tafel-tekening-doek { min-height: 240px; display: grid; grid-template-rows: minmax(0, 1fr); justify-items: center; }
+.tafel-tekening-doek .schema { width: 100%; height: 100%; max-width: 1000px; max-height: none; min-height: 0; }
+/* Nog niet gebouwd is gestippeld, maar wel te lezen: zo zie je waar je naartoe bouwt. */
+.tafel-tekening .schema-onderdeel--spook { opacity: 0.6; }
+.tafel-tekening-tekst { width: 100%; max-width: 760px; margin: 0 auto; display: grid; gap: 8px; }
+.tafel-tekening-tekst .schema-uitleg { margin: 0; font-size: 15px; }
+.tafel-tekening-tekst .schema-uitleg strong { font-size: 15.5px; }
+.tafel-tekening-stap { margin: 0; font-size: 14px; color: var(--tekst-3); }
+/* De bouwkaart en de 3D-hulp horen bij het 3D-beeld. */
+/* Op papier geen doorzichtig glas: dat wordt grijs. */
+.tafel-binnen--tekening { --glas: #1a1c21; --glas-tekst-2: #b4b7c0; }
+.tafel-binnen--tekening .bouwkaart, .tafel-binnen--tekening .tafel-wijzer { display: none; }
+
 @media (max-width: 760px) {
   .tafel { height: max(560px, calc(100dvh - 150px)); border-radius: 14px; }
   .tafel-kop { top: 10px; left: 10px; right: 10px; gap: 10px; padding: 7px 10px; }
@@ -180,6 +199,9 @@
     overflow-x: auto; scrollbar-width: none; gap: 6px;
   }
   .tafel-gereedschap > * { flex: none; }
+  .tafel-beeldkeuze { order: -1; }
+  .tafel-tekening { padding: 104px 12px 64px; }
+  .tafel-tekening-doek { min-height: 180px; }
   .glas-segment button, .glas-knop { font-size: 12px; padding: 6px 9px; }
   .glas-knop.icoon { width: 32px; }
   .bouwkaart { left: 10px; bottom: 58px; padding: 12px 14px; width: calc(100% - 20px); }

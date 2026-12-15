@@ -38,6 +38,9 @@ export interface LesStaat {
   /** De les zoals in het bouwbestand. */
   basis: Les
 
+  /** Je werkt aan jouw versie van de code: de tafel houdt zich dan stil. */
+  schrijft: boolean
+
   modus: StroomModus
   zetModus(m: StroomModus): void
   tik: number
@@ -66,11 +69,12 @@ export interface LesStaat {
   maakEigen(): void
   /** Gooi jouw versie weg en ga terug naar het boek. */
   naarBoek(): void
-  /** De code die Run naar het bordje stuurt: wat je nu ziet. */
+  /** De code die Run naar de ESP32 stuurt: wat je nu ziet. */
   actieveCode: string
 }
 
-export function useLesStaat(basis: Les): LesStaat {
+/** `inCode`: staat het deel Code open? Dan gaat de stroom eraf zolang je aan jouw versie werkt. */
+export function useLesStaat(basis: Les, inCode: boolean): LesStaat {
   const [modus, setModus] = useState<StroomModus>('code')
   const [tik, setTik] = useState(0)
   const [ingedrukt, setIngedrukt] = useState<Set<string>>(() => new Set())
@@ -81,6 +85,17 @@ export function useLesStaat(basis: Les): LesStaat {
   const [versie, zetVersieRuw] = useState<CodeVersie>(() => (leesEigen(basis.id) !== null ? 'eigen' : 'boek'))
 
   const les = useMemo(() => metWaarden(basis, waarden), [basis, waarden])
+
+  // Schrijf je aan jouw versie, dan gaat de stroom van de schakeling: geen animaties die afleiden.
+  // Daarna komt terug wat er stond, tenzij je hem intussen zelf weer aanzette.
+  const schrijft = inCode && versie === 'eigen' && eigen !== null
+  const [schreef, setSchreef] = useState(false)
+  const [modusErvoor, setModusErvoor] = useState<StroomModus>('code')
+  if (schrijft !== schreef) {
+    setSchreef(schrijft)
+    if (schrijft) { setModusErvoor(modus); setModus('uit') }
+    else if (modus === 'uit') setModus(modusErvoor)
+  }
 
   // De klok van "Zoals de code": knipperen, of de volgende waarde voor de chip.
   useEffect(() => {
@@ -119,7 +134,7 @@ export function useLesStaat(basis: Les): LesStaat {
   const actieveCode = versie === 'eigen' && eigen !== null ? eigen : les.code.bron
 
   return {
-    les, basis, modus, zetModus, tik, ingedrukt, druk,
+    les, basis, schrijft, modus, zetModus, tik, ingedrukt, druk,
     stap: bouw.stap, fase: bouw.fase, zetBouw,
     waarden, zetWaarde, herstelWaarden, uitgelicht, zetUitgelicht,
     versie, zetVersie, eigen, zetEigen, maakEigen, naarBoek, actieveCode,

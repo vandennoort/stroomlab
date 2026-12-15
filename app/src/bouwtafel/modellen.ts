@@ -4,7 +4,7 @@
  */
 import {
   BoxGeometry, CanvasTexture, Color, CurvePath, CylinderGeometry, Group, InstancedMesh, LatheGeometry,
-  LineCurve3, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PointLight, SphereGeometry, SRGBColorSpace,
+  LineCurve3, Mesh, MeshBasicMaterial, MeshStandardMaterial, MultiplyBlending, Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace,
   TubeGeometry, Vector2, Vector3, type Material,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -61,7 +61,7 @@ export function maakBreadboard(): BreadboardModel {
   const breedte = KOLOMMEN + 2
   const diepte = BREADBOARD_HOOGTE
 
-  const lichaamMat = new MeshStandardMaterial({ color: '#e2e0d9', roughness: 0.62, transparent: true })
+  const lichaamMat = new MeshStandardMaterial({ color: '#e2e0d9', roughness: 0.62 })
   const lichaam = new Mesh(new RoundedBoxGeometry(breedte, BB_DIKTE, diepte, 4, 0.35), lichaamMat)
   lichaam.position.set(wereldX(breedte / 2 - 0.5), -BB_DIKTE / 2 - 0.001, wereldZ(diepte / 2))
   lichaam.castShadow = true
@@ -115,10 +115,13 @@ export function maakBreadboard(): BreadboardModel {
     g.fillText(r, px(0) + PX * 0.1, rijY(r) * PX)
     g.fillText(r, px(KOLOMMEN + 1) - PX * 0.1, rijY(r) * PX)
   }
-  const bovenMat = new MeshStandardMaterial({ map: textuur(c), roughness: 0.7, transparent: true })
+  const bovenMat = new MeshStandardMaterial({ map: textuur(c), roughness: 0.7 })
   const boven = new Mesh(new BoxGeometry(breedte - 0.3, 0.02, diepte - 0.3), bovenMat)
   boven.position.set(wereldX(breedte / 2 - 0.5), -0.008, wereldZ(diepte / 2))
   boven.receiveShadow = true
+  // In röntgenmodus is het breadboard doorzichtig: dan eerst het breadboard tekenen en daarna de
+  // doorzichtige LED's, anders valt het er vanuit sommige hoeken overheen.
+  lichaam.renderOrder = boven.renderOrder = -1
   groep.add(boven)
 
   // Metalen stripjes binnenin (zichtbaar in röntgenmodus).
@@ -275,6 +278,48 @@ function doorgangVia(a: Vector3, b: Vector3, hoogte: number, mid?: Vector3): Vec
   return [a.clone(), a.clone().setY(hoogte), m, b.clone().setY(hoogte), b.clone()]
 }
 
+let vlekTextuur: CanvasTexture | null = null
+
+/**
+ * De lichtvlek van een LED op het breadboard. Bewust geen echte lamp (PointLight): verandert het
+ * aantal lampen, dan moet three.js alle shaders opnieuw compileren, en dat kostte ruim een seconde
+ * per LED die erbij kwam.
+ */
+function maakLichtvlek(x: number, z: number, kleur: Color) {
+  if (!vlekTextuur) {
+    const [c, g] = canvas(128, 128)
+    const verloop = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+    verloop.addColorStop(0, 'rgba(255,255,255,1)')
+    verloop.addColorStop(0.35, 'rgba(255,255,255,0.42)')
+    verloop.addColorStop(0.7, 'rgba(255,255,255,0.1)')
+    verloop.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = verloop
+    g.fillRect(0, 0, 128, 128)
+    vlekTextuur = textuur(c)
+  }
+  const straal = 5
+  // Afgekapt op de rand van het breadboard, zodat de vlek er niet naast zweeft.
+  const rand = 0.15
+  const x1 = Math.max(x - straal, wereldX(-0.5) + rand), x2 = Math.min(x + straal, wereldX(KOLOMMEN + 1.5) - rand)
+  const z1 = Math.max(z - straal, wereldZ(0) + rand), z2 = Math.min(z + straal, wereldZ(BREADBOARD_HOOGTE) - rand)
+  const vorm = new PlaneGeometry(x2 - x1, z2 - z1).rotateX(-Math.PI / 2).translate((x1 + x2) / 2, 0.02, (z1 + z2) / 2)
+  const plek = vorm.getAttribute('position')
+  const uv = vorm.getAttribute('uv')
+  for (let i = 0; i < plek.count; i++) uv.setXY(i, (plek.getX(i) - x) / (2 * straal) + 0.5, (plek.getZ(i) - z) / (2 * straal) + 0.5)
+  // Vermenigvuldigen: het witte breadboard krijgt de kleur van de LED, de donkere gaatjes blijven donker.
+  const mat = new MeshBasicMaterial({
+    map: vlekTextuur, color: kleur, transparent: true, opacity: 0, depthWrite: false, toneMapped: false,
+    blending: MultiplyBlending, premultipliedAlpha: true,
+  })
+  const vlek = new Mesh(vorm, mat)
+  vlek.visible = false
+  vlek.renderOrder = -0.5 // op het breadboard, onder de LED's
+  vlek.raycast = () => {} // niet aanwijsbaar: de gaatjes eronder wel
+  vlek.userData.geenSchaduw = true
+  vlek.userData.gloed = true
+  return { vlek, mat }
+}
+
 export function maakLed(led: Led, bordKolom: number): OnderdeelModel {
   const groep = new Group()
   const a = punt3d(led.pootjes.anode, bordKolom)
@@ -308,11 +353,11 @@ export function maakLed(led: Led, bordKolom: number): OnderdeelModel {
   const gloei = new Mesh(new SphereGeometry(0.55, 20, 12), gloeiMat)
   gloei.position.set(m.x, voet + 1.35, m.z)
   gloei.userData.geenSchaduw = true
+  gloei.userData.gloed = true
   gloei.renderOrder = 5 // na de huls tekenen, anders dekt die de gloed af
   groep.add(kraag, lijf, kop, chipje, gloei)
-  const licht = new PointLight(kleur, 0, 9, 1.8)
-  licht.position.set(m.x, voet + 2.4, m.z)
-  groep.add(licht)
+  const { vlek, mat: vlekMat } = maakLichtvlek(m.x, m.z, kleur)
+  groep.add(vlek)
 
   return {
     onderdeel: led, groep: markeer(groep, led.id), gaatjes: [a, k], midden: m.clone().setY(1.5),
@@ -324,7 +369,8 @@ export function maakLed(led: Led, bordKolom: number): OnderdeelModel {
       huls.emissiveIntensity = h * 1.6
       huls.opacity = 0.82 + h * 0.15
       kern.emissiveIntensity = h * 4
-      licht.intensity = h * 4
+      vlek.visible = h > 0
+      vlekMat.opacity = Math.min(1, h) * 0.6
       gloeiMat.opacity = h > 0 ? 1 : 0
       gloeiMat.color.copy(kleur).multiplyScalar((h * 1.25) / Math.max(0.05, lum))
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { halloLed } from '../lessen/2.1-hallo-led'
+import { halloLed } from '../taal/nl/lessen/2.1-hallo-led'
 import { analyseer } from './netten'
 import { maakSchema, verbonden } from './schema'
 import type { Les } from './types'

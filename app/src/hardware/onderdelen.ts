@@ -4,6 +4,7 @@
  */
 import type { Aansluitpunt, Onderdeel } from '../model/types'
 import { CHIP_PINNEN, chipGaatjes } from './chips'
+import { t } from '../taal'
 
 export interface Aansluiting {
   /** `led1.anode`, `r1.a`, `d2.van` */
@@ -69,13 +70,7 @@ export function brugVan(o: Onderdeel, ingedrukt = true): Brug | null {
   }
 }
 
-export const ONDERDEEL_NAAM: Record<Onderdeel['type'], string> = {
-  led: 'LED',
-  weerstand: 'Weerstand',
-  draad: 'Draad',
-  knop: 'Drukknop',
-  chip: 'Chip',
-}
+export const ONDERDEEL_NAAM: Record<Onderdeel['type'], string> = t.schema.onderdeel
 
 /** Kleurcode met 5 ringen (zoals de weerstanden in de kit): 3 cijfers, vermenigvuldiger, tolerantie. */
 const RING_KLEUREN = ['zwart', 'bruin', 'rood', 'oranje', 'geel', 'groen', 'blauw', 'paars', 'grijs', 'wit'] as const

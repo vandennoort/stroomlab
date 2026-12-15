@@ -1,4 +1,5 @@
 import { DRAAD_KLEUR } from './kleuren'
+import { t } from '../taal'
 import { useMemo } from 'react'
 import { KOLOMMEN, RAILS, RIJEN_BOVEN, RIJEN_ONDER, railGatBestaat, stripVan } from '../hardware/breadboard'
 import { HEADER_J3, HEADER_J6, type Esp32Pin } from '../hardware/esp32'
@@ -272,7 +273,7 @@ function KnopVorm({ knop, x, y, pos, ingedrukt, onDruk, ...g }: VormProps & { kn
   return (
     <g {...g} data-onderdeel={knop.id} className={`${g.className} knop${ingedrukt ? ' knop--in' : ''}${onDruk ? ' knop--drukbaar' : ''}`}
       onPointerDown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); onDruk?.(knop.id, true) }} onPointerUp={los} onPointerCancel={los}
-      role={onDruk ? 'button' : undefined} aria-pressed={onDruk ? ingedrukt : undefined} aria-label={onDruk ? 'Drukknop: houd ingedrukt' : undefined}>
+      role={onDruk ? 'button' : undefined} aria-pressed={onDruk ? ingedrukt : undefined} aria-label={onDruk ? t.schema.houdIngedrukt : undefined}>
       {xs.map((px, i) => <circle key={i} cx={px} cy={ys[i]} r={P * 0.12} className="poot-eind" />)}
       <rect x={cx - z} y={cy - z} width={z * 2} height={z * 2} rx={P * 0.18} className="knop-lijf" />
       {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dy], i) => <circle key={i} cx={cx + dx * z * 0.68} cy={cy + dy * z * 0.68} r={P * 0.14} className="knop-schroef" />)}

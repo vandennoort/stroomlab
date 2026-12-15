@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { chipGaatjes } from '../hardware/chips'
 import { schuifregister } from '../taal/nl/lessen/2.4-schuifregister'
 import { drukknop } from '../taal/nl/lessen/5.1-drukknop'
-import { analyseer, type Toestand } from './netten'
+import { analyseer, legeToestand, type Toestand } from './netten'
 import { maakSchema } from './schema'
 import { leesIngang, toestandVoor } from './simulatie'
 import type { Chip, Les } from './types'
 
-const toestand = (t: Partial<Toestand>): Toestand => ({ hoog: new Set(), ingedrukt: new Set(), chips: new Map(), ...t })
+const toestand = (t: Partial<Toestand>): Toestand => legeToestand(t)
 const zonder = (les: Les, id: string): Les => ({ ...les, onderdelen: les.onderdelen.filter((o) => o.id !== id) })
 
 describe('les 5.1 — Knop lezen', () => {

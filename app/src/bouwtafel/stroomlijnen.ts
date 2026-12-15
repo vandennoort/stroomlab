@@ -4,7 +4,7 @@
  */
 import { Vector3 } from 'three'
 import { stripVan } from '../hardware/breadboard'
-import { aansluitingenVan, brugVan } from '../hardware/onderdelen'
+import { aansluitingenVan } from '../hardware/onderdelen'
 import { rekenPad } from '../model/elektriciteit'
 import type { Analyse, Net, Stroompad } from '../model/netten'
 import type { Aansluitpunt, Draad, Onderdeel } from '../model/types'
@@ -79,7 +79,7 @@ function lijnVoorPad(pad: Stroompad, analyse: Analyse, doorgang: Doorgang, bordK
     const inNet = pad.stappen[i - 1]
     if (stap.soort !== 'onderdeel' || inNet.soort !== 'net') continue
     const o = stap.onderdeel
-    const brug = brugVan(o, true)!
+    const brug = stap.brug
     const vooruit = analyse.netVan.get(brug.van) === inNet.net
     const [inSleutel, uitSleutel] = vooruit ? [brug.van, brug.naar] : [brug.naar, brug.van]
     const aansl = aansluitingenVan(o)

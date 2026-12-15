@@ -4,6 +4,7 @@
 import { allePunten } from './ruimte'
 import { ontleed, stripVan } from '../hardware/breadboard'
 import { CHIP_NAAM } from '../hardware/chips'
+import { MODULES } from '../hardware/modules'
 import { formatOhm } from '../hardware/onderdelen'
 import type { Aansluitpunt, Onderdeel } from '../model/types'
 import { t } from '../taal'
@@ -11,7 +12,7 @@ import { t } from '../taal'
 export interface Steek {
   punt: Aansluitpunt
   /** Welk pootje of eind het is. */
-  soort: 'anode' | 'kathode' | 'pootje' | 'eind' | 'pin1'
+  soort: 'anode' | 'kathode' | 'pootje' | 'eind' | 'pin1' | 'module'
   /** Wat je erin steekt: "lange poot (+)". */
   wat: string
 }
@@ -24,6 +25,15 @@ export function steekplan(o: Onderdeel): Steek[] {
     case 'draad': return [{ punt: o.van, soort: 'eind', wat: t.steek.eind }, { punt: o.naar, soort: 'eind', wat: t.steek.eind }]
     case 'knop': return (['a1', 'a2', 'b1', 'b2'] as const).map((n) => ({ punt: o.pootjes[n], soort: 'pootje' as const, wat: t.steek.pootje }))
     case 'chip': return [{ punt: o.pin1, soort: 'pin1', wat: t.steek.pin1 }]
+    case 'rgb-led': return [
+      { punt: o.pootjes.rood, soort: 'anode', wat: t.steek.rood },
+      { punt: o.pootjes.kathode, soort: 'kathode', wat: t.steek.langste },
+      { punt: o.pootjes.groen, soort: 'anode', wat: t.steek.groen },
+      { punt: o.pootjes.blauw, soort: 'anode', wat: t.steek.blauw },
+    ]
+    case 'cijfer': return [{ punt: o.pin1, soort: 'pin1', wat: t.steek.pin1Cijfer }]
+    // Een module zit niet in het breadboard: hij ligt ernaast, de draden komen in de volgende stap.
+    case 'module': return []
   }
 }
 
@@ -34,6 +44,9 @@ export function omschrijf(o: Onderdeel): string {
     case 'draad': return t.steek.draad(t.kleur[o.kleur])
     case 'knop': return t.steek.knop
     case 'chip': return t.steek.chip(CHIP_NAAM[o.model])
+    case 'rgb-led': return t.steek.rgbLed
+    case 'cijfer': return t.steek.cijfer
+    case 'module': return t.steek.module(t.onderdelen.module[o.model] ?? MODULES[o.model].naam)
   }
 }
 
@@ -45,6 +58,7 @@ export function puntNaam(p: Aansluitpunt): string {
     case 'gat': return `${o.rij}${o.kolom}`
     case 'rail': return t.steek.railKolom(t.steek.rail[o.rail], o.kolom)
     case 'bord': return t.steek.bordPin(o.pin)
+    case 'module': return t.steek.modulePin(o.pin)
   }
 }
 
@@ -54,6 +68,7 @@ export function puntKort(p: Aansluitpunt): string {
   if ('fout' in o) return p
   if (o.soort === 'rail') return `${o.rail.startsWith('boven') ? t.steek.boven : t.steek.onder} ${o.rail.endsWith('+') ? '+' : '−'} · ${o.kolom}`
   if (o.soort === 'bord') return o.pin
+  if (o.soort === 'module') return `${MODULES[o.model].naam} · ${o.pin}`
   return `${o.rij}${o.kolom}`
 }
 

@@ -2,8 +2,10 @@
  * Hardwarebibliotheek voor onderdelen: welke aansluitingen ze hebben en hoe stroom erdoorheen mag.
  * Elektrisch gedrag is bewust simpel (aan/uit): we bepalen alleen óf er stroom loopt, niet hoeveel.
  */
-import type { Aansluitpunt, Onderdeel } from '../model/types'
+import type { Aansluitpunt, LedKleur, Onderdeel } from '../model/types'
 import { CHIP_PINNEN, chipGaatjes } from './chips'
+import { CIJFER_PINNEN, SEGMENTEN, cijferGaatjes } from './cijfer'
+import { MODULES } from './modules'
 import { t } from '../taal'
 
 export interface Aansluiting {
@@ -31,6 +33,14 @@ export function aansluitingenVan(o: Onderdeel): Aansluiting[] {
       const gaten = chipGaatjes(o)
       return CHIP_PINNEN[o.model].map((p) => maak(p.naam, gaten?.get(p.nr) ?? o.pin1))
     }
+    case 'rgb-led':
+      return [maak('rood', o.pootjes.rood), maak('kathode', o.pootjes.kathode), maak('groen', o.pootjes.groen), maak('blauw', o.pootjes.blauw)]
+    case 'cijfer': {
+      const gaten = cijferGaatjes(o)
+      return CIJFER_PINNEN.map((naam) => maak(naam, gaten?.get(naam) ?? o.pin1))
+    }
+    case 'module':
+      return MODULES[o.model].pinnen.map((p) => maak(p.naam, `mod:${o.model}:${p.naam}`))
   }
 }
 
@@ -39,6 +49,7 @@ export function interneVerbindingen(o: Onderdeel): [string, string][] {
   switch (o.type) {
     case 'draad': return [[`${o.id}.van`, `${o.id}.naar`]]
     case 'knop': return [[`${o.id}.a1`, `${o.id}.a2`], [`${o.id}.b1`, `${o.id}.b2`]]
+    case 'cijfer': return [[`${o.id}.com1`, `${o.id}.com2`]]
     default: return []
   }
 }
@@ -47,26 +58,50 @@ export function interneVerbindingen(o: Onderdeel): [string, string][] {
  * Een onderdeel als "brug" tussen twee aansluitingen in de stroomkring.
  * `richting: 'een'` betekent alleen van `van` naar `naar` (diode).
  * Draden zijn geen brug: hun twee einden horen bij hetzelfde net.
+ * Een RGB-LED of cijferdisplay heeft meerdere bruggen: één per kleur of segment.
  */
 export interface Brug {
   onderdeel: Onderdeel
+  /** Uniek per brug: `led1`, `rgb1.rood`, `seg1.a`. Hieraan hangt de helderheid in de weergave. */
+  sleutel: string
   van: string
   naar: string
   richting: 'een' | 'beide'
+  /** Licht de brug op als er stroom loopt? Dan is hij een LED met deze kleur (en drempel). */
+  licht?: LedKleur
+  /** Weerstand in ohm (weerstand, of een module als belasting). */
+  ohm?: number
 }
 
-export function brugVan(o: Onderdeel, ingedrukt = true): Brug | null {
+/** Een module als belasting: ongeveer de stroom die hij in het echt trekt. */
+const MODULE_OHM: Record<string, number> = { lcd1602: 250, ws2812: 100 }
+
+export function bruggenVan(o: Onderdeel, ingedrukt = true): Brug[] {
   switch (o.type) {
     case 'led':
-      return { onderdeel: o, van: `${o.id}.anode`, naar: `${o.id}.kathode`, richting: 'een' }
+      return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.anode`, naar: `${o.id}.kathode`, richting: 'een', licht: o.kleur }]
     case 'weerstand':
-      return { onderdeel: o, van: `${o.id}.a`, naar: `${o.id}.b`, richting: 'beide' }
+      return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.a`, naar: `${o.id}.b`, richting: 'beide', ohm: o.ohm }]
     case 'knop':
-      return ingedrukt ? { onderdeel: o, van: `${o.id}.a1`, naar: `${o.id}.b1`, richting: 'beide' } : null
+      return ingedrukt ? [{ onderdeel: o, sleutel: o.id, van: `${o.id}.a1`, naar: `${o.id}.b1`, richting: 'beide' }] : []
+    case 'rgb-led':
+      return (['rood', 'groen', 'blauw'] as const).map((k) => ({
+        onderdeel: o, sleutel: `${o.id}.${k}`, van: `${o.id}.${k}`, naar: `${o.id}.kathode`, richting: 'een' as const, licht: k,
+      }))
+    case 'cijfer':
+      return SEGMENTEN.map((seg) => ({
+        onderdeel: o, sleutel: `${o.id}.${seg}`, van: `${o.id}.${seg}`, naar: `${o.id}.com1`, richting: 'een' as const, licht: 'rood' as const,
+      }))
+    case 'module': {
+      const pinnen = MODULES[o.model].pinnen
+      const plus = pinnen.find((p) => p.soort === 'voeding')!
+      const min = pinnen.find((p) => p.soort === 'gnd')!
+      return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.${plus.naam}`, naar: `${o.id}.${min.naam}`, richting: 'een', ohm: MODULE_OHM[o.model] }]
+    }
     case 'draad':
     case 'chip':
       // Een chip is geen brug: zijn uitgangen zijn zelf een bron (zie netten.ts).
-      return null
+      return []
   }
 }
 
@@ -90,4 +125,14 @@ export function formatOhm(ohm: number): string {
   if (ohm >= 1_000_000) return `${+(ohm / 1_000_000).toFixed(2)} MΩ`
   if (ohm >= 1000) return `${+(ohm / 1000).toFixed(2)} kΩ`
   return `${ohm} Ω`
+}
+
+/** De sleutel van een onderdeel in de kit (taal/nl/kit.ts): voor het plaatje en de onderdeelkaart. */
+export function kitSleutel(o: Onderdeel): string {
+  switch (o.type) {
+    case 'chip': return o.model
+    case 'cijfer': return '7-segment'
+    case 'module': return o.model === 'lcd1602' ? 'lcd' : 'ws2812'
+    default: return o.type
+  }
 }

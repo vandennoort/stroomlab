@@ -7,10 +7,13 @@ import { aansluitingenVan, kleurcode } from '../hardware/onderdelen'
 import { RING_HEX } from './kleuren'
 import type { Analyse, Net } from '../model/netten'
 import { CHIP_NAAM, chipGaatjes } from '../hardware/chips'
-import type { Aansluitpunt, Chip, Draad, Knop, Led, Les, Onderdeel, Weerstand } from '../model/types'
+import { SEGMENTEN, cijferGaatjes } from '../hardware/cijfer'
+import { MODULES, STRIP_PIXELS } from '../hardware/modules'
+import { helderheden } from '../model/elektriciteit'
+import type { Aansluitpunt, Chip, Cijferdisplay, Draad, Knop, Led, Les, Module, ModuleBeeld, Onderdeel, RgbLed, Weerstand } from '../model/types'
 import {
   BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, HEADER_START_KOLOM, J3_Y, J6_Y, KANAAL_Y, P,
-  headerPositie, positie, railY, rijY,
+  headerPositie, moduleHoek, positie, railY, rijY,
 } from './geometrie'
 
 const LED_KLEUR: Record<Led['kleur'], string> = {
@@ -41,15 +44,18 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
   const pos = (p: Aansluitpunt) => positie(p, bk)
   // Welk deel van het breadboard tonen we? Alles wat gebruikt wordt plus de header, met wat marge.
   const [kMin, kMax] = useMemo(() => {
-    const ks = les.onderdelen.flatMap(aansluitingenVan).map((a) => positie(a.punt, bk)?.kolom ?? bk)
+    const ks = les.onderdelen.filter((o) => o.type !== 'module').flatMap(aansluitingenVan).map((a) => positie(a.punt, bk)?.kolom ?? bk)
     ks.push(bk, bk + HEADER_J3.length - 1)
     return [Math.max(1, Math.min(...ks) - 5), Math.min(KOLOMMEN, Math.max(...ks) + 5)]
   }, [les, bk])
 
   const x = (kolom: number) => (kolom - kMin + 1.8) * P
   const y = (v: number) => (v + 1.2) * P
-  const breedte = (kMax - kMin + 3.2) * P
-  const hoogte = y(BORD_Y + BORD_HOOGTE) + P * 0.6
+  // Modules liggen rechts naast het bord: de tekening wordt breder (en soms hoger), het breadboard niet.
+  const modules = les.onderdelen.filter((o): o is Module => o.type === 'module')
+  const bbBreedte = (kMax - kMin + 3.2) * P
+  const breedte = Math.max(bbBreedte, ...modules.map((m) => x(moduleHoek(m.model, bk).kolom + MODULES[m.model].breedte) + P))
+  const hoogte = Math.max(y(BORD_Y + BORD_HOOGTE), ...modules.map((m) => y(moduleHoek(m.model, bk).y + MODULES[m.model].hoogte))) + P * 0.6
   // LEDs bovenin (poot in de bovenste rail) steken boven het breadboard uit: daar ruimte voor maken.
   const top = Math.min(0, ...les.onderdelen.flatMap((o) => {
     if (o.type !== 'led') return []
@@ -67,6 +73,7 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
     [analyse, stroom],
   )
   const draadRichting = useMemo(() => berekenDraadRichting(analyse), [analyse])
+  const helder = useMemo(() => (stroom ? helderheden(analyse.stroompaden) : new Map<string, number>()), [analyse, stroom])
 
   const netVanStrip = (strip: string): Net | undefined => analyse.netten.find((n) => n.strips.has(strip))
   const markeerPunt = (punt: Aansluitpunt) => {
@@ -102,12 +109,12 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
       </defs>
 
       {/* ── Breadboard ── */}
-      <rect className="bb-plaat" x={P * 0.3} y={y(-0.6)} width={breedte - P * 0.6} height={BREADBOARD_HOOGTE * P + P * 0.4} rx={P * 0.5} />
-      <rect className="bb-kanaal" x={P * 0.3} y={y(KANAAL_Y) - P * 0.35} width={breedte - P * 0.6} height={P * 0.7} />
+      <rect className="bb-plaat" x={P * 0.3} y={y(-0.6)} width={bbBreedte - P * 0.6} height={BREADBOARD_HOOGTE * P + P * 0.4} rx={P * 0.5} />
+      <rect className="bb-kanaal" x={P * 0.3} y={y(KANAAL_Y) - P * 0.35} width={bbBreedte - P * 0.6} height={P * 0.7} />
       {(['boven', 'onder'] as const).map((kant) => (
         <g key={kant}>
-          <line className="rail-lijn rail-lijn--min" x1={P} x2={breedte - P} y1={y(railY(`${kant}-`)) - P * 0.55} y2={y(railY(`${kant}-`)) - P * 0.55} />
-          <line className="rail-lijn rail-lijn--plus" x1={P} x2={breedte - P} y1={y(railY(`${kant}+`)) + P * 0.55} y2={y(railY(`${kant}+`)) + P * 0.55} />
+          <line className="rail-lijn rail-lijn--min" x1={P} x2={bbBreedte - P} y1={y(railY(`${kant}-`)) - P * 0.55} y2={y(railY(`${kant}-`)) - P * 0.55} />
+          <line className="rail-lijn rail-lijn--plus" x1={P} x2={bbBreedte - P} y1={y(railY(`${kant}+`)) + P * 0.55} y2={y(railY(`${kant}+`)) + P * 0.55} />
         </g>
       ))}
 
@@ -163,11 +170,17 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
           case 'weerstand':
             return <WeerstandVorm key={o.id} w={o} x={x} y={y} {...props} />
           case 'led':
-            return <LedVorm key={o.id} led={o} x={x} y={y} aan={stroomOnderdelen.has(o.id)} {...props} />
+            return <LedVorm key={o.id} led={o} x={x} y={y} aan={stroomOnderdelen.has(o.id)} licht={helder.get(o.id) ?? 0} {...props} />
           case 'knop':
             return <KnopVorm key={o.id} knop={o} x={x} y={y} ingedrukt={ingedrukt.has(o.id)} onDruk={onDruk} {...props} />
           case 'chip':
             return <ChipVorm key={o.id} chip={o} x={x} y={y} {...props} />
+          case 'rgb-led':
+            return <RgbVorm key={o.id} led={o} x={x} y={y} helder={helder} {...props} />
+          case 'cijfer':
+            return <CijferVorm key={o.id} c={o} x={x} y={y} helder={helder} {...props} />
+          case 'module':
+            return <ModuleVorm key={o.id} m={o} x={x} y={y} bk={bk} aan={(helder.get(o.id) ?? 0) > 0} beeld={analyse.toestand.beeld.get(o.id)} {...props} />
         }
       })}
     </svg>
@@ -236,7 +249,7 @@ function WeerstandVorm({ w, x, y, pos, ...g }: VormProps & { w: Weerstand }) {
   )
 }
 
-function LedVorm({ led, x, y, pos, aan, ...g }: VormProps & { led: Led; aan: boolean }) {
+function LedVorm({ led, x, y, pos, aan, licht, ...g }: VormProps & { led: Led; aan: boolean; licht: number }) {
   const a = pos(led.pootjes.anode), k = pos(led.pootjes.kathode)
   if (!a || !k) return null
   const [ax, ay, kx, ky] = [x(a.kolom), y(a.y), x(k.kolom), y(k.y)]
@@ -250,7 +263,7 @@ function LedVorm({ led, x, y, pos, aan, ...g }: VormProps & { led: Led; aan: boo
     <g {...g} data-onderdeel={led.id}>
       <path d={`M${kx},${ky} L${kx},${voetY + P * 0.4} L${cx - r * 0.45},${voetY}`} className="poot" strokeWidth={P * 0.1} fill="none" />
       <path d={`M${ax},${ay} L${ax},${voetY + P * 0.6} L${ax - P * 0.15},${voetY + P * 0.35} L${cx + r * 0.45},${voetY}`} className="poot" strokeWidth={P * 0.1} fill="none" />
-      {aan && <circle cx={cx} cy={voetY - r * 0.9} r={r * 1.9} fill={kleur} className="led-schijn" filter="url(#gloed)" />}
+      {aan && licht > 0 && <circle cx={cx} cy={voetY - r * 0.9} r={r * 1.9} fill={kleur} className="led-schijn" filter="url(#gloed)" style={{ opacity: 0.55 * licht }} />}
       <rect x={cx - r * 1.15} y={voetY - P * 0.05} width={r * 2.3} height={P * 0.22} rx={P * 0.05} fill={kleur} opacity={0.9} />
       <path d={kop} fill={kleur} className={`led-kop${aan ? ' led-kop--aan' : ''}`} />
       <path d={kop} fill="url(#led-glans)" pointerEvents="none" />
@@ -304,6 +317,112 @@ function ChipVorm({ chip, x, y, pos, ...g }: VormProps & { chip: Chip }) {
   )
 }
 
+function RgbVorm({ led, x, y, pos, helder, ...g }: VormProps & { led: RgbLed; helder: Map<string, number> }) {
+  const namen = ['rood', 'kathode', 'groen', 'blauw'] as const
+  const ps = namen.map((n) => pos(led.pootjes[n]))
+  if (ps.some((q) => !q)) return null
+  const xs = ps.map((q) => x(q!.kolom)), ys = ps.map((q) => y(q!.y))
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2
+  const voetY = Math.min(...ys) - P * 1.5
+  const r = P * 0.72
+  const [hr, hg, hb] = (['rood', 'groen', 'blauw'] as const).map((k) => helder.get(`${led.id}.${k}`) ?? 0)
+  const aan = Math.max(hr, hg, hb) > 0
+  const mix = `rgb(${Math.round(255 * Math.min(1, hr))}, ${Math.round(255 * Math.min(1, hg))}, ${Math.round(255 * Math.min(1, hb))})`
+  const kop = `M${cx - r},${voetY} L${cx - r},${voetY - r * 1.1} A${r},${r} 0 0 1 ${cx + r},${voetY - r * 1.1} L${cx + r},${voetY} Z`
+  const letters = ['R', '−', 'G', 'B']
+  return (
+    <g {...g} data-onderdeel={led.id}>
+      {xs.map((px, i) => (
+        <path key={i} d={`M${px},${ys[i]} L${px},${voetY + P * 0.5} L${cx + (i - 1.5) * r * 0.4},${voetY}`} className="poot" strokeWidth={P * 0.1} fill="none" />
+      ))}
+      {aan && <circle cx={cx} cy={voetY - r * 0.9} r={r * 2} fill={mix} className="led-schijn" filter="url(#gloed)" />}
+      <rect x={cx - r * 1.15} y={voetY - P * 0.05} width={r * 2.3} height={P * 0.22} rx={P * 0.05} fill="#e8e9ee" />
+      <path d={kop} fill={aan ? mix : '#eef0f6'} className={`led-kop rgb-kop${aan ? ' led-kop--aan' : ''}`} />
+      <path d={kop} fill="url(#led-glans)" pointerEvents="none" />
+      {xs.map((px, i) => <text key={i} className="rgb-letter" x={px} y={ys[i] - P * 0.55}>{letters[i]}</text>)}
+      {xs.map((px, i) => <circle key={i} cx={px} cy={ys[i]} r={P * 0.12} className="poot-eind" />)}
+      <rect x={cx - r * 1.4} y={voetY - r * 2.4} width={r * 2.8} height={Math.max(...ys) - voetY + r * 2.6} className="raakvlak" />
+    </g>
+  )
+}
+
+/** Segmenten van het display, als lijnen in een vak van 0–1 (breed) bij 0–1,6 (hoog). */
+const SEG_LIJN: Record<string, [number, number, number, number]> = {
+  a: [0.22, 0.1, 0.78, 0.1], b: [0.82, 0.16, 0.78, 0.74], c: [0.76, 0.86, 0.72, 1.44], d: [0.18, 1.5, 0.7, 1.5],
+  e: [0.24, 0.86, 0.2, 1.44], f: [0.28, 0.16, 0.24, 0.74], g: [0.26, 0.8, 0.76, 0.8], dp: [0.9, 1.5, 0.9, 1.5],
+}
+
+function CijferVorm({ c, x, y, pos, helder, ...g }: VormProps & { c: Cijferdisplay; helder: Map<string, number> }) {
+  const gaten = cijferGaatjes(c)
+  if (!gaten) return null
+  const punten = [...gaten.values()].map(pos)
+  if (punten.some((q) => !q)) return null
+  const xs = punten.map((q) => x(q!.kolom))
+  const [x1, x2] = [Math.min(...xs) - P * 0.5, Math.max(...xs) + P * 0.5]
+  const [y1, y2] = [y(rijY('d')) - P * 0.6, y(rijY('h')) + P * 0.6]
+  const b = (x2 - x1) * 0.62, h = b * 1.6
+  const ox = (x1 + x2) / 2 - b / 2 - P * 0.1, oy = (y1 + y2) / 2 - h / 2
+  return (
+    <g {...g} data-onderdeel={c.id}>
+      {punten.map((q, i) => <circle key={i} cx={x(q!.kolom)} cy={y(q!.y)} r={P * 0.12} className="poot-eind" />)}
+      <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} rx={P * 0.15} className="cijfer-lijf" />
+      {SEGMENTEN.map((seg) => {
+        const [ax, ay, bx, by] = SEG_LIJN[seg]
+        const aan = (helder.get(`${c.id}.${seg}`) ?? 0) > 0
+        const k = `cijfer-seg${aan ? ' cijfer-seg--aan' : ''}`
+        return seg === 'dp'
+          ? <circle key={seg} cx={ox + ax * b} cy={oy + ay * b} r={P * 0.18} className={k} />
+          : <line key={seg} x1={ox + ax * b} y1={oy + ay * b} x2={ox + bx * b} y2={oy + by * b} strokeWidth={P * 0.26} className={k} />
+      })}
+    </g>
+  )
+}
+
+function ModuleVorm({ m, x, y, pos, bk, aan, beeld, ...g }: VormProps & { m: Module; bk: number; aan: boolean; beeld?: ModuleBeeld }) {
+  const def = MODULES[m.model]
+  const hoek = moduleHoek(m.model, bk)
+  const [x1, y1] = [x(hoek.kolom), y(hoek.y)]
+  const [b, h] = [def.breedte * P, def.hoogte * P]
+  const pinnen = def.pinnen.map((p) => ({ naam: p.naam, q: pos(`mod:${m.model}:${p.naam}`)! }))
+  return (
+    <g {...g} data-onderdeel={m.id}>
+      {m.model === 'lcd1602' ? (
+        <>
+          <rect x={x1} y={y1} width={b} height={h} rx={P * 0.3} className="lcd-print" />
+          <rect x={x1 + P * 2} y={y1 + P * 2.1} width={b - P * 3.4} height={h - P * 4.2} rx={P * 0.2} className="lcd-rand" />
+          <rect x={x1 + P * 2.6} y={y1 + P * 3.2} width={b - P * 4.6} height={h - P * 6.4} rx={P * 0.1} className={`lcd-scherm${aan ? ' lcd-scherm--aan' : ''}`} />
+          {aan && [0, 1].map((r) => (
+            <text key={r} className="lcd-tekst" x={x1 + P * 3.1} y={y1 + P * (5.2 + r * 3.2)} textLength={undefined}>{(beeld?.regels?.[r] ?? '').replace(/ /g, ' ')}</text>
+          ))}
+        </>
+      ) : (
+        <>
+          <rect x={x1} y={y1} width={b} height={h} rx={P * 0.2} className="strip-band" />
+          {Array.from({ length: STRIP_PIXELS }, (_, i) => {
+            const kleur = aan ? beeld?.pixels?.[i] : undefined
+            const cx = x1 + (b / STRIP_PIXELS) * (i + 0.5)
+            return (
+              <g key={i}>
+                <rect x={cx - P * 0.9} y={y1 + h / 2 - P * 0.9} width={P * 1.8} height={P * 1.8} rx={P * 0.15} className="strip-huis" />
+                {kleur && kleur !== '#000000' && <circle cx={cx} cy={y1 + h / 2} r={P * 1.3} fill={kleur} className="led-schijn" filter="url(#gloed)" />}
+                <circle cx={cx} cy={y1 + h / 2} r={P * 0.55} fill={kleur ?? '#d9d4c8'} className="strip-lens" />
+              </g>
+            )
+          })}
+        </>
+      )}
+      {pinnen.map(({ naam, q }) => (
+        <g key={naam}>
+          <line x1={x(q.kolom)} y1={y(q.y)} x2={x1 + P * 0.3} y2={y(q.y)} className="poot" strokeWidth={P * 0.14} />
+          <rect x={x(q.kolom) - P * 0.25} y={y(q.y) - P * 0.25} width={P * 0.5} height={P * 0.5} className="header-pin header-pin--bezet" />
+          <text className="module-pin" x={x1 + P * 0.5} y={y(q.y) + P * 0.15}>{naam}</text>
+        </g>
+      ))}
+      <rect x={x1 - P} y={y1} width={b + P} height={h} className="raakvlak" />
+    </g>
+  )
+}
+
 /**
  * Welke kant stroomt het door een draad? Binnen een net loopt de stroom van het punt waar hij
  * binnenkomt (bronpin of uitgang van het vorige onderdeel) naar de andere kant.
@@ -321,7 +440,8 @@ function berekenDraadRichting(analyse: Analyse): Map<string, 'heen' | 'terug'> {
         ingang = b.soort === 'pin' ? `bord:${b.pin}` : stripVan(stap.net.aansluitingen.find((a) => a.sleutel === b.aansluiting)!.punt)
       }
       else if (vorige.soort === 'onderdeel') {
-        const uit = aansluitingenVan(vorige.onderdeel).find((a) => analyse.netVan.get(a.sleutel) === stap.net)
+        const b = vorige.brug
+        const uit = aansluitingenVan(vorige.onderdeel).find((a) => (a.sleutel === b.van || a.sleutel === b.naar) && analyse.netVan.get(a.sleutel) === stap.net)
         ingang = uit ? stripVan(uit.punt) : ''
       } else return
       const draden = stap.net.aansluitingen.filter((a) => a.onderdeel.type === 'draad' && a.naam === 'van').map((a) => a.onderdeel as Draad)

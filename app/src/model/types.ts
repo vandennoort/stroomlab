@@ -20,7 +20,15 @@ export type Gat = `${Rij}${number}` | `${Rail}:${number}`
 /** Een pin op de header van het ESP32-uitbreidingsbord (`esp32:IO26`). */
 export type BordPin = `esp32:${Esp32Pin}`
 
-export type Aansluitpunt = Gat | BordPin
+export type ModuleModel = 'lcd1602' | 'ws2812'
+
+/**
+ * Een pin van een losse module die met draden direct aan de ESP32 hangt (`mod:lcd1602:SDA`).
+ * Zo'n module ligt naast het bord op een vaste plek per model (zie hardware/modules.ts).
+ */
+export type ModulePin = `mod:${ModuleModel}:${string}`
+
+export type Aansluitpunt = Gat | BordPin | ModulePin
 
 // ── Uitleg in twee dieptes ────────────────────────────────────────────────────
 
@@ -82,7 +90,32 @@ export interface Chip extends OnderdeelBasis {
   pin1: Gat
 }
 
-export type Onderdeel = Led | Weerstand | Draad | Knop | Chip
+/**
+ * Een RGB-LED: drie LEDs (rood, groen, blauw) in één huisje met een gemeenschappelijke kathode.
+ * Pootjes van links naar rechts: rood, kathode (de langste), groen, blauw.
+ */
+export interface RgbLed extends OnderdeelBasis {
+  type: 'rgb-led'
+  pootjes: { rood: Aansluitpunt; kathode: Aansluitpunt; groen: Aansluitpunt; blauw: Aansluitpunt }
+}
+
+/**
+ * Een 7-segmentdisplay met gemeenschappelijke kathode, over het middenkanaal. `pin1` is het gaatje
+ * linksonder (segment e) in rij h; de bovenste pinnen zitten dan in rij d. Onder van links naar
+ * rechts: e, d, com, c, dp. Boven van links naar rechts: g, f, com, a, b.
+ */
+export interface Cijferdisplay extends OnderdeelBasis {
+  type: 'cijfer'
+  pin1: Gat
+}
+
+/** Een losse module die met draden aan de ESP32 hangt, niet in het breadboard. */
+export interface Module extends OnderdeelBasis {
+  type: 'module'
+  model: ModuleModel
+}
+
+export type Onderdeel = Led | Weerstand | Draad | Knop | Chip | RgbLed | Cijferdisplay | Module
 export type OnderdeelType = Onderdeel['type']
 
 // ── Bouwstappen ───────────────────────────────────────────────────────────────
@@ -112,7 +145,7 @@ export interface Speelknop {
   bereik: [number, number]
   stap?: number
   /** Welk getal uit `gedrag` deze knop bijstuurt, zodat de simulatie meeverandert. */
-  gedrag?: 'aan' | 'uit' | 'stapMs'
+  gedrag?: 'aan' | 'uit' | 'stapMs' | 'op' | 'af'
 }
 
 /** Eén stap van het idee achter de code, met de regels waar het gebeurt. */
@@ -168,6 +201,28 @@ export type Gedrag =
   | { soort: 'volg'; ingang: Esp32Pin; uitgang: Esp32Pin }
   /** Een chip krijgt steeds de volgende waarde (bit 0 = Q0). */
   | { soort: 'patroon'; chip: string; waarden: number[]; stapMs: number }
+  /**
+   * PWM: een uitgang wordt in `stappen` stapjes feller en weer zachter. `op` en `af` zijn de
+   * wachttijd per stapje in seconden, zoals de `time.sleep` in de code.
+   */
+  | { soort: 'adem'; pin: Esp32Pin; stappen: number; op: number; af: number }
+  /** Een vaste reeks beelden, steeds opnieuw. Voor PWM-kleuren, een scherm of een ledstrip. */
+  | { soort: 'reeks'; beelden: Beeld[] }
+
+/** Eén moment uit een `reeks`: wat er aan staat en hoe lang. */
+export interface Beeld {
+  ms: number
+  /** Uitgangen met PWM: 0 is uit, 1 is helemaal aan. Niet genoemd: uit. */
+  pwm?: Partial<Record<Esp32Pin, number>>
+  /** Wat een module laat zien, per onderdeel-id. */
+  modules?: Record<string, ModuleBeeld>
+}
+
+/** Wat een module laat zien: tekst op een scherm, of een kleur per pixel (`#rrggbb`). */
+export interface ModuleBeeld {
+  regels?: string[]
+  pixels?: string[]
+}
 
 /**
  * Eén les. De app maakt er altijd dezelfde vier stappen van:

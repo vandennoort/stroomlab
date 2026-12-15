@@ -7,7 +7,9 @@ import {
   type Baan, type Schema, type SchemaChip, type SchemaDraad, type SchemaOnderdeel,
 } from '../model/schema'
 import { leesIngang } from '../model/simulatie'
-import type { Les, Onderdeel } from '../model/types'
+import type { LedKleur, Les, Onderdeel } from '../model/types'
+import type { Brug } from '../hardware/onderdelen'
+import { MODULES } from '../hardware/modules'
 import type { Markering } from './BreadboardSvg'
 import { t } from '../taal'
 
@@ -39,6 +41,7 @@ export function SchemaSvg({ schema, deel, deelAnalyse, actueel, verdieping, mark
   const wis = () => onMarkeer({ netten: new Set(), onderdeel: null })
   const baanY = (i: number) => BOVEN + i * H
   const lopend = new Set(actueel.stroompaden.map((p) => p.sleutel))
+  const duty = new Map(actueel.stroompaden.map((p) => [p.sleutel, p.duty]))
 
   return (
     <svg viewBox={`-12 0 ${breedte} ${hoogte}`} className="schema" role="img" aria-label={t.schema.label} onMouseLeave={wis}>
@@ -52,7 +55,7 @@ export function SchemaSvg({ schema, deel, deelAnalyse, actueel, verdieping, mark
         const loopt = lopend.has(baan.sleutel) && baan.mA > 0
         return (
           <g key={baan.sleutel} transform={`translate(0, ${baanY(i)})`}>
-            <BaanTekening baan={baan} loopt={loopt} compact={compact} verdieping={verdieping} geplaatst={geplaatst}
+            <BaanTekening baan={baan} loopt={loopt} duty={duty.get(baan.sleutel) ?? 1} compact={compact} verdieping={verdieping} geplaatst={geplaatst}
               deelAnalyse={deelAnalyse} actueel={actueel} markering={markering} onMarkeer={onMarkeer} ingedrukt={ingedrukt} onDruk={onDruk} />
           </g>
         )
@@ -61,8 +64,20 @@ export function SchemaSvg({ schema, deel, deelAnalyse, actueel, verdieping, mark
   )
 }
 
-function naamVan(o: Onderdeel, verdieping: boolean, ingedrukt: boolean): [string, string] {
+function naamVan(o: Onderdeel, verdieping: boolean, ingedrukt: boolean, brug?: Brug): [string, string] {
   switch (o.type) {
+    case 'rgb-led': {
+      const k = (brug?.licht ?? 'rood') as LedKleur
+      return verdieping ? [`${o.id.toUpperCase()} · ${k[0].toUpperCase()}`, t.schema.drempel(t.kleur[k], komma(DREMPEL[k]))] : [t.schema.onderdeel['rgb-led'], t.schema.rgbKanaal(t.kleur[k])]
+    }
+    case 'cijfer': {
+      const seg = brug?.van.split('.')[1] ?? ''
+      return verdieping ? [`${o.id.toUpperCase()} · ${seg}`, t.schema.drempel(t.kleur.rood, komma(DREMPEL.rood))] : [t.schema.onderdeel.cijfer, t.schema.segment(seg)]
+    }
+    case 'module': {
+      const data = MODULES[o.model].pinnen.filter((p) => p.soort === 'data').map((p) => p.naam).join(', ')
+      return [t.schema.module[o.model] ?? MODULES[o.model].naam, verdieping ? t.schema.data(data) : t.schema.moduleSub]
+    }
     case 'weerstand': return verdieping ? [o.id.toUpperCase(), formatOhm(o.ohm)] : [t.schema.onderdeel.weerstand, o.ohm >= 1000 ? t.schema.weerstandHoudtVast(formatOhm(o.ohm)) : t.schema.remtStroom]
     case 'led': return verdieping ? [o.id.toUpperCase(), t.schema.drempel(t.kleur[o.kleur], komma(DREMPEL[o.kleur]))] : [t.schema.onderdeel.led, t.schema.led]
     case 'knop': return verdieping ? [o.id.toUpperCase(), ingedrukt ? t.schema.gesloten : t.schema.open] : [t.schema.onderdeel.knop, ingedrukt ? t.schema.ingedruktDicht : t.schema.losOpen]
@@ -75,7 +90,9 @@ function Kopjes({ baan, verdieping }: { baan: Baan; verdieping: boolean }) {
   return (
     <g transform="translate(0, 22)">
       {baan.onderdelen.map((s) => {
-        const [naam, sub] = s.onderdeel.type === 'led' ? (verdieping ? ['LED1–8', 'Vf ± 2–3 V'] : [t.schema.leds, t.schema.ledsSub]) : naamVan(s.onderdeel, verdieping, false)
+        const [naam, sub] = s.onderdeel.type === 'led' ? (verdieping ? ['LED1–8', 'Vf ± 2–3 V'] : [t.schema.leds, t.schema.ledsSub])
+          : s.onderdeel.type === 'cijfer' ? (verdieping ? [`${s.onderdeel.id.toUpperCase()} · a–dp`, 'Vf ± 2,0 V'] : [t.schema.onderdeel.cijfer, t.schema.ledsSub])
+          : naamVan(s.onderdeel, verdieping, false, s.brug)
         return (
           <g key={s.onderdeel.id}>
             <text x={s.x + s.breedte / 2} y="0" className="schema-naam">{s.onderdeel.type === 'weerstand' && verdieping ? 'R1–8' : naam}</text>
@@ -128,6 +145,8 @@ function ChipBlok({ c, schema, baanY, lopend, geplaatst, actief, onMarkeer }: {
 interface BaanProps {
   baan: Baan
   loopt: boolean
+  /** PWM: welk deel van de tijd de bron nu aan is. */
+  duty: number
   compact: boolean
   verdieping: boolean
   geplaatst: Set<string>
@@ -139,8 +158,9 @@ interface BaanProps {
   onDruk?: (id: string, aan: boolean) => void
 }
 
-function BaanTekening({ baan, loopt, compact, verdieping, geplaatst, deelAnalyse, actueel, markering, onMarkeer, ingedrukt, onDruk }: BaanProps) {
+function BaanTekening({ baan, loopt, duty, compact, verdieping, geplaatst, deelAnalyse, actueel, markering, onMarkeer, ingedrukt, onDruk }: BaanProps) {
   const duur = stroomDuur(Math.min(baan.mA, 40))
+  const baanLicht = helderheid(baan.piek) * Math.sqrt(duty)
   const lengte = baan.gndX + 14
   const metLabel = baan.bron.soort === 'pin'
   const start = metLabel ? 78 : baan.x0
@@ -219,9 +239,10 @@ function BaanTekening({ baan, loopt, compact, verdieping, geplaatst, deelAnalyse
         const klasse = ['schema-onderdeel']
         if (!geplaatst.has(o.id)) klasse.push('schema-onderdeel--spook')
         if (markering.onderdeel === o.id) klasse.push('schema-onderdeel--actief')
+        const licht = s.brug.licht
         if (gedimd(o.id)) klasse.push('schema-onderdeel--gedimd')
         const isIn = ingedrukt.has(o.id)
-        const [naam, sub] = naamVan(o, verdieping, isIn)
+        const [naam, sub] = naamVan(o, verdieping, isIn, s.brug)
         const drukbaar = o.type === 'knop' && onDruk && geplaatst.has(o.id)
         const los = () => drukbaar && onDruk(o.id, false)
         return (
@@ -230,7 +251,8 @@ function BaanTekening({ baan, loopt, compact, verdieping, geplaatst, deelAnalyse
             onPointerUp={drukbaar ? los : undefined} onPointerCancel={drukbaar ? los : undefined}>
             <rect x="0" y="-22" width={s.breedte} height="44" className="schema-raak" />
             {o.type === 'weerstand' && <WeerstandSymbool breedte={s.breedte} />}
-            {o.type === 'led' && <LedSymbool breedte={s.breedte} kleur={LED_KLEUR_HEX[o.kleur]} licht={loopt ? helderheid(baan.mA) : 0} />}
+            {licht && <LedSymbool breedte={s.breedte} kleur={LED_KLEUR_HEX[licht]} licht={loopt ? baanLicht : 0} />}
+            {o.type === 'module' && <ModuleSymbool breedte={s.breedte} aan={loopt} />}
             {o.type === 'knop' && <KnopSymbool breedte={s.breedte} ingedrukt={isIn} />}
             {!compact && <text x={s.breedte / 2} y="40" className="schema-naam">{naam}</text>}
             {!compact && <text x={s.breedte / 2} y="55" className="schema-onder">{sub}</text>}
@@ -301,6 +323,18 @@ function LedSymbool({ breedte, kleur, licht }: { breedte: number; kleur: string;
         <path d={`M${a + 8},-16 l9,-11 m-6,0 h6 v6`} />
         <path d={`M${a + 17},-12 l9,-11 m-6,0 h6 v6`} />
       </g>
+    </g>
+  )
+}
+
+function ModuleSymbool({ breedte, aan }: { breedte: number; aan: boolean }) {
+  const lijf = breedte - 24
+  return (
+    <g className="schema-symbool">
+      <line x1="0" x2="12" y1="0" y2="0" />
+      <rect x="12" y="-16" width={lijf} height="32" rx="4" className={`schema-lijf schema-module${aan ? ' schema-module--aan' : ''}`} />
+      <path d={`M20,-7 h${lijf - 16} M20,0 h${lijf - 16} M20,7 h${lijf - 28}`} className="schema-module-regels" />
+      <line x1={12 + lijf} x2={breedte} y1="0" y2="0" />
     </g>
   )
 }

@@ -207,6 +207,7 @@ uitdagingen:
 4. **Lessen met modules** (ultrasoon, DHT11, LCD) worden vaak direct met draadjes op het bord
    aangesloten in plaats van in het breadboard. Het model ondersteunt dat via `esp32:` en
    `module:` aansluitpunten, maar dat moeten we bij les 5.12 of 2.6 nog toetsen.
+   *Getoetst met 2.6 en 2.7, zie hieronder: het werkt met `mod:<model>:<pin>`.*
 
 ## Uitbreiding (7 december): knop, chip en toestand
 
@@ -227,3 +228,27 @@ Getest met de bouwbestanden van **5.1 Knop lezen** en **2.4 Lichtslinger met een
   `patroon` (2.4: de reeks getallen uit de code, elke 200 ms).
 - `bordKolom`: onder welke breadboardkolom het uitbreidingsbord staat, zodat de draden lopen zoals in
   de brontekening.
+
+## Uitbreiding (15 december): hoofdstuk 2 compleet
+
+Getest met de bouwbestanden van **2.2 t/m 2.7**. Wat erbij kwam:
+
+- **PWM** (2.2, 2.3): de toestand kent per pin een duty cycle (`pwm`, 0–1). Een pin met duty 0 is
+  geen bron; anders schaalt de stroom mee. Helderheid = helderheid bij volle stroom × √duty.
+  Gedrag `adem` (oplopen en weer af, zoals de for-lussen in 2.2).
+- **Bruggen** in plaats van één brug per onderdeel: een onderdeel kan meer stroomwegen hebben. Elke brug
+  heeft een sleutel (`rgb1.rood`, `seg1.a`), een richting en eventueel een lichtkleur of weerstand.
+- **RGB-LED** (`type: 'rgb-led'`): pootjes `rood kathode groen blauw`, gemeenschappelijke kathode.
+- **Cijferdisplay** (`type: 'cijfer'`): alleen `pin1` (segment e, rij h). Pinnen 1–5 onder in rij h,
+  6–10 boven in rij d, zoals het display in de brontekening staat. Gemeenschappelijke kathode (com1/com2).
+- **Modules** (`type: 'module'`, `model: 'lcd1602' | 'ws2812'`): hangen met draden direct aan de ESP32.
+  Aansluitpunten heten `mod:<model>:<pin>`, bijvoorbeeld `mod:lcd1602:SDA`. Ze krijgen een vaste plek
+  rechts van het uitbreidingsbord (niet op schaal met de brontekening); één module per model per les.
+  De analyse controleert dat voeding en GND goed zitten en waarschuwt bij een losse datapin. Wat een
+  module laat zien (tekst op het LCD, kleuren van de strip) staat in het gedrag.
+- Gedrag `reeks`: een lijst beelden met elk een duur, PWM per pin en/of wat de modules tonen (2.3, 2.6,
+  2.7). Een programma dat één keer loopt (2.6) wordt in de simulatie herhaald.
+- Staat niets op het breadboard, dan staat het breadboard ook niet in de onderdelenlijst.
+- `model/bouwbestanden.test.ts` controleert elke les: geen fouten of onbedoelde waarschuwingen, elk
+  onderdeel in precies één bouwstap, annotaties alleen op regels met code, speelknoppen op een regel
+  waar hun waarde staat, en koppelingen alleen naar pinnen die gebruikt worden.

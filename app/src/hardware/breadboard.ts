@@ -9,6 +9,8 @@
  */
 import type { Aansluitpunt, Rail, Rij } from '../model/types'
 import { isEsp32Pin, type Esp32Pin } from './esp32'
+import { MODULES, isModuleModel } from './modules'
+import type { ModuleModel } from '../model/types'
 
 export const KOLOMMEN = 63
 export const RIJEN_BOVEN: Rij[] = ['a', 'b', 'c', 'd', 'e']
@@ -23,6 +25,7 @@ export type Ontleed =
   | { soort: 'gat'; rij: Rij; kolom: number }
   | { soort: 'rail'; rail: Rail; kolom: number }
   | { soort: 'bord'; pin: Esp32Pin }
+  | { soort: 'module'; model: ModuleModel; pin: string }
 
 /** Ontleed een aansluitpunt; geeft een foutmelding terug als het niet bestaat. */
 export function ontleed(punt: string): Ontleed | { fout: string } {
@@ -31,6 +34,12 @@ export function ontleed(punt: string): Ontleed | { fout: string } {
     return isEsp32Pin(bord[1])
       ? { soort: 'bord', pin: bord[1] }
       : { fout: `"${bord[1]}" is geen pin op het uitbreidingsbord` }
+  }
+  const mod = /^mod:([^:]+):(.+)$/.exec(punt)
+  if (mod) {
+    if (!isModuleModel(mod[1])) return { fout: `"${mod[1]}" is geen bekende module` }
+    if (!MODULES[mod[1]].pinnen.some((p) => p.naam === mod[2])) return { fout: `module ${mod[1]} heeft geen pin "${mod[2]}"` }
+    return { soort: 'module', model: mod[1], pin: mod[2] }
   }
   const rail = /^(boven|onder)([+-]):(\d+)$/.exec(punt)
   if (rail) {
@@ -57,6 +66,8 @@ export function stripVan(punt: Aansluitpunt): string {
   switch (o.soort) {
     case 'bord':
       return `bord:${o.pin}`
+    case 'module':
+      return `mod:${o.model}:${o.pin}`
     case 'rail':
       return `rail:${o.rail}`
     case 'gat':

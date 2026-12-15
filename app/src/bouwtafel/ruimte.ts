@@ -14,6 +14,8 @@ export const BB_DIKTE = 3.3
 /** Bovenkant van de vrouwelijke headers op het uitbreidingsbord. */
 export const HEADER_TOP = 0.9
 export const PCB_TOP = -2.2
+/** Bovenkant van de pinnen van een losse module (LCD, ledstrip): die ligt naast het bord op tafel. */
+export const MODULE_PIN_TOP = PCB_TOP + 1.1
 
 export function wereldX(kolom: number) { return kolom - MIDDEN_X }
 export function wereldZ(y: number) { return y - MIDDEN_Z }
@@ -26,7 +28,7 @@ export const BB_MIDDEN = new Vector3(wereldX(MIDDEN_X), 0, wereldZ(BREADBOARD_HO
 export function punt3d(p: Aansluitpunt, bordKolom = HEADER_START_KOLOM): Vector3 {
   const pos = positie(p, bordKolom)
   if (!pos) return new Vector3()
-  const hoogte = p.startsWith('esp32:') ? HEADER_TOP : 0
+  const hoogte = p.startsWith('esp32:') ? HEADER_TOP : p.startsWith('mod:') ? MODULE_PIN_TOP : 0
   return new Vector3(wereldX(pos.kolom), hoogte, wereldZ(pos.y))
 }
 

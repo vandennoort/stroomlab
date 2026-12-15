@@ -14,7 +14,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
-import type { Aansluitpunt, Les } from '../model/types'
+import type { Aansluitpunt, Les, ModuleBeeld } from '../model/types'
 import { HEADER_START_KOLOM } from '../weergave/geometrie'
 import { maakBord, maakBreadboard, maakOnderdeel, type BordModel, type BreadboardModel, type OnderdeelModel } from './modellen'
 import { HEADER_TOP, draadBanen, punt3d, zoekPunt } from './ruimte'
@@ -362,13 +362,14 @@ export class Tafel {
   }
 
   /** Stroomdeeltjes, LED-helderheid, ingedrukte knoppen en het aan-lampje van het bord. */
-  zetStroom(lijnen: StroomLijn[], helder: Map<string, number>, bordAan: boolean, ingedrukt: Set<string> = new Set()) {
+  zetStroom(lijnen: StroomLijn[], helder: Map<string, number>, bordAan: boolean, ingedrukt: Set<string> = new Set(), beeld: Map<string, ModuleBeeld> = new Map()) {
     this.sporen = lijnen.filter((l) => l.punten.length > 1).map((l) => ({
       spoor: new Spoor(l.punten),
       snelheid: Number.isFinite(l.mA) ? Math.min(11, 2.2 + Math.sqrt(Math.max(l.mA, 0.05)) * 2.2) : 14,
     }))
     for (const [id, m] of this.onderdelen) {
-      m.helderheid?.(helder.get(id) ?? 0)
+      m.helderheid?.(helder.get(id) ?? 0, helder)
+      m.beeld?.(beeld.get(id))
       m.indrukken?.(ingedrukt.has(id))
     }
     if (this.bord) this.bord.aanLampje.emissiveIntensity = bordAan ? 4 : 0

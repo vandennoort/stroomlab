@@ -12,10 +12,12 @@ import { KOLOMMEN, RAILS, RIJEN_BOVEN, RIJEN_ONDER, railGatBestaat } from '../ha
 import { CHIP_NAAM, chipGaatjes } from '../hardware/chips'
 import { kleurcode } from '../hardware/onderdelen'
 import { LED_KLEUR_HEX } from '../model/elektriciteit'
-import type { Aansluitpunt, Chip, Draad, Knop, Led, Onderdeel, Weerstand } from '../model/types'
-import { BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, KANAAL_Y, railY, rijY } from '../weergave/geometrie'
+import { SEGMENTEN, cijferGaatjes } from '../hardware/cijfer'
+import { MODULES, STRIP_PIXELS } from '../hardware/modules'
+import type { Aansluitpunt, Chip, Cijferdisplay, Draad, Knop, Led, Module, ModuleBeeld, Onderdeel, RgbLed, Weerstand } from '../model/types'
+import { BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, KANAAL_Y, moduleHoek, railY, rijY } from '../weergave/geometrie'
 import { DRAAD_KLEUR, RING_HEX } from '../weergave/kleuren'
-import { BB_DIKTE, HEADER_TOP, PCB_TOP, STEKKER, draadBoog, draadLijn, type DraadBaan, headerPosities, punt3d, wereldX, wereldZ } from './ruimte'
+import { BB_DIKTE, HEADER_TOP, MODULE_PIN_TOP, PCB_TOP, STEKKER, draadBoog, draadLijn, type DraadBaan, headerPosities, punt3d, wereldX, wereldZ } from './ruimte'
 
 // ── Materialen ────────────────────────────────────────────────────────────────
 
@@ -281,7 +283,10 @@ export interface OnderdeelModel {
   gaatjes: Vector3[]
   /** Het middelpunt (voor de camera). */
   midden: Vector3
-  helderheid?(h: number): void
+  /** `h`: de helderheid van dit onderdeel; `alle`: per lichtgevend deel (`rgb1.rood`, `seg1.a`). */
+  helderheid?(h: number, alle: Map<string, number>): void
+  /** Wat een module laat zien (tekst, pixels). */
+  beeld?(b: ModuleBeeld | undefined): void
   indrukken?(ja: boolean): void
   /** Per frame bijwerken (veren, animaties). */
   tik?(dt: number): void
@@ -576,5 +581,246 @@ export function maakOnderdeel(o: Onderdeel, bordKolom: number, baan?: DraadBaan)
     case 'draad': return maakDraad(o, bordKolom, baan)
     case 'knop': return maakKnop(o, bordKolom)
     case 'chip': return maakChip(o, bordKolom)
+    case 'rgb-led': return maakRgbLed(o, bordKolom)
+    case 'cijfer': return maakCijfer(o, bordKolom)
+    case 'module': return o.model === 'lcd1602' ? maakLcd(o, bordKolom) : maakStrip(o, bordKolom)
+  }
+}
+
+// ── RGB-LED ───────────────────────────────────────────────────────────────────
+
+export function maakRgbLed(led: RgbLed, bordKolom: number): OnderdeelModel {
+  const groep = new Group()
+  const namen = ['rood', 'kathode', 'groen', 'blauw'] as const
+  const p = namen.map((n) => punt3d(led.pootjes[n], bordKolom))
+  const m = midden(p)
+  const voet = 1.6
+  const richting = p[3].clone().sub(p[0]).setY(0).normalize()
+  p.forEach((q, i) => {
+    const naarVoet = m.clone().addScaledVector(richting, (i - 1.5) * 0.28).setY(voet)
+    groep.add(poot([q.clone().setY(-0.5), q.clone().setY(0.6), naarVoet]))
+  })
+  // Melkwit huisje: de drie kleuren mengen erin tot één kleur.
+  const huls = new MeshStandardMaterial({
+    color: '#f2f3f7', roughness: 0.3, metalness: 0, transparent: true, opacity: 0.9,
+    emissive: new Color('#000000'), emissiveIntensity: 1, depthWrite: false,
+  })
+  const kraag = new Mesh(new CylinderGeometry(1.08, 1.08, 0.22, 32), huls)
+  kraag.position.set(m.x, voet + 0.11, m.z)
+  const lijf = new Mesh(new CylinderGeometry(0.96, 0.96, 1.5, 32), huls)
+  lijf.position.set(m.x, voet + 0.22 + 0.75, m.z)
+  const kop = new Mesh(new SphereGeometry(0.96, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), huls)
+  kop.position.set(m.x, voet + 0.22 + 1.5, m.z)
+  const gloeiMat = new MeshBasicMaterial({ color: new Color(), transparent: true, opacity: 0, toneMapped: false, depthWrite: false })
+  const gloei = new Mesh(new SphereGeometry(0.55, 20, 12), gloeiMat)
+  gloei.position.set(m.x, voet + 1.35, m.z)
+  gloei.userData.geenSchaduw = true
+  gloei.userData.gloed = true
+  gloei.renderOrder = 5
+  groep.add(kraag, lijf, kop, gloei)
+  const { vlek, mat: vlekMat } = maakLichtvlek(m.x, m.z, new Color('#ffffff'))
+  groep.add(vlek)
+  const kanalen = { rood: new Color('#ff2020'), groen: new Color('#20ff40'), blauw: new Color('#2050ff') }
+
+  return {
+    onderdeel: led, groep: markeer(groep, led.id), gaatjes: p, midden: m.clone().setY(1.8),
+    doorgang: (van, naar) => {
+      const a = punt3d(led.pootjes[van as 'rood'], bordKolom)
+      const b = punt3d(led.pootjes[naar as 'kathode'], bordKolom)
+      return doorgangVia(a, b, voet, m.clone().setY(voet + 1.2))
+    },
+    helderheid(_h, alle) {
+      const mix = new Color(0, 0, 0)
+      let max = 0
+      for (const k of ['rood', 'groen', 'blauw'] as const) {
+        const h = alle.get(`${led.id}.${k}`) ?? 0
+        max = Math.max(max, h)
+        mix.add(kanalen[k].clone().multiplyScalar(h))
+      }
+      huls.emissive.copy(mix).multiplyScalar(1.4)
+      vlek.visible = max > 0
+      vlekMat.color.copy(mix).lerp(new Color('#ffffff'), 0.25)
+      vlekMat.opacity = max * 0.6
+      gloeiMat.opacity = max > 0 ? 1 : 0
+      gloeiMat.color.copy(mix).multiplyScalar(1.8)
+    },
+  }
+}
+
+// ── 7-segmentdisplay ──────────────────────────────────────────────────────────
+
+/** Ligging van de segmenten op het display: midden (x, z) en maat (b, d), in gaatjes. */
+const SEGMENT_VORM: Record<string, [number, number, number, number]> = {
+  a: [0.15, -2.3, 1.7, 0.36], g: [0, 0, 1.7, 0.36], d: [-0.15, 2.3, 1.7, 0.36],
+  f: [-1.0, -1.15, 0.36, 1.9], b: [1.3, -1.15, 0.36, 1.9],
+  e: [-1.3, 1.15, 0.36, 1.9], c: [1.0, 1.15, 0.36, 1.9],
+  dp: [1.85, 2.35, 0.4, 0.4],
+}
+
+export function maakCijfer(c: Cijferdisplay, bordKolom: number): OnderdeelModel {
+  const groep = new Group()
+  const gaten = cijferGaatjes(c)
+  const punten = gaten ? [...gaten.values()].map((g) => punt3d(g, bordKolom)) : [punt3d(c.pin1, bordKolom)]
+  const m = midden(punten)
+  const hoogte = 1.6
+  for (const q of punten) groep.add(poot([q.clone().setY(-0.5), q.clone().setY(0.4)], 0.08))
+  const lijf = new Mesh(new RoundedBoxGeometry(5, hoogte, 7.4, 2, 0.08), new MeshStandardMaterial({ color: '#d8d9dc', roughness: 0.6 }))
+  lijf.position.set(m.x, 0.4 + hoogte / 2, m.z)
+  const voorkant = new Mesh(new BoxGeometry(4.7, 0.02, 7.1), new MeshStandardMaterial({ color: '#2a2b30', roughness: 0.5 }))
+  voorkant.position.set(m.x, 0.4 + hoogte + 0.01, m.z)
+  groep.add(lijf, voorkant)
+  const segmenten = new Map<string, MeshStandardMaterial>()
+  for (const seg of SEGMENTEN) {
+    const [x, z, b, d] = SEGMENT_VORM[seg]
+    const mat = new MeshStandardMaterial({ color: '#4a1a1e', emissive: new Color('#ff2a3a'), emissiveIntensity: 0, roughness: 0.4 })
+    const vorm = seg === 'dp' ? new CylinderGeometry(b / 2, b / 2, 0.06, 16) : new BoxGeometry(b, 0.06, d)
+    const mesh = new Mesh(vorm, mat)
+    // Iets schuin, zoals op een echt display.
+    if (seg !== 'dp') mesh.rotation.y = b < d ? -0.08 : 0
+    mesh.position.set(m.x + x, 0.4 + hoogte + 0.04, m.z + z)
+    mesh.userData.geenSchaduw = true
+    groep.add(mesh)
+    segmenten.set(seg, mat)
+  }
+  return {
+    onderdeel: c, groep: markeer(groep, c.id), gaatjes: punten, midden: m.clone().setY(2),
+    doorgang: (van, naar) => {
+      const a = punt3d(gaten?.get(van) ?? c.pin1, bordKolom)
+      const b = punt3d(gaten?.get(naar) ?? c.pin1, bordKolom)
+      return doorgangVia(a, b, 0.4, m.clone().setY(0.4 + hoogte + 0.1))
+    },
+    helderheid(_h, alle) {
+      for (const [seg, mat] of segmenten) {
+        const h = alle.get(`${c.id}.${seg}`) ?? 0
+        mat.emissiveIntensity = h * 3.2
+        mat.color.set(h > 0 ? '#ff4050' : '#4a1a1e')
+      }
+    },
+  }
+}
+
+// ── Modules naast het bord ────────────────────────────────────────────────────
+
+/** De pinnen van een module: een zwart blokje met metalen pennen die omhoog steken. */
+function modulePinnen(o: Module, bordKolom: number, groep: Group): Vector3[] {
+  const punten = MODULES[o.model].pinnen.map((p) => punt3d(`mod:${o.model}:${p.naam}`, bordKolom))
+  const zs = punten.map((p) => p.z)
+  const blok = new Mesh(new BoxGeometry(0.9, 0.9, Math.max(...zs) - Math.min(...zs) + 1), zwartPlastic)
+  blok.position.set(punten[0].x, PCB_TOP + 0.2, (Math.max(...zs) + Math.min(...zs)) / 2)
+  groep.add(blok)
+  for (const q of punten) {
+    const pen = new Mesh(new BoxGeometry(0.2, MODULE_PIN_TOP - PCB_TOP + 0.3, 0.2), metaal)
+    pen.position.set(q.x, (MODULE_PIN_TOP + PCB_TOP) / 2, q.z)
+    groep.add(pen)
+  }
+  return punten
+}
+
+function moduleDoorgang(o: Module, bordKolom: number) {
+  return (van: string, naar: string) => {
+    const a = punt3d(`mod:${o.model}:${van}`, bordKolom)
+    const b = punt3d(`mod:${o.model}:${naar}`, bordKolom)
+    return [a, a.clone().setX(a.x + 1.4), b.clone().setX(b.x + 1.4), b]
+  }
+}
+
+export function maakLcd(o: Module, bordKolom: number): OnderdeelModel {
+  const groep = new Group()
+  const def = MODULES[o.model]
+  const hoek = moduleHoek(o.model, bordKolom)
+  const x = wereldX(hoek.kolom + def.breedte / 2)
+  const z = wereldZ(hoek.y + def.hoogte / 2)
+  const pcb = new Mesh(new RoundedBoxGeometry(def.breedte, 0.4, def.hoogte, 2, 0.2), new MeshStandardMaterial({ color: '#1d7a3c', roughness: 0.55 }))
+  pcb.position.set(x, PCB_TOP - 0.2, z)
+  const rand = new Mesh(new RoundedBoxGeometry(def.breedte - 2.6, 1.0, def.hoogte - 4.2, 2, 0.1), zwartPlastic)
+  rand.position.set(x + 0.6, PCB_TOP + 0.5, z)
+  groep.add(pcb, rand)
+
+  // Het scherm: een canvas met twee regels van 16 tekens, groen verlicht als het stroom krijgt.
+  const [c, g] = canvas(1024, 256)
+  const schermMat = new MeshBasicMaterial({ map: textuur(c), toneMapped: false })
+  const scherm = new Mesh(new PlaneGeometry(def.breedte - 5, def.hoogte - 6.4).rotateX(-Math.PI / 2), schermMat)
+  scherm.position.set(x + 0.6, PCB_TOP + 1.02, z)
+  scherm.userData.geenSchaduw = true
+  groep.add(scherm)
+  let aan = false
+  let regels: string[] = []
+  const teken = () => {
+    g.fillStyle = aan ? '#9fd13a' : '#4f5a2c'
+    g.fillRect(0, 0, 1024, 256)
+    for (let r = 0; r < 2; r++) {
+      for (let k = 0; k < 16; k++) {
+        const cx = 24 + k * 61.5
+        const cy = 22 + r * 112
+        g.fillStyle = aan ? 'rgba(0,0,0,0.06)' : 'rgba(0,0,0,0.12)'
+        g.fillRect(cx, cy, 54, 98)
+        const letter = (regels[r] ?? '')[k]
+        if (aan && letter && letter !== ' ') {
+          g.fillStyle = '#16210a'
+          g.font = '600 86px "JetBrains Mono", ui-monospace, monospace'
+          g.textAlign = 'center'; g.textBaseline = 'middle'
+          g.fillText(letter, cx + 27, cy + 52)
+        }
+      }
+    }
+    schermMat.map!.needsUpdate = true
+  }
+  teken()
+  const punten = modulePinnen(o, bordKolom, groep)
+  return {
+    onderdeel: o, groep: markeer(groep, o.id), gaatjes: punten, midden: new Vector3(x, 0, z),
+    doorgang: moduleDoorgang(o, bordKolom),
+    helderheid(h) {
+      if ((h > 0) !== aan) { aan = h > 0; teken() }
+    },
+    beeld(b) {
+      const nieuw = b?.regels ?? []
+      if (nieuw.join('\n') !== regels.join('\n')) { regels = nieuw; teken() }
+    },
+  }
+}
+
+export function maakStrip(o: Module, bordKolom: number): OnderdeelModel {
+  const groep = new Group()
+  const def = MODULES[o.model]
+  const hoek = moduleHoek(o.model, bordKolom)
+  const z = wereldZ(hoek.y + def.hoogte / 2)
+  const strip = new Mesh(new BoxGeometry(def.breedte, 0.15, def.hoogte), new MeshStandardMaterial({ color: '#eeeeea', roughness: 0.7 }))
+  strip.position.set(wereldX(hoek.kolom + def.breedte / 2), PCB_TOP - 0.3, z)
+  groep.add(strip)
+  const pixels: { mat: MeshStandardMaterial; gloei: MeshBasicMaterial }[] = []
+  const stap = def.breedte / STRIP_PIXELS
+  for (let i = 0; i < STRIP_PIXELS; i++) {
+    const px = wereldX(hoek.kolom + stap * (i + 0.5))
+    const huis = new Mesh(new BoxGeometry(2, 0.6, 2), new MeshStandardMaterial({ color: '#f6f6f2', roughness: 0.5 }))
+    huis.position.set(px, PCB_TOP + 0.05, z)
+    const mat = new MeshStandardMaterial({ color: '#d9d4c8', emissive: new Color(), emissiveIntensity: 1, roughness: 0.3 })
+    const lens = new Mesh(new CylinderGeometry(0.7, 0.7, 0.05, 24), mat)
+    lens.position.set(px, PCB_TOP + 0.37, z)
+    const gloei = new MeshBasicMaterial({ color: new Color(), transparent: true, opacity: 0, toneMapped: false, depthWrite: false })
+    const bol = new Mesh(new SphereGeometry(0.5, 16, 8), gloei)
+    bol.position.set(px, PCB_TOP + 0.5, z)
+    bol.userData.geenSchaduw = true
+    bol.userData.gloed = true
+    groep.add(huis, lens, bol)
+    pixels.push({ mat, gloei })
+  }
+  const punten = modulePinnen(o, bordKolom, groep)
+  let aan = false
+  let kleuren: string[] = []
+  const zet = () => {
+    pixels.forEach((p, i) => {
+      const k = aan && kleuren[i] ? new Color(kleuren[i]) : new Color(0, 0, 0)
+      const licht = k.r + k.g + k.b > 0.02
+      p.mat.emissive.copy(k).multiplyScalar(1.6)
+      p.gloei.opacity = licht ? 1 : 0
+      p.gloei.color.copy(k).multiplyScalar(2)
+    })
+  }
+  return {
+    onderdeel: o, groep: markeer(groep, o.id), gaatjes: punten, midden: new Vector3(wereldX(hoek.kolom + def.breedte / 2), 0, z),
+    doorgang: moduleDoorgang(o, bordKolom),
+    helderheid(h) { if ((h > 0) !== aan) { aan = h > 0; zet() } },
+    beeld(b) { kleuren = b?.pixels ?? []; zet() },
   }
 }

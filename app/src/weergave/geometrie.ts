@@ -4,7 +4,8 @@
  */
 import { ontleed } from '../hardware/breadboard'
 import { HEADER_J3, HEADER_J6, type Esp32Pin } from '../hardware/esp32'
-import type { Aansluitpunt, Rail, Rij } from '../model/types'
+import { MODULES } from '../hardware/modules'
+import type { Aansluitpunt, ModuleModel, Rail, Rij } from '../model/types'
 
 export const P = 18 // pixels per gaatje
 
@@ -37,6 +38,19 @@ export function headerPositie(pin: Esp32Pin, bordKolom = HEADER_START_KOLOM): { 
   return { kolom: bordKolom + i6, y: J6_Y }
 }
 
+/** Linkerbovenhoek van een module: rechts naast het uitbreidingsbord. */
+export function moduleHoek(model: ModuleModel, bordKolom = HEADER_START_KOLOM): { kolom: number; y: number } {
+  return { kolom: bordKolom + HEADER_J3.length + 4.2, y: model === 'ws2812' ? BORD_Y + 1 : BORD_Y - 0.4 }
+}
+
+/** Waar de pin van een module zit: op de linkerrand, van boven naar onder. */
+export function modulePinPositie(model: ModuleModel, pin: string, bordKolom = HEADER_START_KOLOM): { kolom: number; y: number } {
+  const def = MODULES[model]
+  const hoek = moduleHoek(model, bordKolom)
+  const i = Math.max(0, def.pinnen.findIndex((p) => p.naam === pin))
+  return { kolom: hoek.kolom - 0.6, y: hoek.y + def.pinY + i }
+}
+
 /** Positie in "gaatjes": kolom (x) en y. */
 export function positie(punt: Aansluitpunt, bordKolom = HEADER_START_KOLOM): { kolom: number; y: number } | null {
   const o = ontleed(punt)
@@ -45,5 +59,6 @@ export function positie(punt: Aansluitpunt, bordKolom = HEADER_START_KOLOM): { k
     case 'gat': return { kolom: o.kolom, y: RIJ_Y[o.rij] }
     case 'rail': return { kolom: o.kolom, y: RAIL_Y[o.rail] }
     case 'bord': return headerPositie(o.pin, bordKolom)
+    case 'module': return modulePinPositie(o.model, o.pin, bordKolom)
   }
 }

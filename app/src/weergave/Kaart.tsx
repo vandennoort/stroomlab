@@ -138,6 +138,7 @@ export function Kaart({ kaart, lessen, verdieping, begrepen, onVerdieping, onBeg
 
       <section className="kaart-sectie">
         <h2 className="sectie-kop">{t.kaart.gebruiktIn}</h2>
+        {kaart.inHandleiding.length === 0 && <p className="sectie-intro">{t.kaart.nergensGebruikt}</p>}
         <ul className="gebruikt-in">
           {kaart.inHandleiding.map((nr) => {
             const les = lessen.find((l) => l.nummer === nr)

@@ -59,6 +59,8 @@ export interface Regelaar {
   standen?: [string, string]
   /** Toetsen: de namen, waarde = index (−1: nog niets ingedrukt). */
   toetsen?: string[]
+  /** Toetsen in een vast rooster: indexen in `toetsen`, rij voor rij. Weglaten: gewoon op volgorde. */
+  rooster?: { kolommen: number; volgorde: number[] }
 }
 
 const schakelaar = (sleutel: string, label: string, standaard: number, standen: [string, string]): Regelaar =>
@@ -69,13 +71,20 @@ const schuif = (sleutel: string, label: string, min: number, max: number, standa
 /** De toetsen van de afstandsbediening uit de kit, in de volgorde van de code. */
 export const IR_TOETSEN = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '+', '-', 'EQ', 'U/SD', 'CYCLE', 'PLAY/PAUSE', 'FORWARD', 'BACKWARD', 'POWER', 'MUTE', 'MODE']
 
+/** Zoals de toetsen op de echte afstandsbediening zitten: 3 per rij, van POWER tot en met 9. */
+const IR_ROOSTER = {
+  kolommen: 3,
+  volgorde: ['POWER', 'MODE', 'MUTE', 'PLAY/PAUSE', 'BACKWARD', 'FORWARD', 'EQ', '-', '+', '0', 'CYCLE', 'U/SD', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+    .map((naam) => IR_TOETSEN.indexOf(naam)),
+}
+
 const REGELAARS: Record<SensorModel | ModuleModel, Regelaar[]> = {
   kantel: [schakelaar('rechtop', 'Kantelschakelaar', 1, ['rechtop', 'gekanteld'])],
   ldr: [schuif('licht', 'Licht', 0, 100, 50, '%')],
   thermistor: [schuif('temp', 'Temperatuur', -10, 50, 20, '°C')],
   potmeter: [schuif('stand', 'Draaiknop', 0, 100, 50, '%')],
   dht11: [schuif('temp', 'Temperatuur', 0, 50, 21, '°C'), schuif('vocht', 'Luchtvochtigheid', 20, 90, 55, '%')],
-  ir: [{ sleutel: 'toets', label: 'Afstandsbediening', soort: 'toetsen', min: -1, max: IR_TOETSEN.length - 1, stap: 1, standaard: -1, toetsen: IR_TOETSEN }],
+  ir: [{ sleutel: 'toets', label: 'Afstandsbediening', soort: 'toetsen', min: -1, max: IR_TOETSEN.length - 1, stap: 1, standaard: -1, toetsen: IR_TOETSEN, rooster: IR_ROOSTER }],
   obstakel: [schakelaar('obstakel', 'Voor de sensor', 0, ['iets', 'niets'])],
   lijn: [schakelaar('zwart', 'Onder de sensor', 0, ['zwart', 'wit'])],
   pir: [schakelaar('beweging', 'Voor de sensor', 0, ['beweging', 'stil'])],

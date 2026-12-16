@@ -30,7 +30,8 @@ export function PlaatjeVlak({ groot, children }: { groot?: boolean; children: Re
   return <span className={`ld-plaatje${groot ? ' ld-plaatje--groot' : ''}`} aria-hidden><svg viewBox="0 0 64 48">{children}</svg></span>
 }
 
-function Tekening({ p }: { p: Plaatje }) {
+/** De tekening zelf, 64 bij 48, zonder vlakje. */
+export function Tekening({ p }: { p: Plaatje }) {
   switch (p.soort) {
     case 'kit': return <>{KIT_TEKENINGEN[p.sleutel]}</>
     case 'esp32': return (

@@ -3,7 +3,7 @@ import type { OnderdeelKaart } from '../../../model/kaart'
 export const weerstandKaart: OnderdeelKaart = {
   sleutel: 'weerstand',
   type: 'weerstand',
-  inHandleiding: ['2.1', '2.2', '2.3', '2.4', '2.5', '3.1', '3.2', '5.1', '5.2', '5.5', '5.6', '5.7', '5.8', '5.10', '6.1', '6.3', '6.4', '6.8'],
+  inHandleiding: ['2.1', '2.2', '2.3', '2.4', '2.5', '3.1', '3.2', '5.1', '5.2', '5.5', '5.6', '5.7', '5.8', '5.10', '6.1', '6.3', '6.4', '6.6', '6.8'],
   naam: 'Weerstand',
   beeldspraak: 'De smalle plek in een tuinslang: hoe smaller, hoe minder er doorheen stroomt',
   soort: 'remmer',

@@ -14,7 +14,7 @@
 }
 .sensorpaneel-keuze button.aan, .sensorpaneel-toetsen button.aan { background: var(--b-accent-zacht); color: var(--b-accent); border-color: transparent; }
 .sensorpaneel-toetsen { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 4px; }
-.sensorpaneel-toetsen button { font: 500 var(--t-mini) 'JetBrains Mono', ui-monospace, monospace; }
+.sensorpaneel-toetsen button { padding: 0 4px; font: 500 var(--t-mini) 'JetBrains Mono', ui-monospace, monospace; }
 .sensorpaneel-shell { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--b-rand); }
 .sensorpaneel-kop { color: var(--b-tekst-2); }
 .sensorpaneel-shell pre { margin: 0; padding: 6px 8px; border-radius: 6px; background: rgb(0 0 0 / 0.35); font: 500 var(--t-klein) / 1.4 'JetBrains Mono', ui-monospace, monospace; white-space: pre-wrap; color: #cfe8c2; }

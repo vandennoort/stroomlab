@@ -1,3 +1,5 @@
+import { speeltuinen } from './speeltuin'
+
 /**
  * Nederlandse teksten van de interface. Een nieuwe taal krijgt een eigen ui.ts met dezelfde vorm:
  * `export const en: Teksten = { … }`. De compiler meldt elke tekst die ontbreekt.
@@ -11,6 +13,8 @@ import type { DraadKleur, LedKleur } from '../../model/types'
 export const nl = {
   /** Getal met decimale komma. */
   getal: (n: number, decimalen = 1) => n.toFixed(decimalen).replace('.', ','),
+  /** Heel getal met een punt per duizendtal. */
+  duizend: (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '.'),
   kleur: {
     zwart: 'zwart', bruin: 'bruin', rood: 'rood', oranje: 'oranje', geel: 'geel', groen: 'groen',
     blauw: 'blauw', paars: 'paars', grijs: 'grijs', wit: 'wit', goud: 'goud', zilver: 'zilver', cyaan: 'cyaan',
@@ -39,7 +43,7 @@ export const nl = {
     start: 'Start',
     status: { gebouwd: 'Gebouwd', bezig: 'Bezig', open: 'Klaar om te bouwen' },
     komtNog: 'Komt nog',
-    voet: (n: number, totaal: number) => `${n} van de ${totaal} lessen staan er al in. De rest volgt.`,
+    voet: (n: number, totaal: number) => n < totaal ? `${n} van de ${totaal} lessen staan er al in. De rest volgt.` : `Alle ${totaal} lessen uit de handleiding staan erin.`,
     werkmenu: 'Werkmenu: controleweergave',
   },
 
@@ -68,6 +72,7 @@ export const nl = {
     verdiepingUitleg: 'Formules, de echte termen en de tabellen uit de handleiding.',
     testJezelf: 'Test jezelf',
     gebruiktIn: 'Gebruikt in',
+    nergensGebruikt: 'Dit onderdeel zit wel in de kit, maar de 34 lessen gebruiken het niet. Een mooie kandidaat voor een eigen project.',
     uitgewerkt: 'Uitgewerkt in Stroomlab',
     nietUitgewerkt: 'Nog niet uitgewerkt',
     lesUitHandleiding: 'Les uit de handleiding',
@@ -121,7 +126,9 @@ export const nl = {
       led: 'LED met herkenpunten',
       weerstand: 'Weerstand met herkenpunten',
       chip: '74HC595-chip met herkenpunten',
+      kit: (naam: string) => `${naam} met herkenpunten`,
     },
+    ...speeltuinen,
   },
   delen: {
     missie: { naam: 'Missie', vraag: 'Wat ga je maken?' },

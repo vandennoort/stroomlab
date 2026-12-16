@@ -7,8 +7,9 @@
  */
 import { AnimatePresence, motion } from 'motion/react'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { MODULES } from '../hardware/modules'
 import { CHIP_NAAM } from '../hardware/chips'
-import { aansluitingenVan, formatOhm } from '../hardware/onderdelen'
+import { formatOhm, gebruiktBreadboard } from '../hardware/onderdelen'
 import { KAARTEN } from '../kaarten'
 import { pythonGetal } from '../model/speelknoppen'
 import type { CodeAnnotatie, Les, Onderdeel } from '../model/types'
@@ -89,14 +90,17 @@ function plaatjeVan(o: Onderdeel): Plaatje {
     case 'chip': return { soort: 'chip', opdruk: CHIP_NAAM[o.model] }
     case 'rgb-led': return { soort: 'kit', sleutel: 'rgb-led' }
     case 'cijfer': return { soort: 'kit', sleutel: '7-segment' }
-    case 'module': return { soort: 'kit', sleutel: o.model === 'lcd1602' ? 'lcd' : 'ws2812' }
+    case 'module': return { soort: 'kit', sleutel: MODULES[o.model].kit }
+    case 'transistor': return { soort: 'kit', sleutel: 'transistor' }
+    case 'zoemer': return { soort: 'kit', sleutel: 'buzzer' }
+    case 'sensor': return { soort: 'kit', sleutel: o.model }
   }
 }
 
 /** De boodschappenlijst van een les: alles wat je uit de doos pakt, met aantallen. */
 export function kitVoor(les: Les): KitRegel[] {
   // Hangt alles met draden direct aan de ESP32 (een LCD, een ledstrip), dan blijft het breadboard in de doos.
-  const metBreadboard = les.onderdelen.flatMap(aansluitingenVan).some((a) => !a.punt.startsWith('esp32:') && !a.punt.startsWith('mod:'))
+  const metBreadboard = gebruiktBreadboard(les)
   const regels: KitRegel[] = [
     { sleutel: 'esp32', naam: t.onderdelen.esp32, plaatje: { soort: 'esp32' }, aantal: 1 },
     ...(metBreadboard ? [{ sleutel: 'breadboard', naam: t.onderdelen.breadboard, plaatje: { soort: 'breadboard' } as Plaatje, aantal: 1 }] : []),
@@ -111,7 +115,10 @@ export function kitVoor(les: Les): KitRegel[] {
       : o.type === 'knop' ? ['knop', t.onderdelen.knop, undefined]
       : o.type === 'rgb-led' ? ['rgb-led', t.onderdelen.rgbLed, 'rgb-led']
       : o.type === 'cijfer' ? ['7-segment', t.onderdelen.cijfer, '7-segment']
-      : o.type === 'module' ? [`module-${o.model}`, t.onderdelen.module[o.model], o.model === 'lcd1602' ? 'lcd' : 'ws2812']
+      : o.type === 'module' ? [`module-${o.model}`, t.onderdelen.module[o.model], MODULES[o.model].kit]
+      : o.type === 'transistor' ? ['transistor', t.onderdelen.transistor, 'transistor']
+      : o.type === 'zoemer' ? [`zoemer-${o.soort}`, t.onderdelen.zoemer[o.soort], 'buzzer']
+      : o.type === 'sensor' ? [`sensor-${o.model}`, t.onderdelen.sensor[o.model], o.model]
       : [`chip-${o.model}`, t.onderdelen.chip(CHIP_NAAM[o.model]), o.model]
     const g = groep.get(sleutel) ?? { regel: { sleutel, naam, plaatje: plaatjeVan(o), aantal: 0, kaart: kaart && KAARTEN[kaart] ? kaart : undefined }, delen: [] }
     g.regel.aantal++

@@ -48,6 +48,8 @@ export interface Baan {
   onderdelen: SchemaOnderdeel[]
   /** x waar het GND-symbool begint. */
   gndX: number
+  /** Eindigt de baan niet bij GND maar bij een lage chipuitgang (L293D): welke, bv. `2Y`. */
+  eind: string | null
   bronSpanning: number
   /** Stroom in mA als de bron aan staat (eenvoudig model, zie elektriciteit.ts); bij PWM het gemiddelde. */
   mA: number
@@ -84,7 +86,7 @@ export const CHIP_X = 118
 export const CHIP_BREEDTE = 92
 export const DRAAD_LENGTE = 64
 export const GND_BREEDTE = 60
-const BREEDTE: Record<Onderdeel['type'], number> = { weerstand: 84, led: 60, knop: 72, draad: 0, chip: 0, 'rgb-led': 60, cijfer: 60, module: 96 }
+const BREEDTE: Record<Onderdeel['type'], number> = { weerstand: 84, led: 60, knop: 72, draad: 0, chip: 0, 'rgb-led': 60, cijfer: 60, module: 96, transistor: 72, zoemer: 72, sensor: 84 }
 
 /** Maak het schema. Gebruik de analyse met alles aan (`volleToestand`), zodat er niets verspringt. */
 export function maakSchema(analyse: Analyse): Schema {
@@ -111,7 +113,8 @@ export function maakSchema(analyse: Analyse): Schema {
     pad.stappen.forEach((stap, i) => {
       if (stap.soort === 'net') {
         const volgende = pad.stappen[i + 1]
-        let naar: Eindpunt = { soort: 'pin', pin: 'GND' }
+        // Het laatste stuk draad eindigt bij GND, of bij de lage uitgang van een motordriver.
+        let naar: Eindpunt = pad.eind ? { soort: 'aansluiting', sleutel: `${pad.eind.chip.id}.${pad.eind.uitgang}` } : { soort: 'pin', pin: 'GND' }
         if (volgende?.soort === 'onderdeel') {
           const b = volgende.brug
           const inkomend = aansluitingenVan(volgende.onderdeel).find((a) => (a.sleutel === b.van || a.sleutel === b.naar) && analyse.netVan.get(a.sleutel) === stap.net)!
@@ -137,12 +140,12 @@ export function maakSchema(analyse: Analyse): Schema {
 
     const { mA, piek, spanning } = rekenPad(pad)
     const label = bron.soort === 'pin' ? bron.pin : bron.uitgang
-    return { sleutel: pad.sleutel, bron, label, x0, draden, onderdelen, gndX: x, bronSpanning: bronSpanning(bron), mA, piek, duty: pad.duty, spanning }
+    return { sleutel: pad.sleutel, bron, label, x0, draden, onderdelen, gndX: x, eind: pad.eind?.uitgang ?? null, bronSpanning: bronSpanning(bron), mA, piek, duty: pad.duty, spanning }
   })
   return { banen, chips, breedte: Math.max(0, ...banen.map((b) => b.gndX + GND_BREEDTE)) }
 }
 
-/** De ingangen en stuurpinnen van een chip, met waar ze aan vastzitten. */
+/** De ingangen en stuurpinnen van een chip, met waar ze aan vastzitten. Bij een L293D alleen de gebruikte. */
 function chipIngangen(analyse: Analyse, chip: Chip): SchemaChipIngang[] {
   return CHIP_PINNEN[chip.model]
     .filter((p) => p.soort === 'ingang' || (p.soort === 'stuur' && p.naam !== "Q7'"))
@@ -151,6 +154,7 @@ function chipIngangen(analyse: Analyse, chip: Chip): SchemaChipIngang[] {
       const pinnen = analyse.netVan.get(`${chip.id}.${p.naam}`)?.bordPinnen ?? []
       return { naam: p.naam, nr: p.nr, pin: pinnen[0] ?? null }
     })
+    .filter((p) => chip.model !== 'l293d' || p.pin)
 }
 
 /** Het net waar een eindpunt in de (eventueel gedeeltelijke) analyse in zit. */

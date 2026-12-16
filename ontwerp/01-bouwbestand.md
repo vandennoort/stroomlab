@@ -252,3 +252,101 @@ Getest met de bouwbestanden van **2.2 t/m 2.7**. Wat erbij kwam:
 - `model/bouwbestanden.test.ts` controleert elke les: geen fouten of onbedoelde waarschuwingen, elk
   onderdeel in precies één bouwstap, annotaties alleen op regels met code, speelknoppen op een regel
   waar hun waarde staat, en koppelingen alleen naar pinnen die gebruikt worden.
+- `model/schakelschemas.test.ts` legt per les de netlijst vast zoals die uit het schakelschema
+  (`_images/circuit_<les>.png`) is afgelezen, plus de weerstandswaarden. De netten die de analyse uit de
+  breadboardplaatsing berekent, moeten daar precies mee overeenkomen. Zo controleren twee onafhankelijke
+  bronnen elkaar: een verkeerd gaatje in de breadboardtekening valt op tegen het schema. Een nieuwe les
+  is pas af als haar schakelschema in deze test staat.
+
+## Uitbreiding (15 december): hoofdstuk 3, geluid
+
+Getest met **3.1 Piep!** en **3.2 Eigen melodie**.
+
+- **Transistor** (`type: 'transistor'`, S8050 NPN): pootjes `e b c`. Twee bruggen: basis → emitter
+  (`t1.be`, 0,7 V drempel) is er altijd; collector → emitter (`t1.ce`, 0,2 V) alleen als de transistor
+  open staat. De analyse zoekt eerst met alle transistors dicht, zet daarna de transistors open waar
+  basisstroom loopt, en zoekt opnieuw. Zo zie je in het schema twee kringen: de kleine stuurstroom
+  (IO14 → 1 kΩ → basis) en de grote (3V3 → zoemer → collector).
+- Een brug kan een eigen `drempel` hebben (transistor), naast de drempel van een LED-kleur.
+- **Zoemer** (`type: 'zoemer'`, `soort: 'actief' | 'passief'`): pootjes `plus min`, ± 100 Ω belasting.
+  In de tekening en in 3D gaan er golven vanaf zolang er stroom loopt.
+- **Geluid**: bij "Code" klinkt de zoemer echt (Web Audio), als het geluid aan staat. Een actieve zoemer
+  op zijn eigen toon (± 2,3 kHz); een passieve alleen op de toon uit het gedrag (`Beeld.toon`, in Hz).
+  Bij "Aan" blijft het stil, anders piept het continu.
+- Zonder breadboard (alleen modules) verbergen de tafel en de tekening het breadboard.
+
+## Uitbreiding (15 december): hoofdstuk 4, beweging
+
+Getest met **4.1 Kleine ventilator**, **4.2 Pompen** en **4.3 Zwaaiende servo**.
+
+- **L293D** (`type: 'chip'`, `model: 'l293d'`): pinnen `EN12 1A 1Y GND4 GND5 2Y 2A VCC2 EN34 3A 3Y GND12
+  GND13 4Y 4A VCC1`. De vier GND-pinnen zitten binnenin aan elkaar. Per kanaal (xA → xY, met de EN van
+  het paar aan 5 V): ingang hoog → uitgang is een bron op de spanning van VCC2 (5 V); ingang laag →
+  uitgang is een "put": daar eindigt een stroompad, net als bij GND (`Stroompad.eind`). In het schema
+  eindigt zo'n baan bij een pijltje met de uitgang (`2Y`) in plaats van het GND-teken.
+- Controles voor de L293D: VCC1, VCC2 en GND moeten aangesloten zijn (fout); de EN van een kanaal
+  waar iets aan hangt moet aan 5 V (fout); de ingang van zo'n kanaal hoort aan een ESP32-pin
+  (waarschuwing).
+- **Alle richtingen**: de analyse "met alles aan" (`volleToestand`, voor het schema en de controles)
+  laat elke uitgang van een motordriver tegelijk bron én put zijn. Het schema toont dan beide banen
+  door de motor (1Y → motor → 2Y en 2Y → motor → 1Y); bij "Code" loopt steeds één ervan.
+  "Aan" (`aanPinnen`) zet de tweede ingang van elk paar (2A, 4A) uit, zodat de motor één kant op draait.
+- **Motor, pomp, servo** zijn modules naast het bord, net als het LCD. Nieuw is pinsoort `klem`: een
+  lipje van een motor, zonder plus of min. Een motor is een brug die beide kanten op mag (`draait`);
+  stroom van `naar` naar `van` is linksom (`draairichting`). De propeller en de waterstraal volgen de
+  richting en de duty. De servo krijgt zijn stand uit het gedrag (`ModuleBeeld.hoek`, 0–180°).
+- Een module zit standaard rechts naast het bord, ook als hij met draden aan het breadboard hangt.
+  Het overzicht in 3D wordt dan breder, zodat de motor in beeld blijft.
+
+## Uitbreiding (15 december): hoofdstuk 5, sensoren
+
+Getest met **5.2 t/m 5.14**: kantelschakelaar, obstakel-, lijn- en bewegingssensor, transistor als
+schakelaar, LDR, potmeter, bodemvocht, thermistor, joystick, ultrasoon, DHT11 en IR-ontvanger.
+
+- **Losse sensoren** (`type: 'sensor'`, `model: 'kantel' | 'ldr' | 'thermistor' | 'potmeter' | 'dht11' | 'ir'`)
+  steken in het breadboard, met `pootjes` zoals een module zijn `pinnen` heeft. De pinsoorten staan
+  in `hardware/sensoren.ts`. **Sensormodules** (obstakel, lijn, pir, grond, joystick, ultrasoon) zijn
+  gewone modules naast het bord, met twee nieuwe pinsoorten: `uit` (digitaal signaal naar de ESP32)
+  en `analoog` (een spanning tussen 0 en 3,3 V).
+- **Regelaars.** Elke sensor heeft schuifjes, schakelaars of toetsen (`REGELAARS`), met een
+  standaardwaarde. De stand staat in `Toestand.sensoren` (sleutel `id.sleutel`). Je ziet ze in het
+  **sensorpaneel** op de bouwtafel en in de controleweergave.
+- **Wat een sensor elektrisch doet.** Kantel: een schakelaar die dicht is als hij rechtop staat.
+  LDR en thermistor: een weerstand die met licht of temperatuur verandert. Potmeter: twee weerstanden
+  in serie, met de loper ertussen. Een module geeft op zijn `uit`- of `analoog`-pin een spanning,
+  maar alleen als hij voeding heeft.
+- **Lezen.** De gedragsvormen `lees` (alleen inlezen), `analoog` (een analoge ingang stuurt de
+  helderheid van een uitgang) en `volg` met `omgekeerd` lezen de spanning op een pin uit de
+  berekende netten. `Les.uitvoer` bootst na wat de code print (in de Thonny-shell), uit een `Meting`
+  met `digitaal`, `analoog` (0–4095), `spanning` en de stand van de regelaars.
+- **Meer takken per bron.** Een bron (3V3, 5V) kan nu meer stroompaden voeden: één per tak die
+  uit het bron-net vertrekt en ergens uitkomt. Nodig voor 5.6, waar 3,3 V zowel de knop als de LED
+  aan de collector voedt.
+- Controles: een ontbrekend pootje is een fout. Een losse `klem`-pin (behalve NC van de DHT11) is
+  een waarschuwing. Een `uit`- of `analoog`-signaal hoort aan een ESP32-pin; een pin die alleen
+  kan inlezen (IO34–39) mag ook. Een ingang die met een `uit`-signaal of via een weerstand aan
+  GND/3V3 hangt, telt niet als zwevend.
+
+## Uitbreiding (16 december): hoofdstuk 6, spelletjes en projecten
+
+Getest met **6.1 t/m 6.8**: fruitpiano, stromend licht, licht-theremin, parkeerhulp, kleurverloop,
+digitale dobbelsteen, raad het getal en plantenwachter.
+
+- **Gedragsvorm `programma`.** Voor code met een toestand (een spel, een ijkmoment, een teller):
+  `{ soort: 'programma', tikMs, start, stap(meting, geheugen, ms) }`. Elke tik meet de schakeling
+  opnieuw en geeft terug wat er hoog staat, PWM, toon, chipwaarden, wat de modules laten zien en wat
+  de code print. Het `geheugen` (getallen) blijft tussen de tikken bewaard, per les. Terug naar een
+  eerdere tik begint opnieuw. Bij "Stroom aan" laten de modules de eerste tik zien.
+- **Interne pull-up/-down.** `Signaal.intern: 'op' | 'neer'`: de ESP32 houdt de ingang zelf vast,
+  zodat een knop zonder weerstand op het breadboard niet "zweeft" (6.6 en 6.8).
+- **Meer modules in één les.** Met meer dan één module liggen ze onder elkaar naast het bord, in de
+  volgorde van de les (`indelingVan` in weergave/geometrie.ts). Met één module verandert er niets.
+  Een test controleert dat modules nooit over elkaar liggen.
+- **Fruit** (`model: 'fruit'`): acht stukken fruit als één module, elk aan een aanraakpin. De pinnen
+  heten naar hun noot (C4–C5). Geen voeding, dus geen stroompad; `Meting.verbonden(pin, sleutel)`
+  zegt of de draad naar dat stuk fruit vastzit.
+- **Bedrading.** 6.1 gebruikt het uitbreidingsbord, waar de tekening een losse ESP32 in het
+  breadboard laat zien; elektrisch is het gelijk. In 6.6 volgt de knop de tekening, de tekst en de
+  code (naar GND), niet het schakelschema (naar 3,3 V). Ingesprongen code die in de handleiding kapot
+  is (6.2, 6.8) is hersteld.
+

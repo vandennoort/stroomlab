@@ -46,6 +46,9 @@ export interface LesStaat {
   tik: number
   ingedrukt: Set<string>
   druk(id: string, aan: boolean): void
+  /** De stand van de sensoren (`id.sleutel` → waarde), zie hardware/sensoren.ts. */
+  sensoren: Map<string, number>
+  zetSensor(sleutel: string, waarde: number): void
 
   /** Bouwtafel: bij welke stap ben je, en in welke fase. `stap === aantal stappen` is klaar. */
   stap: number
@@ -78,6 +81,7 @@ export function useLesStaat(basis: Les, inCode: boolean): LesStaat {
   const [modus, setModus] = useState<StroomModus>('code')
   const [tik, setTik] = useState(0)
   const [ingedrukt, setIngedrukt] = useState<Set<string>>(() => new Set())
+  const [sensoren, setSensoren] = useState<Map<string, number>>(() => new Map())
   const [bouw, setBouw] = useState<{ stap: number; fase: BouwFase }>({ stap: 0, fase: 'tonen' })
   const [waarden, setWaarden] = useState<number[]>(() => (basis.code.speelknoppen ?? []).map((k) => k.waarde))
   const [uitgelicht, zetUitgelicht] = useState<Uitlichting | null>(null)
@@ -116,6 +120,7 @@ export function useLesStaat(basis: Les, inCode: boolean): LesStaat {
       return nieuw
     })
   }, [])
+  const zetSensor = useCallback((sleutel: string, waarde: number) => setSensoren((oud) => new Map(oud).set(sleutel, waarde)), [])
   const zetBouw = useCallback((stap: number, fase: BouwFase) => setBouw({ stap, fase }), [])
   const zetWaarde = useCallback((i: number, v: number) => setWaarden((oud) => oud.map((w, j) => (j === i ? v : w))), [])
   const herstelWaarden = useCallback(() => setWaarden((basis.code.speelknoppen ?? []).map((k) => k.waarde)), [basis])
@@ -134,7 +139,7 @@ export function useLesStaat(basis: Les, inCode: boolean): LesStaat {
   const actieveCode = versie === 'eigen' && eigen !== null ? eigen : les.code.bron
 
   return {
-    les, basis, schrijft, modus, zetModus, tik, ingedrukt, druk,
+    les, basis, schrijft, modus, zetModus, tik, ingedrukt, druk, sensoren, zetSensor,
     stap: bouw.stap, fase: bouw.fase, zetBouw,
     waarden, zetWaarde, herstelWaarden, uitgelicht, zetUitgelicht,
     versie, zetVersie, eigen, zetEigen, maakEigen, naarBoek, actieveCode,

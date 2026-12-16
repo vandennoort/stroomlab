@@ -20,8 +20,31 @@ const P595: ChipPinDef[] = [
   { nr: 16, naam: 'VCC', soort: 'voeding' },
 ]
 
-export const CHIP_PINNEN: Record<ChipModel, ChipPinDef[]> = { '74hc595': P595 }
-export const CHIP_NAAM: Record<ChipModel, string> = { '74hc595': '74HC595' }
+/**
+ * L293D: vier halve H-bruggen. Ingang xA hoog → uitgang xY op de motorspanning (VCC2); laag → xY aan
+ * GND. Alleen als de bijbehorende EN hoog is. VCC1 voedt de logica. De vier GND-pinnen zitten binnenin
+ * aan elkaar (ze koelen ook de chip).
+ */
+const PL293D: ChipPinDef[] = [
+  { nr: 1, naam: 'EN12', soort: 'stuur' }, { nr: 2, naam: '1A', soort: 'ingang' }, { nr: 3, naam: '1Y', soort: 'uitgang' },
+  { nr: 4, naam: 'GND4', soort: 'gnd' }, { nr: 5, naam: 'GND5', soort: 'gnd' }, { nr: 6, naam: '2Y', soort: 'uitgang' },
+  { nr: 7, naam: '2A', soort: 'ingang' }, { nr: 8, naam: 'VCC2', soort: 'voeding' }, { nr: 9, naam: 'EN34', soort: 'stuur' },
+  { nr: 10, naam: '3A', soort: 'ingang' }, { nr: 11, naam: '3Y', soort: 'uitgang' }, { nr: 12, naam: 'GND12', soort: 'gnd' },
+  { nr: 13, naam: 'GND13', soort: 'gnd' }, { nr: 14, naam: '4Y', soort: 'uitgang' }, { nr: 15, naam: '4A', soort: 'ingang' },
+  { nr: 16, naam: 'VCC1', soort: 'voeding' },
+]
+
+export const CHIP_PINNEN: Record<ChipModel, ChipPinDef[]> = { '74hc595': P595, l293d: PL293D }
+export const CHIP_NAAM: Record<ChipModel, string> = { '74hc595': '74HC595', l293d: 'L293D' }
+
+/** De vier kanalen van de L293D: ingang, uitgang en de EN die ze aanzet. */
+export const KANALEN_L293D = [
+  { a: '1A', y: '1Y', en: 'EN12' }, { a: '2A', y: '2Y', en: 'EN12' },
+  { a: '3A', y: '3Y', en: 'EN34' }, { a: '4A', y: '4Y', en: 'EN34' },
+] as const
+
+/** De vier GND-pinnen van de L293D: binnenin met elkaar verbonden. */
+export const GND_L293D = ['GND4', 'GND5', 'GND12', 'GND13']
 
 /** De acht uitgangen in volgorde Q0…Q7 (bit 0 … bit 7). */
 export const UITGANGEN_595 = ['Q0', 'Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7']

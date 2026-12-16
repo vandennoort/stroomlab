@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CHIP_NAAM } from '../hardware/chips'
 import { ONDERDEEL_NAAM, formatOhm, kitSleutel } from '../hardware/onderdelen'
 import { analyseer } from '../model/netten'
-import { tikDuur, toestandVoor, type StroomModus } from '../model/simulatie'
+import { tikDuur, toestandVoor, uitvoerVan, type StroomModus } from '../model/simulatie'
+import { Sensorpaneel } from '../les/Sensorpaneel'
+import { heeftSensoren } from '../hardware/sensoren'
 import type { Les, Onderdeel } from '../model/types'
 import { KAARTEN } from '../kaarten'
 import { maakSchema } from '../model/schema'
@@ -34,11 +36,16 @@ export function omschrijf(o: Onderdeel) {
     case 'rgb-led': return 'RGB-LED, gemeenschappelijke kathode'
     case 'cijfer': return '7-segmentdisplay, gemeenschappelijke kathode'
     case 'module': return `Module, ${o.model}`
+    case 'transistor': return 'Transistor, S8050 (NPN)'
+    case 'zoemer': return `Zoemer, ${o.soort}`
+    case 'sensor': return `Sensor, ${o.model}`
   }
 }
 
 /** Uitleg voor onderdelen die (nog) geen onderdelenkaart hebben. */
-const BEELDSPRAAK_ZONDER_KAART: Partial<Record<Onderdeel['type'], string>> = { knop: t.schema.beeldspraakKnop }
+const BEELDSPRAAK_ZONDER_KAART: Partial<Record<Onderdeel['type'], string>> = {
+  knop: t.schema.beeldspraakKnop, transistor: t.schema.beeldspraakTransistor, zoemer: t.schema.beeldspraakZoemer, sensor: t.schema.beeldspraakSensor,
+}
 const GEEN: Markering = { netten: new Set(), onderdeel: null }
 
 export function Controleweergave({ les }: { les: Les }) {
@@ -57,6 +64,7 @@ export function Controleweergave({ les }: { les: Les }) {
     })
   }, [])
   const [markering, setMarkering] = useState<Markering>(GEEN)
+  const [sensoren, setSensoren] = useState<Map<string, number>>(() => new Map())
 
   const volledig = useMemo(() => analyseer(les), [les])
   const deel = useMemo(() => lesTotStap(les, stap), [les, stap])
@@ -76,7 +84,7 @@ export function Controleweergave({ les }: { les: Les }) {
   }, [les, modus, tik])
 
   // Wat er nu echt stroomt, in deze bouwstap, met deze knoppen, in deze modus.
-  const toestand = useMemo(() => toestandVoor(deel, modus, tik, ingedrukt), [deel, modus, tik, ingedrukt])
+  const toestand = useMemo(() => toestandVoor(deel, modus, tik, ingedrukt, sensoren), [deel, modus, tik, ingedrukt, sensoren])
   const actueel = useMemo(() => analyseer(deel, toestand), [deel, toestand])
   const stroom = actueel.stroompaden.length > 0
   const heeftKnop = les.onderdelen.some((o) => o.type === 'knop')
@@ -107,6 +115,10 @@ export function Controleweergave({ les }: { les: Les }) {
             {kringGesloten ? 'Kring gesloten' : 'Kring nog open'}
           </div>
         </div>
+        {heeftSensoren(deel) && (
+          <Sensorpaneel className="controle-sensoren donker" les={deel} sensoren={sensoren} zetSensor={(k, v) => setSensoren((oud) => new Map(oud).set(k, v))}
+            uitvoer={uitvoerVan(deel, actueel, modus)} stroomAan={modus !== 'uit'} />
+        )}
       </section>
 
       <section className="kaart kaart--bron">

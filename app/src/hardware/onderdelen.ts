@@ -3,9 +3,10 @@
  * Elektrisch gedrag is bewust simpel (aan/uit): we bepalen alleen óf er stroom loopt, niet hoeveel.
  */
 import type { Aansluitpunt, LedKleur, Onderdeel } from '../model/types'
-import { CHIP_PINNEN, chipGaatjes } from './chips'
+import { CHIP_PINNEN, GND_L293D, chipGaatjes } from './chips'
 import { CIJFER_PINNEN, SEGMENTEN, cijferGaatjes } from './cijfer'
-import { MODULES } from './modules'
+import { MODULES, isMotor } from './modules'
+import { SENSOREN, ldrOhm, potmeterOhm, sensorWaarde, thermistorOhm } from './sensoren'
 import { t } from '../taal'
 
 export interface Aansluiting {
@@ -41,6 +42,13 @@ export function aansluitingenVan(o: Onderdeel): Aansluiting[] {
     }
     case 'module':
       return MODULES[o.model].pinnen.map((p) => maak(p.naam, `mod:${o.model}:${p.naam}`))
+    case 'transistor':
+      return [maak('e', o.pootjes.e), maak('b', o.pootjes.b), maak('c', o.pootjes.c)]
+    case 'zoemer':
+      return [maak('plus', o.pootjes.plus), maak('min', o.pootjes.min)]
+    case 'sensor':
+      // Een pootje dat in het bouwbestand ontbreekt, wijst naar het eerste; de analyse meldt het.
+      return SENSOREN[o.model].pinnen.map((p) => maak(p.naam, o.pootjes[p.naam] ?? Object.values(o.pootjes)[0]))
   }
 }
 
@@ -50,6 +58,7 @@ export function interneVerbindingen(o: Onderdeel): [string, string][] {
     case 'draad': return [[`${o.id}.van`, `${o.id}.naar`]]
     case 'knop': return [[`${o.id}.a1`, `${o.id}.a2`], [`${o.id}.b1`, `${o.id}.b2`]]
     case 'cijfer': return [[`${o.id}.com1`, `${o.id}.com2`]]
+    case 'chip': return o.model === 'l293d' ? GND_L293D.slice(1).map((g) => [`${o.id}.${GND_L293D[0]}`, `${o.id}.${g}`]) : []
     default: return []
   }
 }
@@ -71,12 +80,22 @@ export interface Brug {
   licht?: LedKleur
   /** Weerstand in ohm (weerstand, of een module als belasting). */
   ohm?: number
+  /** Spanning die over de brug wegvalt als er stroom loopt (een LED: zie DREMPEL per kleur). */
+  drempel?: number
+  /** Maakt geluid als er stroom loopt (een zoemer). */
+  geluid?: true
+  /** Draait als er stroom loopt (een motor): van `van` naar `naar` is rechtsom, andersom linksom. */
+  draait?: true
 }
 
-/** Een module als belasting: ongeveer de stroom die hij in het echt trekt. */
-const MODULE_OHM: Record<string, number> = { lcd1602: 250, ws2812: 100 }
+/** Een zoemer als belasting: ± 30 mA bij 3,3 V, zoals een kleine magnetische zoemer. */
+const ZOEMER_OHM = 100
 
-export function bruggenVan(o: Onderdeel, ingedrukt = true): Brug[] {
+/**
+ * `ingedrukt`: staat een knop ingedrukt (of een transistor open)? `sensoren`: de stand van de
+ * sensoren (licht, temperatuur, kantelen), zie hardware/sensoren.ts.
+ */
+export function bruggenVan(o: Onderdeel, ingedrukt = true, sensoren: Map<string, number> = new Map()): Brug[] {
   switch (o.type) {
     case 'led':
       return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.anode`, naar: `${o.id}.kathode`, richting: 'een', licht: o.kleur }]
@@ -94,9 +113,42 @@ export function bruggenVan(o: Onderdeel, ingedrukt = true): Brug[] {
       }))
     case 'module': {
       const pinnen = MODULES[o.model].pinnen
-      const plus = pinnen.find((p) => p.soort === 'voeding')!
-      const min = pinnen.find((p) => p.soort === 'gnd')!
-      return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.${plus.naam}`, naar: `${o.id}.${min.naam}`, richting: 'een', ohm: MODULE_OHM[o.model] }]
+      const ohm = MODULES[o.model].ohm
+      // Een motor heeft geen plus of min: de stroom mag beide kanten op, en dan draait hij ook andersom.
+      if (isMotor(o.model)) {
+        return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.${pinnen[0].naam}`, naar: `${o.id}.${pinnen[1].naam}`, richting: 'beide', ohm, draait: true }]
+      }
+      const plus = pinnen.find((p) => p.soort === 'voeding')
+      const min = pinnen.find((p) => p.soort === 'gnd')
+      // Zonder voeding (het fruit) loopt er geen stroom door de module.
+      if (!plus || !min) return []
+      return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.${plus.naam}`, naar: `${o.id}.${min.naam}`, richting: 'een', ohm }]
+    }
+    case 'transistor':
+      // Basis → emitter is altijd een weg (± 0,7 V). Collector → emitter alleen als de transistor open staat
+      // (`ingedrukt`); netten.ts zet hem open zodra er basisstroom loopt.
+      return [
+        { onderdeel: o, sleutel: `${o.id}.be`, van: `${o.id}.b`, naar: `${o.id}.e`, richting: 'een', drempel: 0.7 },
+        ...(ingedrukt ? [{ onderdeel: o, sleutel: `${o.id}.ce`, van: `${o.id}.c`, naar: `${o.id}.e`, richting: 'een' as const, drempel: 0.2 }] : []),
+      ]
+    case 'zoemer':
+      return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.plus`, naar: `${o.id}.min`, richting: 'een', ohm: ZOEMER_OHM, geluid: true }]
+    case 'sensor': {
+      const brug = (van: string, naar: string, ohm: number, sleutel = o.id): Brug =>
+        ({ onderdeel: o, sleutel, van: `${o.id}.${van}`, naar: `${o.id}.${naar}`, richting: 'beide', ohm })
+      switch (o.model) {
+        // Rechtop rolt het balletje tegen de twee contacten: dicht. Gekanteld: open.
+        case 'kantel': return sensorWaarde(sensoren, o, 'rechtop') ? [brug('a', 'b', 0)] : []
+        case 'ldr': return [brug('a', 'b', ldrOhm(sensorWaarde(sensoren, o, 'licht')))]
+        case 'thermistor': return [brug('a', 'b', thermistorOhm(sensorWaarde(sensoren, o, 'temp')))]
+        case 'potmeter': {
+          const [aw, wb] = potmeterOhm(sensorWaarde(sensoren, o, 'stand'))
+          return [brug('a', 'w', aw, `${o.id}.aw`), brug('w', 'b', wb, `${o.id}.wb`)]
+        }
+        default:
+          // DHT11 en IR-ontvanger: een chipje dat stroom gebruikt van VCC naar GND.
+          return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.VCC`, naar: `${o.id}.GND`, richting: 'een', ohm: SENSOREN[o.model].ohm }]
+      }
     }
     case 'draad':
     case 'chip':
@@ -132,7 +184,14 @@ export function kitSleutel(o: Onderdeel): string {
   switch (o.type) {
     case 'chip': return o.model
     case 'cijfer': return '7-segment'
-    case 'module': return o.model === 'lcd1602' ? 'lcd' : 'ws2812'
+    case 'module': return MODULES[o.model].kit
+    case 'zoemer': return 'buzzer'
+    case 'sensor': return o.model
     default: return o.type
   }
+}
+
+/** Steekt er iets in het breadboard? Een les met alleen modules aan de ESP32 (LCD, ledstrip) heeft het niet nodig. */
+export function gebruiktBreadboard(les: { onderdelen: Onderdeel[] }) {
+  return les.onderdelen.flatMap(aansluitingenVan).some((a) => !a.punt.startsWith('esp32:') && !a.punt.startsWith('mod:'))
 }

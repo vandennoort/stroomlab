@@ -5,7 +5,9 @@ import { stripVan } from '../hardware/breadboard'
 import { aansluitingenVan } from '../hardware/onderdelen'
 import { helderheden, LED_KLEUR_HEX } from '../model/elektriciteit'
 import { analyseer } from '../model/netten'
-import { toestandVoor } from '../model/simulatie'
+import { toestandVoor, uitvoerVan } from '../model/simulatie'
+import { Sensorpaneel } from '../les/Sensorpaneel'
+import { heeftSensoren } from '../hardware/sensoren'
 import type { Aansluitpunt, Les, Onderdeel } from '../model/types'
 import type { LesStaat } from '../les/staat'
 import { t } from '../taal'
@@ -14,6 +16,7 @@ import { Knop } from '../ui/Knop'
 import { Meegroei } from '../ui/Meegroei'
 import { Segment } from '../ui/Segment'
 import { DRAAD_KLEUR } from '../weergave/kleuren'
+import { indelingVan } from '../weergave/geometrie'
 import * as geluid from './geluid'
 import { gatenInStrip, omschrijf, puntKort, puntNaam, steekplan } from './instructies'
 import { stroomLijnen } from './stroomlijnen'
@@ -40,7 +43,13 @@ function kleurVan(o: Onderdeel) {
   if (o.type === 'draad') return DRAAD_KLEUR[o.kleur]
   if (o.type === 'led') return LED_KLEUR_HEX[o.kleur]
   if (o.type === 'rgb-led') return 'conic-gradient(#ff3b3b, #2fd27a, #3d8bff, #ff3b3b)'
-  if (o.type === 'module') return o.model === 'lcd1602' ? '#9fd13a' : '#f1f0ea'
+  if (o.type === 'module') {
+    return ({
+      lcd1602: '#9fd13a', ws2812: '#f1f0ea', motor: '#b9bec6', pomp: '#5b5e66', servo: '#2f74e6',
+      obstakel: '#2d6fd6', lijn: '#2d6fd6', pir: '#2b8a4b', grond: '#26272b', joystick: '#26272b', ultrasoon: '#1f5fb8', fruit: '#8a6646',
+    } as const)[o.model]
+  }
+  if (o.type === 'sensor') return ({ kantel: '#3a3c42', ldr: '#d9a23a', thermistor: '#3a3c42', potmeter: '#2d6fd6', dht11: '#3aa0e8', ir: '#26272b' } as const)[o.model]
   return o.type === 'weerstand' ? '#9fc2e8' : '#5b5e66'
 }
 
@@ -63,7 +72,7 @@ export default function Bouwtafel({ staat, verdieping, mini = false, bouwen, voo
   /** Na het bouwen door naar het volgende deel. */
   naKlaar: { label: string; actie(): void }
 }) {
-  const { les, modus, tik, ingedrukt, stap, fase } = staat
+  const { les, modus, tik, ingedrukt, sensoren, stap, fase } = staat
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wijzerRef = useRef<HTMLDivElement>(null)
   const tafelRef = useRef<Tafel | null>(null)
@@ -100,7 +109,7 @@ export default function Bouwtafel({ staat, verdieping, mini = false, bouwen, voo
     [les, stap, fase, heel],
   )
   const deel = useMemo(() => ({ ...les, onderdelen: les.onderdelen.filter((o) => geplaatst.has(o.id)) }), [les, geplaatst])
-  const toestand = useMemo(() => toestandVoor(deel, modus, tik, ingedrukt), [deel, modus, tik, ingedrukt])
+  const toestand = useMemo(() => toestandVoor(deel, modus, tik, ingedrukt, sensoren), [deel, modus, tik, ingedrukt, sensoren])
   const analyse = useMemo(() => analyseer(deel, toestand), [deel, toestand])
   const structuur = useMemo(() => analyseer(deel), [deel])
   const kringDicht = structuur.stroompaden.length > 0
@@ -164,9 +173,19 @@ export default function Bouwtafel({ staat, verdieping, mini = false, bouwen, voo
     const tafel = tafelRef.current
     if (!tafel || fase === 'vallen') return
     const helder = helderheden(analyse.stroompaden)
-    const lijnen = modus === 'uit' ? [] : stroomLijnen(analyse, (o, van, naar) => tafel.model(o.id)?.doorgang(van, naar) ?? [], les.bordKolom ?? 22)
+    const lijnen = modus === 'uit' ? [] : stroomLijnen(analyse, (o, van, naar) => tafel.model(o.id)?.doorgang(van, naar) ?? [], indelingVan(les))
     tafel.zetStroom(lijnen, helder, modus !== 'uit' && kringDicht, ingedrukt, analyse.toestand.beeld)
-  }, [analyse, kringDicht, modus, fase, ingedrukt, les.bordKolom])
+  }, [analyse, kringDicht, modus, fase, ingedrukt, les])
+
+  // Een zoemer die stroom krijgt, hoor je, maar alleen als de code draait ("Code"), niet bij "Aan".
+  // Actief: hij maakt zijn eigen toon (± 2,3 kHz). Passief: alleen met een PWM-toon uit de code.
+  useEffect(() => {
+    const klinkt = modus === 'code' && fase !== 'vallen' && analyse.stroompaden.some((p) => p.stappen.some((s) => s.soort === 'onderdeel' && s.brug.geluid))
+    const zoemers = les.onderdelen.filter((o) => o.type === 'zoemer')
+    const toon = !klinkt ? null : zoemers.some((o) => o.soort === 'actief') ? 2300 : analyse.toestand.toon
+    geluid.zoemer(toon)
+  }, [analyse, modus, fase, les])
+  useEffect(() => () => geluid.zoemer(null), [])
 
   // De kring is net dicht: meld dat, want dan kan er in het echt stroom gaan lopen.
   const vorigeKring = useRef(false)
@@ -475,6 +494,12 @@ export default function Bouwtafel({ staat, verdieping, mini = false, bouwen, voo
           </section>
         </BorderBeam>
       </div>
+
+      {/* Boven de stroom: de sensoren bedienen, zodra alles staat. */}
+      {heel && !mini && heeftSensoren(les) && (
+        <Sensorpaneel className={`tafel-sensoren${toonTekening ? '' : ' donker'}`} les={deel} sensoren={sensoren} zetSensor={staat.zetSensor}
+          uitvoer={uitvoerVan(deel, analyse, modus)} stroomAan={modus !== 'uit'} />
+      )}
 
       {/* Onder rechts: de kring en de stroom */}
       <div className={`${balk} tafel-stroom`}>

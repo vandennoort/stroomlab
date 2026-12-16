@@ -6,7 +6,7 @@ import { CubicBezierCurve3, Curve, Vector3 } from 'three'
 import { KOLOMMEN, RAILS, RIJEN_BOVEN, RIJEN_ONDER, railGatBestaat } from '../hardware/breadboard'
 import { HEADER_J3, HEADER_J6 } from '../hardware/esp32'
 import type { Aansluitpunt, Gat } from '../model/types'
-import { BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, HEADER_START_KOLOM, positie } from '../weergave/geometrie'
+import { BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, HEADER_START_KOLOM, positie, type Plek } from '../weergave/geometrie'
 
 export const MIDDEN_X = (KOLOMMEN + 1) / 2
 export const MIDDEN_Z = (BORD_Y + BORD_HOOGTE) / 2
@@ -25,8 +25,8 @@ export const BB_DIEPTE = BREADBOARD_HOOGTE
 export const BB_MIDDEN = new Vector3(wereldX(MIDDEN_X), 0, wereldZ(BREADBOARD_HOOGTE / 2))
 
 /** Waar een aansluitpunt in de wereld zit: het gaatje aan het oppervlak of de bovenkant van de header. */
-export function punt3d(p: Aansluitpunt, bordKolom = HEADER_START_KOLOM): Vector3 {
-  const pos = positie(p, bordKolom)
+export function punt3d(p: Aansluitpunt, plek: Plek = HEADER_START_KOLOM): Vector3 {
+  const pos = positie(p, plek)
   if (!pos) return new Vector3()
   const hoogte = p.startsWith('esp32:') ? HEADER_TOP : p.startsWith('mod:') ? MODULE_PIN_TOP : 0
   return new Vector3(wereldX(pos.kolom), hoogte, wereldZ(pos.y))
@@ -139,10 +139,10 @@ const BAAN_HOOG = 0.45
  * elkaar als ze ongeveer evenwijdig lopen, dicht bij elkaar liggen en elkaar (van boven gezien)
  * overlappen. Per groep wordt de volgorde gekozen waarbij de draden het verst uit elkaar blijven.
  */
-export function draadBanen(draden: { id: string; van: Aansluitpunt; naar: Aansluitpunt }[], bordKolom = HEADER_START_KOLOM): Map<string, DraadBaan> {
+export function draadBanen(draden: { id: string; van: Aansluitpunt; naar: Aansluitpunt }[], plek: Plek = HEADER_START_KOLOM): Map<string, DraadBaan> {
   const info = draden.map((d) => {
-    const a = punt3d(d.van, bordKolom)
-    const b = punt3d(d.naar, bordKolom)
+    const a = punt3d(d.van, plek)
+    const b = punt3d(d.naar, plek)
     const r = new Vector3(b.x - a.x, 0, b.z - a.z)
     const lengte = r.length()
     return { d, a, b, r: lengte > 1e-6 ? r.divideScalar(lengte) : new Vector3(1, 0, 0), lengte }

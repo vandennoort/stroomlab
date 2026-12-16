@@ -1,0 +1,21 @@
+/* Sensorpaneel: schuifjes voor de sensoren en wat de code zou printen */
+.sensorpaneel {
+  display: grid; gap: 8px; width: min(300px, calc(100% - 2 * var(--tafel-marge, 12px))); max-height: 60cqh; overflow: auto; padding: 10px 12px;
+  border-radius: var(--balk-r); background: var(--b-vlak); border: 1px solid var(--b-rand); backdrop-filter: blur(16px) saturate(1.3);
+  font-size: var(--t-klein); color: var(--b-tekst);
+}
+.sensorpaneel-regel { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; }
+.sensorpaneel-regel input[type='range'] { grid-column: 1; width: 100%; accent-color: var(--b-accent); }
+.sensorpaneel-regel output { font: 500 var(--t-klein) 'JetBrains Mono', ui-monospace, monospace; min-width: 52px; text-align: right; }
+.sensorpaneel-label { grid-column: 1 / -1; color: var(--b-tekst-2); }
+.sensorpaneel-keuze { grid-column: 1 / -1; display: inline-flex; gap: 4px; }
+.sensorpaneel-keuze button, .sensorpaneel-toetsen button {
+  flex: 1; min-height: 28px; padding: 0 8px; border-radius: var(--k-r); border: 1px solid var(--b-rand); background: transparent; color: var(--b-tekst-2); cursor: pointer;
+}
+.sensorpaneel-keuze button.aan, .sensorpaneel-toetsen button.aan { background: var(--b-accent-zacht); color: var(--b-accent); border-color: transparent; }
+.sensorpaneel-toetsen { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 4px; }
+.sensorpaneel-toetsen button { font: 500 var(--t-mini) 'JetBrains Mono', ui-monospace, monospace; }
+.sensorpaneel-shell { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--b-rand); }
+.sensorpaneel-kop { color: var(--b-tekst-2); }
+.sensorpaneel-shell pre { margin: 0; padding: 6px 8px; border-radius: 6px; background: rgb(0 0 0 / 0.35); font: 500 var(--t-klein) / 1.4 'JetBrains Mono', ui-monospace, monospace; white-space: pre-wrap; color: #cfe8c2; }
+.sensorpaneel-shell p { margin: 0; color: var(--b-tekst-2); }

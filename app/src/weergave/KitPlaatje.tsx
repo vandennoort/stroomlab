@@ -2,7 +2,7 @@
  * Het plaatje van elk onderdeel uit de kit, voor het overzicht en de onderdeelkaart. Onderdelen die ook
  * in lessen zitten, gebruiken dezelfde tekening als de lijst bij Onderdelen.
  */
-import { OnderdeelPlaatje, PlaatjeVlak, type Plaatje } from '../les/OnderdeelPlaatje'
+import { PlaatjeVlak, Tekening, type Plaatje } from '../les/OnderdeelPlaatje'
 import { KIT_TEKENINGEN } from './kitTekeningen'
 
 const BEKEND: Record<string, Plaatje> = {
@@ -16,8 +16,12 @@ const BEKEND: Record<string, Plaatje> = {
   knop: { soort: 'knop' },
 }
 
-/** `sleutel`: die van de kit (zie taal/nl/kit.ts). */
-export function KitPlaatje({ sleutel, groot }: { sleutel: string; groot?: boolean }) {
+/** De tekening van een onderdeel, 64 bij 48. `sleutel`: die van de kit (zie taal/nl/kit.ts). */
+export function KitTekening({ sleutel }: { sleutel: string }) {
   const bekend = BEKEND[sleutel]
-  return bekend ? <OnderdeelPlaatje plaatje={bekend} groot={groot} /> : <PlaatjeVlak groot={groot}>{KIT_TEKENINGEN[sleutel]}</PlaatjeVlak>
+  return bekend ? <Tekening p={bekend} /> : <>{KIT_TEKENINGEN[sleutel]}</>
+}
+
+export function KitPlaatje({ sleutel, groot }: { sleutel: string; groot?: boolean }) {
+  return <PlaatjeVlak groot={groot}><KitTekening sleutel={sleutel} /></PlaatjeVlak>
 }

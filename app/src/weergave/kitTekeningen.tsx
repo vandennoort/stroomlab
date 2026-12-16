@@ -75,7 +75,7 @@ export const KIT_TEKENINGEN: Record<string, ReactNode> = {
   ),
   buzzer: (
     <>
-      <path d="M26,36 V45 M38,36 V43" stroke={METAAL} strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M26,36 V43 M38,36 V45" stroke={METAAL} strokeWidth="1.8" strokeLinecap="round" />
       <path d="M16,14 V33 A16,5 0 0 0 48,33 V14 Z" fill={ZWART} /><ellipse cx="32" cy="14" rx="16" ry="6.5" fill="#3b3d44" /><ellipse cx="32" cy="14" rx="3.2" ry="1.5" fill="#0f1012" />
       <path d="M40,10.5 h4 M42,8.8 v3.4" stroke="#d3d6dc" strokeWidth="1" />
     </>
@@ -112,7 +112,7 @@ export const KIT_TEKENINGEN: Record<string, ReactNode> = {
   pomp: (
     <>
       <rect x="12" y="13" width="27" height="25" rx="6" fill="#f2f1ec" stroke="#bdbab0" /><rect x="38" y="16" width="8" height="19" rx="2" fill="#dcd9d1" stroke="#bdbab0" />
-      <path d="M24,13 V4" stroke="#c6d9e8" strokeWidth="6" /><path d="M46,25.5 h9" stroke="#c6d9e8" strokeWidth="6" /><path d="M58,22 c3,4 3,6 0,7 c-3,-1 -3,-3 0,-7" fill="#3d8bff" />
+      <path d="M42,16 V7" stroke="#c6d9e8" strokeWidth="6" /><path d="M46,21 h3 M46,25.5 h3 M46,30 h3" stroke="#8d9097" strokeWidth="1.8" /><path d="M42,0.5 c2.4,3 2.4,4.6 0,5.4 c-2.4,-0.8 -2.4,-2.4 0,-5.4" fill="#3d8bff" />
       <path d="M12,21 C6,21 7,12 2,11" fill="none" stroke="#d92d2d" strokeWidth="1.8" strokeLinecap="round" /><path d="M12,30 C6,30 7,38 2,39" fill="none" stroke={ZWART} strokeWidth="1.8" strokeLinecap="round" />
     </>
   ),

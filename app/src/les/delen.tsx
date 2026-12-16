@@ -102,8 +102,8 @@ export function kitVoor(les: Les): KitRegel[] {
   // Hangt alles met draden direct aan de ESP32 (een LCD, een ledstrip), dan blijft het breadboard in de doos.
   const metBreadboard = gebruiktBreadboard(les)
   const regels: KitRegel[] = [
-    { sleutel: 'esp32', naam: t.onderdelen.esp32, plaatje: { soort: 'esp32' }, aantal: 1 },
-    ...(metBreadboard ? [{ sleutel: 'breadboard', naam: t.onderdelen.breadboard, plaatje: { soort: 'breadboard' } as Plaatje, aantal: 1 }] : []),
+    { sleutel: 'esp32', naam: t.onderdelen.esp32, plaatje: { soort: 'esp32' }, aantal: 1, kaart: 'esp32' },
+    ...(metBreadboard ? [{ sleutel: 'breadboard', naam: t.onderdelen.breadboard, plaatje: { soort: 'breadboard' } as Plaatje, aantal: 1, kaart: 'breadboard' }] : []),
     { sleutel: 'usb', naam: t.onderdelen.usb, plaatje: { soort: 'usb' }, aantal: 1 },
   ]
   const groep = new Map<string, { regel: KitRegel; delen: Onderdeel[] }>()
@@ -111,8 +111,8 @@ export function kitVoor(les: Les): KitRegel[] {
     const [sleutel, naam, kaart] =
       o.type === 'led' ? [`led-${o.kleur}`, t.onderdelen.led(t.kleur[o.kleur]), 'led']
       : o.type === 'weerstand' ? [`r-${o.ohm}`, t.onderdelen.weerstand(formatOhm(o.ohm)), 'weerstand']
-      : o.type === 'draad' ? ['draad', t.onderdelen.draden, undefined]
-      : o.type === 'knop' ? ['knop', t.onderdelen.knop, undefined]
+      : o.type === 'draad' ? ['draad', t.onderdelen.draden, 'draad']
+      : o.type === 'knop' ? ['knop', t.onderdelen.knop, 'knop']
       : o.type === 'rgb-led' ? ['rgb-led', t.onderdelen.rgbLed, 'rgb-led']
       : o.type === 'cijfer' ? ['7-segment', t.onderdelen.cijfer, '7-segment']
       : o.type === 'module' ? [`module-${o.model}`, t.onderdelen.module[o.model], MODULES[o.model].kit]

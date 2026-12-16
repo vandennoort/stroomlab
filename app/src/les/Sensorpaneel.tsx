@@ -69,9 +69,9 @@ function RegelaarVeld({ o, r, waarde, zet }: { o: Onderdeel; r: Regelaar; waarde
       return (
         <div className="sensorpaneel-regel sensorpaneel-regel--toetsen">
           <span className="sensorpaneel-label">{r.label}</span>
-          <div className="sensorpaneel-toetsen">
-            {r.toetsen!.map((naam, i) => (
-              <button key={naam} type="button" className={waarde === i ? 'aan' : undefined} onClick={() => zet(i)}>{naam}</button>
+          <div className="sensorpaneel-toetsen" style={r.rooster && { gridTemplateColumns: `repeat(${r.rooster.kolommen}, minmax(0, 1fr))` }}>
+            {(r.rooster?.volgorde ?? r.toetsen!.map((_, i) => i)).map((i) => (
+              <button key={i} type="button" className={waarde === i ? 'aan' : undefined} onClick={() => zet(i)}>{r.toetsen![i]}</button>
             ))}
           </div>
         </div>

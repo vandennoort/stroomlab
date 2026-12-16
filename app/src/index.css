@@ -714,3 +714,38 @@ main.main--breed { max-width: 1680px; padding-top: 16px; padding-bottom: 24px; }
 .schema-motor-draai { animation: zoemer-golf-schema 0.6s ease-in-out infinite alternate; }
 .schema-eind line { stroke: var(--tekst-2); stroke-width: 2.2; stroke-linecap: round; }
 .controle-sensoren { width: auto; max-height: none; margin-top: 12px; }
+
+/* ── Bouwstenen voor de speeltuinen (kaarten/demos/bouwstenen.tsx) ── */
+.sp-keuze { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.sp-keuze .segm { flex-wrap: wrap; min-width: 0; }
+.sp-blok--aan { fill: color-mix(in oklab, var(--stroom) 24%, var(--vlak-2)); stroke: color-mix(in oklab, var(--stroom) 60%, var(--rand)); }
+.sp-baan { fill: var(--vlak-2); stroke: var(--rand); }
+.sp-vulling { fill: var(--stroom); transition: width 0.15s; }
+.sp-grens { stroke: var(--tekst); stroke-width: 2; }
+.sp-lijn { fill: none; stroke: var(--stroom); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.sp-lijn--rust { stroke: var(--tekst-3); }
+.sp-as { stroke: var(--rand); stroke-width: 1.5; }
+.sp-tik { cursor: pointer; outline: none; }
+.sp-tik:focus-visible { filter: drop-shadow(0 0 4px var(--accent)); }
+.sp-gaatje { fill: #3a3a40; transition: fill 0.15s; }
+.sp-tik:hover .sp-gaatje, .sp-gaatje--verbonden { fill: var(--accent); }
+.sp-gaatje--gekozen { fill: var(--stroom); }
+.sp-pin { fill: var(--vlak-2); stroke: var(--rand); stroke-width: 1.5; transition: fill 0.2s, stroke 0.2s; }
+.sp-pin--kan { fill: var(--accent-zacht); stroke: var(--accent); }
+.sp-pin--gekozen { stroke: var(--stroom); stroke-width: 3; }
+.sp-pintekst { font: 600 10px 'JetBrains Mono', monospace; fill: var(--tekst); text-anchor: middle; pointer-events: none; }
+.sp-water { fill: #3d8bff; opacity: 0.75; transition: y 0.2s, height 0.2s; }
+.sp-buis { fill: none; stroke: var(--tekst-3); stroke-width: 3; }
+.sp-licht { fill: none; stroke: #ff5d8f; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 5 7; animation: sp-stroom 0.5s linear infinite; }
+.sp-veld { fill: var(--vlak-2); stroke: var(--rand); }
+.sp-draait { transform-box: fill-box; transform-origin: center; animation: sp-draai linear infinite; }
+.sp-trilt { animation: sp-tril 0.07s linear infinite alternate; }
+.sp-invoer { font: 500 14px 'JetBrains Mono', monospace; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--rand); background: var(--vlak-2); color: var(--tekst); min-width: 0; width: 100%; box-sizing: border-box; }
+.sp-lcd { font: 600 19px 'JetBrains Mono', monospace; fill: #fff; text-anchor: middle; }
+@keyframes sp-stroom { to { stroke-dashoffset: -12; } }
+@keyframes sp-draai { to { transform: rotate(360deg); } }
+@keyframes sp-tril { from { transform: translateY(-2px); } to { transform: translateY(2px); } }
+.sp-vlies { animation: sp-vlies 0.09s ease-in-out infinite alternate; }
+.sp-stroomt { animation: sp-pomp 0.5s linear infinite; }
+@keyframes sp-vlies { from { transform: translateX(calc(var(--uitslag) * -0.5)); } to { transform: translateX(calc(var(--uitslag) * 0.5)); } }
+@keyframes sp-pomp { to { stroke-dashoffset: -18; } }

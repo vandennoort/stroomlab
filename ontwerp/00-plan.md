@@ -12,7 +12,7 @@ op tafel is het werk.
 | Bouwsteen | Ontwerp | Stand |
 |---|---|---|
 | Bouwbestand: één bron van waarheid per les, netten en controles berekend | [01](01-bouwbestand.md) | Werkt. Getoetst met LED, knop, chip, PWM, RGB-LED, cijferdisplay, modules (LCD, ledstrip), transistor en zoemer. |
-| Onderdelenkaarten + verzameling | [02](02-onderdelenkaarten.md) | Werkt. LED, weerstand en 74HC595 uitgewerkt (3 van 31). |
+| Onderdelenkaarten + verzameling | [02](02-onderdelenkaarten.md) | Werkt. Alle 31 onderdelen uit de kit uitgewerkt, elk met een eigen speeltuin en tekening. `kaarten.test.ts` bewaakt dat ze compleet zijn. |
 | Levend schema | [03](03-levend-schema.md) | Werkt. |
 | 3D-bouwtafel | [04](04-bouwtafel.md) | Werkt (v0.2). |
 | Voortgang bewaren | | Werkt, lokaal in de browser. |

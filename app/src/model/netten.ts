@@ -119,6 +119,8 @@ export interface Analyse {
   chipsWerken: Map<string, boolean>
   /** De toestand waarin deze analyse gemaakt is. */
   toestand: Toestand
+  /** Ingangen die de ESP32 zelf vasthoudt met een interne weerstand (`Signaal.intern`). */
+  intern: Map<Esp32Pin, 'op' | 'neer'>
 }
 
 // ── Union-find ────────────────────────────────────────────────────────────────
@@ -314,7 +316,7 @@ export function analyseer(les: Les, toestand: Toestand = volleToestand(les)): An
   }
 
   // 5b. Een ingang moet via een weerstand een vaste stand hebben, anders "zweeft" hij.
-  for (const s of les.signalen.filter((s) => s.richting === 'in')) {
+  for (const s of les.signalen.filter((s) => s.richting === 'in' && !s.intern)) {
     const net = netten.find((n) => n.bordPinnen.includes(s.pin))
     // Vast is hij als een sensor of module hem zelf aanstuurt, of als er een weerstand (ook een LDR,
     // thermistor of potmeter) naar GND of de voeding loopt.
@@ -362,7 +364,8 @@ export function analyseer(les: Les, toestand: Toestand = volleToestand(les)): An
     controles.push({ niveau: 'ok', bericht: 'Alle aansluitpunten bestaan, niets dubbel bezet, geen kortsluiting' })
   }
 
-  return { netten, netVan, nettenVanOnderdeel, stroompaden, controles, chipsWerken, toestand }
+  const intern = new Map(les.signalen.flatMap((s) => (s.intern ? [[s.pin, s.intern] as const] : [])))
+  return { netten, netVan, nettenVanOnderdeel, stroompaden, controles, chipsWerken, toestand, intern }
 }
 
 /** Alle bronnen die nu stroom leveren: hoge ESP32-uitgangen, de voeding, en aan staande chipuitgangen. */

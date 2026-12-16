@@ -9,6 +9,7 @@ import { rekenPad } from '../model/elektriciteit'
 import type { Analyse, Net, Stroompad } from '../model/netten'
 import type { Aansluitpunt, Draad, Onderdeel } from '../model/types'
 import { punt3d } from './ruimte'
+import type { Plek } from '../weergave/geometrie'
 
 /** Hoogte waarop stroom "door een strip" loopt: net boven het oppervlak, zodat je het ziet. */
 const STRIP_Y = 0.12
@@ -22,7 +23,7 @@ export interface StroomLijn {
 type Doorgang = (o: Onderdeel, van: string, naar: string) => Vector3[]
 
 /** Kortste route binnen één net van strip `van` naar strip `naar`, via draden. */
-function routeInNet(net: Net, van: { punt: Aansluitpunt; pos: Vector3 }, naar: { punt: Aansluitpunt; pos: Vector3 }, doorgang: Doorgang, bordKolom: number): Vector3[] {
+function routeInNet(net: Net, van: { punt: Aansluitpunt; pos: Vector3 }, naar: { punt: Aansluitpunt; pos: Vector3 }, doorgang: Doorgang, bordKolom: Plek): Vector3[] {
   const draden = [...new Set(net.aansluitingen.filter((a) => a.onderdeel.type === 'draad').map((a) => a.onderdeel as Draad))]
   const start = stripVan(van.punt)
   const doel = stripVan(naar.punt)
@@ -62,11 +63,11 @@ function routeInNet(net: Net, van: { punt: Aansluitpunt; pos: Vector3 }, naar: {
   return lijn
 }
 
-export function stroomLijnen(analyse: Analyse, doorgang: Doorgang, bordKolom: number): StroomLijn[] {
+export function stroomLijnen(analyse: Analyse, doorgang: Doorgang, bordKolom: Plek): StroomLijn[] {
   return analyse.stroompaden.map((pad) => ({ sleutel: pad.sleutel, punten: lijnVoorPad(pad, analyse, doorgang, bordKolom), mA: rekenPad(pad).mA }))
 }
 
-function lijnVoorPad(pad: Stroompad, analyse: Analyse, doorgang: Doorgang, bordKolom: number): Vector3[] {
+function lijnVoorPad(pad: Stroompad, analyse: Analyse, doorgang: Doorgang, bordKolom: Plek): Vector3[] {
   const bronPunt: Aansluitpunt =
     pad.bron.soort === 'pin'
       ? `esp32:${pad.bron.pin}`

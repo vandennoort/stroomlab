@@ -17,7 +17,7 @@ import { MODULES, STRIP_PIXELS } from '../hardware/modules'
 import { draairichting } from '../model/elektriciteit'
 import type { Aansluitpunt, Chip, Cijferdisplay, Draad, Knop, Led, Module, ModuleBeeld, Onderdeel, RgbLed, Sensor, Transistor, Weerstand, Zoemer } from '../model/types'
 import { SENSOREN } from '../hardware/sensoren'
-import { BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, KANAAL_Y, moduleHoek, railY, rijY } from '../weergave/geometrie'
+import { BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, KANAAL_Y, moduleHoek, railY, rijY , type Plek } from '../weergave/geometrie'
 import { DRAAD_KLEUR, RING_HEX } from '../weergave/kleuren'
 import { BB_DIKTE, HEADER_TOP, MODULE_PIN_TOP, PCB_TOP, STEKKER, draadBoog, draadLijn, type DraadBaan, headerPosities, punt3d, wereldX, wereldZ } from './ruimte'
 
@@ -356,7 +356,7 @@ function maakLichtvlek(x: number, z: number, kleur: Color) {
   return { vlek, mat }
 }
 
-export function maakLed(led: Led, bordKolom: number): OnderdeelModel {
+export function maakLed(led: Led, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const a = punt3d(led.pootjes.anode, bordKolom)
   const k = punt3d(led.pootjes.kathode, bordKolom)
@@ -413,7 +413,7 @@ export function maakLed(led: Led, bordKolom: number): OnderdeelModel {
   }
 }
 
-export function maakWeerstand(r: Weerstand, bordKolom: number): OnderdeelModel {
+export function maakWeerstand(r: Weerstand, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const a = punt3d(r.pootjes.a, bordKolom)
   const b = punt3d(r.pootjes.b, bordKolom)
@@ -460,7 +460,7 @@ export function maakWeerstand(r: Weerstand, bordKolom: number): OnderdeelModel {
   }
 }
 
-export function maakDraad(d: Draad, bordKolom: number, baan?: DraadBaan): OnderdeelModel {
+export function maakDraad(d: Draad, bordKolom: Plek, baan?: DraadBaan): OnderdeelModel {
   const groep = new Group()
   const van = punt3d(d.van, bordKolom)
   const naar = punt3d(d.naar, bordKolom)
@@ -489,7 +489,7 @@ export function maakDraad(d: Draad, bordKolom: number, baan?: DraadBaan): Onderd
   }
 }
 
-export function maakKnop(k: Knop, bordKolom: number): OnderdeelModel {
+export function maakKnop(k: Knop, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const p = (['a1', 'a2', 'b1', 'b2'] as const).map((n) => punt3d(k.pootjes[n], bordKolom))
   const m = midden(p)
@@ -533,7 +533,7 @@ export function maakKnop(k: Knop, bordKolom: number): OnderdeelModel {
   }
 }
 
-export function maakChip(c: Chip, bordKolom: number): OnderdeelModel {
+export function maakChip(c: Chip, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const gaten = chipGaatjes(c)
   const punten = gaten ? [...gaten.values()].map((g) => punt3d(g as Aansluitpunt, bordKolom)) : [punt3d(c.pin1, bordKolom)]
@@ -576,7 +576,7 @@ export function maakChip(c: Chip, bordKolom: number): OnderdeelModel {
   }
 }
 
-export function maakOnderdeel(o: Onderdeel, bordKolom: number, baan?: DraadBaan): OnderdeelModel {
+export function maakOnderdeel(o: Onderdeel, bordKolom: Plek, baan?: DraadBaan): OnderdeelModel {
   switch (o.type) {
     case 'led': return maakLed(o, bordKolom)
     case 'weerstand': return maakWeerstand(o, bordKolom)
@@ -603,7 +603,7 @@ export function maakOnderdeel(o: Onderdeel, bordKolom: number, baan?: DraadBaan)
 // ── Transistor ────────────────────────────────────────────────────────────────
 
 /** Een TO-92-huisje: een halve cilinder met de platte kant naar voren (naar rij j), drie pootjes eronder. */
-export function maakTransistor(tr: Transistor, bordKolom: number): OnderdeelModel {
+export function maakTransistor(tr: Transistor, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const namen = ['e', 'b', 'c'] as const
   const p = namen.map((n) => punt3d(tr.pootjes[n], bordKolom))
@@ -646,7 +646,7 @@ export function maakTransistor(tr: Transistor, bordKolom: number): OnderdeelMode
 // ── Zoemer ────────────────────────────────────────────────────────────────────
 
 /** Een ronde zoemer (12 mm) op twee pootjes, met geluidsringen die uitdijen zolang hij zoemt. */
-export function maakZoemer(z: Zoemer, bordKolom: number): OnderdeelModel {
+export function maakZoemer(z: Zoemer, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const plus = punt3d(z.pootjes.plus, bordKolom)
   const min = punt3d(z.pootjes.min, bordKolom)
@@ -712,7 +712,7 @@ export function maakZoemer(z: Zoemer, bordKolom: number): OnderdeelModel {
 
 // ── RGB-LED ───────────────────────────────────────────────────────────────────
 
-export function maakRgbLed(led: RgbLed, bordKolom: number): OnderdeelModel {
+export function maakRgbLed(led: RgbLed, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const namen = ['rood', 'kathode', 'groen', 'blauw'] as const
   const p = namen.map((n) => punt3d(led.pootjes[n], bordKolom))
@@ -780,7 +780,7 @@ const SEGMENT_VORM: Record<string, [number, number, number, number]> = {
   dp: [1.85, 2.35, 0.4, 0.4],
 }
 
-export function maakCijfer(c: Cijferdisplay, bordKolom: number): OnderdeelModel {
+export function maakCijfer(c: Cijferdisplay, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const gaten = cijferGaatjes(c)
   const punten = gaten ? [...gaten.values()].map((g) => punt3d(g, bordKolom)) : [punt3d(c.pin1, bordKolom)]
@@ -825,7 +825,7 @@ export function maakCijfer(c: Cijferdisplay, bordKolom: number): OnderdeelModel 
 // ── Modules naast het bord ────────────────────────────────────────────────────
 
 /** De pinnen van een module: een zwart blokje met metalen pennen die omhoog steken. */
-function modulePinnen(o: Module, bordKolom: number, groep: Group): Vector3[] {
+function modulePinnen(o: Module, bordKolom: Plek, groep: Group): Vector3[] {
   const punten = MODULES[o.model].pinnen.map((p) => punt3d(`mod:${o.model}:${p.naam}`, bordKolom))
   const zs = punten.map((p) => p.z)
   const blok = new Mesh(new BoxGeometry(0.9, 0.9, Math.max(...zs) - Math.min(...zs) + 1), zwartPlastic)
@@ -839,7 +839,7 @@ function modulePinnen(o: Module, bordKolom: number, groep: Group): Vector3[] {
   return punten
 }
 
-function moduleDoorgang(o: Module, bordKolom: number) {
+function moduleDoorgang(o: Module, bordKolom: Plek) {
   return (van: string, naar: string) => {
     const a = punt3d(`mod:${o.model}:${van}`, bordKolom)
     const b = punt3d(`mod:${o.model}:${naar}`, bordKolom)
@@ -847,7 +847,7 @@ function moduleDoorgang(o: Module, bordKolom: number) {
   }
 }
 
-export function maakLcd(o: Module, bordKolom: number): OnderdeelModel {
+export function maakLcd(o: Module, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const def = MODULES[o.model]
   const hoek = moduleHoek(o.model, bordKolom)
@@ -903,7 +903,7 @@ export function maakLcd(o: Module, bordKolom: number): OnderdeelModel {
   }
 }
 
-export function maakStrip(o: Module, bordKolom: number): OnderdeelModel {
+export function maakStrip(o: Module, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const def = MODULES[o.model]
   const hoek = moduleHoek(o.model, bordKolom)
@@ -949,7 +949,7 @@ export function maakStrip(o: Module, bordKolom: number): OnderdeelModel {
 }
 
 /** Een punt van een module in de wereld: `k` en `r` in gaatjes vanaf de linkerbovenhoek. */
-function moduleWereld(o: Module, bordKolom: number) {
+function moduleWereld(o: Module, bordKolom: Plek) {
   const hoek = moduleHoek(o.model, bordKolom)
   return (k: number, r: number) => [wereldX(hoek.kolom + k), wereldZ(hoek.y + r)] as const
 }
@@ -965,7 +965,7 @@ function liggend(straal: number, x1: number, x2: number, mat: Material, segmente
 }
 
 /** Een gelijkstroommotortje op zijn kant, met een propeller op de as. Draait de kant op van de stroom. */
-export function maakMotor(o: Module, bordKolom: number): OnderdeelModel {
+export function maakMotor(o: Module, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const w = moduleWereld(o, bordKolom)
   const r = 3.5
@@ -1014,7 +1014,7 @@ export function maakMotor(o: Module, bordKolom: number): OnderdeelModel {
 }
 
 /** Een dompelpompje op zijn kant. Loopt hij, dan spuiten er druppels uit de uitloop. */
-export function maakPomp(o: Module, bordKolom: number): OnderdeelModel {
+export function maakPomp(o: Module, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const w = moduleWereld(o, bordKolom)
   const r = 3.5
@@ -1057,7 +1057,7 @@ export function maakPomp(o: Module, bordKolom: number): OnderdeelModel {
 }
 
 /** Een SG90-servo rechtop, met een wit armpje dat naar de hoek uit de code draait (0° rechts, 180° links). */
-export function maakServo(o: Module, bordKolom: number): OnderdeelModel {
+export function maakServo(o: Module, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const w = moduleWereld(o, bordKolom)
   const hoogte = 8
@@ -1101,7 +1101,7 @@ export function maakServo(o: Module, bordKolom: number): OnderdeelModel {
 // ── Sensoren in het breadboard ───────────────────────────────────────────────
 
 /** Een sensor die zelf in het breadboard steekt: pootjes recht omhoog, met het huisje erop. */
-export function maakSensor(o: Sensor, bordKolom: number): OnderdeelModel {
+export function maakSensor(o: Sensor, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const namen = SENSOREN[o.model].pinnen.map((p) => p.naam)
   const p = namen.map((n) => punt3d(o.pootjes[n] ?? Object.values(o.pootjes)[0], bordKolom))
@@ -1197,11 +1197,11 @@ export function maakSensor(o: Sensor, bordKolom: number): OnderdeelModel {
 // ── Sensormodules ────────────────────────────────────────────────────────────
 
 const PRINT_KLEUR: Partial<Record<Module['model'], string>> = {
-  obstakel: '#2d6fd6', lijn: '#2d6fd6', pir: '#2b8a4b', grond: '#1c1d21', joystick: '#1c1d21', ultrasoon: '#1f5fb8',
+  obstakel: '#2d6fd6', lijn: '#2d6fd6', pir: '#2b8a4b', grond: '#1c1d21', joystick: '#1c1d21', ultrasoon: '#1f5fb8', fruit: '#8a6646',
 }
 
 /** Een sensormodule: een printje naast het bord, met wat hem herkenbaar maakt erop. */
-export function maakSensorModule(o: Module, bordKolom: number): OnderdeelModel {
+export function maakSensorModule(o: Module, bordKolom: Plek): OnderdeelModel {
   const groep = new Group()
   const def = MODULES[o.model]
   const w = moduleWereld(o, bordKolom)
@@ -1257,6 +1257,14 @@ export function maakSensorModule(o: Module, bordKolom: number): OnderdeelModel {
       zet(new Mesh(new RoundedBoxGeometry(7, 2.2, 7, 2, 0.4), new MeshStandardMaterial({ color: '#8a8d94', roughness: 0.5 })), def.breedte / 2 + 1, def.hoogte / 2, 1.1)
       zet(new Mesh(new CylinderGeometry(0.5, 0.6, 2, 16), new MeshStandardMaterial({ color: '#6a6d74' })), def.breedte / 2 + 1, def.hoogte / 2, 3.2)
       zet(new Mesh(new CylinderGeometry(2.4, 2.4, 1.2, 32), zwartPlastic), def.breedte / 2 + 1, def.hoogte / 2, 4.6)
+      break
+    }
+    case 'fruit': {
+      // Acht stukken fruit op een plankje, in twee rijen naast elkaar.
+      const kleuren = ['#f2d43b', '#d8342c', '#f28c28', '#7fa83a', '#7b3fa0', '#f5d76e', '#5a2d6e', '#b5c93e']
+      kleuren.forEach((kleur, i) => {
+        zet(new Mesh(new SphereGeometry(0.95, 24, 16), new MeshStandardMaterial({ color: kleur, roughness: 0.45 })), 3.4 + (i % 2) * 4.4, 1 + i, 0.9)
+      })
       break
     }
     case 'ultrasoon': {

@@ -30,6 +30,9 @@ export interface ModuleDef {
   ohm: number
 }
 
+/** De acht noten van de fruitpiano, van laag naar hoog. */
+export const FRUIT_NOTEN = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5']
+
 export const MODULES: Record<ModuleModel, ModuleDef> = {
   // 80 × 36 mm. De I2C-print zit achterop; de vier pinnen steken links uit.
   lcd1602: {
@@ -101,6 +104,13 @@ export const MODULES: Record<ModuleModel, ModuleDef> = {
     naam: 'HC-SR04',
     pinnen: [{ naam: 'Vcc', soort: 'voeding' }, { naam: 'Trig', soort: 'data' }, { naam: 'Echo', soort: 'uit' }, { naam: 'Gnd', soort: 'gnd' }],
     breedte: 18, hoogte: 9, pinY: 3, kit: 'ultrasoon', ohm: 330,
+  },
+  // Acht stukken fruit (les 6.1), elk aan een aanraakpin. Geen onderdeel uit de kit: de ESP32 meet zelf
+  // hoeveel lading de pin vasthoudt, en een hand op het fruit verandert dat. De pinnen heten naar hun noot.
+  fruit: {
+    naam: 'Fruit',
+    pinnen: FRUIT_NOTEN.map((naam) => ({ naam, soort: 'analoog' as const })),
+    breedte: 12, hoogte: 10, pinY: 1, kit: 'fruit', ohm: 1_000_000,
   },
 }
 

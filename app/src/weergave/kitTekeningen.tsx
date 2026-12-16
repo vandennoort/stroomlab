@@ -94,6 +94,13 @@ export const KIT_TEKENINGEN: Record<string, ReactNode> = {
       <path d="M9,19 C3,19 5,9 1,8" fill="none" stroke="#d92d2d" strokeWidth="2" strokeLinecap="round" /><path d="M9,29 C3,29 5,39 1,40" fill="none" stroke={ZWART} strokeWidth="2" strokeLinecap="round" />
     </>
   ),
+  fruit: (
+    <>
+      <circle cx="20" cy="30" r="11" fill="#d8342c" /><path d="M20,19 C20,15 22,13 25,12" stroke="#6b4a2b" strokeWidth="1.6" fill="none" />
+      <path d="M22,15 C27,11 31,13 31,16 C27,18 24,17 22,15Z" fill="#7fa83a" />
+      <ellipse cx="43" cy="33" rx="10" ry="8" fill="#f2d43b" /><path d="M33,32 L30,31 M53,34 L56,35" stroke="#c9a92a" strokeWidth="2" strokeLinecap="round" />
+    </>
+  ),
   servo: (
     <>
       <rect x="8" y="25" width="48" height="4.5" rx="1" fill="#2763c9" /><rect x="15" y="17" width="34" height="26" rx="2" fill="#2f74e6" />

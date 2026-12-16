@@ -20,7 +20,7 @@ export type Gat = `${Rij}${number}` | `${Rail}:${number}`
 /** Een pin op de header van het ESP32-uitbreidingsbord (`esp32:IO26`). */
 export type BordPin = `esp32:${Esp32Pin}`
 
-export type ModuleModel = 'lcd1602' | 'ws2812' | 'motor' | 'pomp' | 'servo' | 'obstakel' | 'lijn' | 'pir' | 'grond' | 'joystick' | 'ultrasoon'
+export type ModuleModel = 'lcd1602' | 'ws2812' | 'motor' | 'pomp' | 'servo' | 'obstakel' | 'lijn' | 'pir' | 'grond' | 'joystick' | 'ultrasoon' | 'fruit'
 
 /** Sensoren die zelf in het breadboard steken (zie hardware/sensoren.ts voor hun pootjes). */
 export type SensorModel = 'kantel' | 'ldr' | 'thermistor' | 'potmeter' | 'dht11' | 'ir'
@@ -224,6 +224,11 @@ export interface Signaal {
   richting: 'uit' | 'in'
   /** Leest de code een spanning (ADC, 0–4095) in plaats van 0 of 1? */
   analoog?: true
+  /**
+   * De interne weerstand van de ESP32 houdt deze ingang vast: `op` naar 3,3 V (leest 1 tot een knop
+   * hem naar GND trekt), `neer` naar GND. Dan is er geen weerstand op het breadboard nodig.
+   */
+  intern?: 'op' | 'neer'
 }
 
 /**
@@ -248,6 +253,31 @@ export type Gedrag =
   | { soort: 'adem'; pin: Esp32Pin; stappen: number; op: number; af: number }
   /** Een vaste reeks beelden, steeds opnieuw. Voor PWM-kleuren, een scherm of een ledstrip. */
   | { soort: 'reeks'; beelden: Beeld[] }
+  /**
+   * Een klein programma, voor de projecten: elke `tikMs` meet het wat de sensoren doen, onthoudt
+   * wat het nodig heeft in `geheugen` (begint als `start`) en zegt wat er aan staat. `ms` is de
+   * tijd sinds de start. Een nabootsing van de Python-code, geen uitvoering ervan.
+   */
+  | { soort: 'programma'; tikMs: number; start?: Geheugen; stap(m: Meting, geheugen: Geheugen, ms: number): ProgrammaUit }
+
+/** Wat een `programma` onthoudt tussen twee tikken: alleen getallen (0/1 voor ja/nee). */
+export type Geheugen = Record<string, number>
+
+/** Wat een `programma` na een tik aanzet. Niet genoemd: uit. */
+export interface ProgrammaUit {
+  /** Uitgangen die hoog staan. */
+  hoog?: Esp32Pin[]
+  /** Uitgangen met PWM: 0 is uit, 1 is helemaal aan. Telt ook als hoog. */
+  pwm?: Partial<Record<Esp32Pin, number>>
+  /** Toonhoogte in Hz, voor een passieve zoemer. */
+  toon?: number
+  /** Waarde per chip-id (bit 0 = Q0). */
+  chips?: Record<string, number>
+  /** Wat een module laat zien, per onderdeel-id. */
+  modules?: Record<string, ModuleBeeld>
+  /** Wat de code nu in de shell print. */
+  print?: string[]
+}
 
 /** Eén moment uit een `reeks`: wat er aan staat en hoe lang. */
 export interface Beeld {
@@ -280,6 +310,8 @@ export interface Meting {
   waarde(sleutel: string): number
   /** Krijgt dit onderdeel stroom en zit zijn signaal aan de ESP32? Anders meet de code niets. */
   werkt(id: string): boolean
+  /** Zit deze pin van een onderdeel (`id.pin`) met een draad aan deze pin van de ESP32? */
+  verbonden(pin: Esp32Pin, sleutel: string): boolean
 }
 
 /**

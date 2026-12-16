@@ -2,11 +2,12 @@
  * "Zoals de code": de toestand (welke pinnen hoog, welke chipwaarde) op elk moment, volgens het
  * gedrag uit het bouwbestand. Geen echte Python, maar genoeg om het schema mee te laten leven.
  */
-import type { Esp32Pin } from '../hardware/esp32'
+import { pinSoort, type Esp32Pin } from '../hardware/esp32'
+import { bruggenVan } from '../hardware/onderdelen'
 import { pinRollen, sensorWaarde, uitgangSpanning } from '../hardware/sensoren'
 import { rekenPad } from './elektriciteit'
 import { aanPinnen, analyseer, legeToestand, type Analyse, type Toestand } from './netten'
-import type { Beeld, Les, Meting } from './types'
+import type { Beeld, Les, Meting, ProgrammaUit } from './types'
 
 export type StroomModus = 'uit' | 'aan' | 'code'
 
@@ -22,13 +23,28 @@ export function krijgtStroom(analyse: Analyse, id: string): boolean {
  */
 export function leesSpanning(analyse: Analyse, pin: Esp32Pin): number {
   const net = analyse.netten.find((n) => n.bordPinnen.includes(pin))
-  if (!net) return 0
+  const intern = analyse.intern.get(pin)
+  if (!net) return intern === 'op' ? 3.3 : 0
+  // Een interne weerstand houdt de pin op 3,3 V of op 0 V, tot een knop hem naar de andere kant trekt.
+  if (intern === 'op') return directAan(analyse, net, ['gnd']) ? 0 : 3.3
+  if (intern === 'neer') return directAan(analyse, net, ['3v3', '5v']) ? 3.3 : 0
   for (const a of net.aansluitingen) {
     const rol = pinRollen(a.onderdeel).find((p) => p.naam === a.naam)
     if (rol?.soort !== 'uit' && rol?.soort !== 'analoog') continue
     return krijgtStroom(analyse, a.onderdeel.id) ? uitgangSpanning(a.onderdeel, a.naam, analyse.toestand.sensoren) : 0
   }
   return Math.max(0, ...analyse.stroompaden.map((pad) => rekenPad(pad).spanning.get(net.id) ?? 0))
+}
+
+/** Zit dit net via een ingedrukte knop (of een kantelschakelaar die dicht is) vast aan GND of de voeding? */
+function directAan(analyse: Analyse, net: Analyse['netten'][number], soorten: string[]): boolean {
+  const { ingedrukt, sensoren } = analyse.toestand
+  return net.aansluitingen.some((a) => bruggenVan(a.onderdeel, ingedrukt.has(a.onderdeel.id), sensoren).some((b) => {
+    const schakelaar = b.onderdeel.type === 'knop' || (b.onderdeel.type === 'sensor' && b.onderdeel.model === 'kantel')
+    if (!schakelaar || (b.van !== a.sleutel && b.naar !== a.sleutel)) return false
+    const ander = analyse.netVan.get(a.sleutel === b.van ? b.naar : b.van)
+    return ander !== net && !!ander?.bordPinnen.some((p) => soorten.includes(pinSoort(p)))
+  }))
 }
 
 /** Leest een ESP32-ingang 1? Ja als hij op meer dan de helft van 3,3 V staat. */
@@ -58,6 +74,7 @@ export function meting(les: Les, analyse: Analyse): Meting {
       // Het signaal moet ook aan de ESP32 vastzitten.
       return pinRollen(o).filter((p) => p.soort === 'uit' || p.soort === 'analoog').every((p) => (analyse.netVan.get(`${id}.${p.naam}`)?.bordPinnen.length ?? 0) > 0)
     },
+    verbonden: (pin, sleutel) => analyse.netVan.get(sleutel)?.bordPinnen.includes(pin) ?? false,
   }
 }
 
@@ -67,8 +84,33 @@ function sensorStandaard(o: Les['onderdelen'][number], sleutel: string): number 
 
 /** Wat de code nu print, of niets als de les dat niet beschrijft of de stroom uit staat. */
 export function uitvoerVan(les: Les, analyse: Analyse, modus: StroomModus): string[] {
-  if (!les.uitvoer || modus === 'uit') return []
-  return les.uitvoer(meting(les, analyse))
+  if (modus === 'uit') return []
+  if (les.uitvoer) return les.uitvoer(meting(les, analyse))
+  if (les.gedrag.soort === 'programma' && modus === 'code') return programmas.get(les)?.uit.print ?? []
+  return []
+}
+
+/** Per les: hoe ver een `programma` is, wat het onthoudt en wat het het laatst deed. */
+const programmas = new WeakMap<Les, { stap: number; geheugen: Record<string, number>; uit: ProgrammaUit }>()
+
+/**
+ * Draait een `programma` tot tik `stap`. Elke tik meet het opnieuw; een tik die al gedraaid is,
+ * geeft hetzelfde terug (de weergave vraagt vaak meer dan eens). Terug naar een eerdere tik: opnieuw
+ * beginnen.
+ */
+function draaiProgramma(les: Les, g: Extract<Les['gedrag'], { soort: 'programma' }>, stap: number, basis: Toestand): ProgrammaUit {
+  let c = programmas.get(les)
+  if (!c || stap < c.stap) {
+    c = { stap: -1, geheugen: { ...g.start }, uit: {} }
+    programmas.set(les, c)
+  }
+  if (stap > c.stap) {
+    const m = meting(les, analyseer(les, basis))
+    // Liep de klok een tijd niet (tabblad op de achtergrond), dan alleen de laatste tikken.
+    for (let s = Math.max(c.stap + 1, stap - 20); s <= stap; s++) c.uit = g.stap(m, c.geheugen, s * g.tikMs)
+    c.stap = stap
+  }
+  return c.uit
 }
 
 /**
@@ -83,7 +125,11 @@ export function toestandVoor(les: Les, modus: StroomModus, stap: number, ingedru
   if (modus === 'aan') {
     // Alles aan (een motor één kant op); een scherm, ledstrip of servo laat het eerste beeld uit de code zien.
     const eerste = g.soort === 'reeks' ? g.beelden[0] : undefined
-    return { ...basis, hoog: aanPinnen(les), chips: new Map(chips.map((id) => [id, 0xff])), beeld: modulesVan(eerste) }
+    // Een programma: zijn eerste tik, met een vers geheugen (los van "Zoals de code").
+    const beeld = g.soort === 'programma'
+      ? new Map(Object.entries(g.stap(meting(les, analyseer(les, basis)), { ...g.start }, 0).modules ?? {}))
+      : modulesVan(eerste)
+    return { ...basis, hoog: aanPinnen(les), chips: new Map(chips.map((id) => [id, 0xff])), beeld }
   }
 
   switch (g.soort) {
@@ -107,6 +153,14 @@ export function toestandVoor(les: Les, modus: StroomModus, stap: number, ingedru
       const beeld = g.beelden[stap % g.beelden.length]
       const pwm = new Map(Object.entries(beeld.pwm ?? {}) as [Esp32Pin, number][])
       return { ...basis, hoog: new Set([...pwm].filter(([, d]) => d > 0).map(([p]) => p)), pwm, beeld: modulesVan(beeld), toon: beeld.toon ?? null }
+    }
+    case 'programma': {
+      const uit = draaiProgramma(les, g, stap, basis)
+      const pwm = new Map(Object.entries(uit.pwm ?? {}) as [Esp32Pin, number][])
+      const hoog = new Set<Esp32Pin>([...(uit.hoog ?? []), ...[...pwm].filter(([, d]) => d > 0).map(([p]) => p)])
+      const chipWaarden = new Map(basis.chips)
+      for (const [id, w] of Object.entries(uit.chips ?? {})) chipWaarden.set(id, w)
+      return { ...basis, hoog, pwm, chips: chipWaarden, beeld: new Map(Object.entries(uit.modules ?? {})), toon: uit.toon ?? null }
     }
   }
 }
@@ -134,6 +188,7 @@ export function tikDuur(les: Les, stap: number): number | null {
     case 'knipper': return (stap % 2 === 0 ? g.aan : g.uit) * 1000
     case 'patroon': return g.stapMs
     case 'volg': case 'lees': case 'analoog': return null
+    case 'programma': return g.tikMs
     case 'adem': return ADEM_TIK_MS
     case 'reeks': return g.beelden.length > 1 ? g.beelden[stap % g.beelden.length].ms : null
   }

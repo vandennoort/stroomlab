@@ -16,7 +16,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { gebruiktBreadboard } from '../hardware/onderdelen'
 import type { Aansluitpunt, Les, ModuleBeeld } from '../model/types'
-import { HEADER_START_KOLOM } from '../weergave/geometrie'
+import { HEADER_START_KOLOM, indelingVan, type Indeling } from '../weergave/geometrie'
 import { maakBord, maakBreadboard, maakOnderdeel, type BordModel, type BreadboardModel, type OnderdeelModel } from './modellen'
 import { HEADER_TOP, draadBanen, punt3d, zoekPunt } from './ruimte'
 import { Spoor, type StroomLijn } from './stroomlijnen'
@@ -63,6 +63,8 @@ export class Tafel {
   private bb: BreadboardModel
   private bord: BordModel | null = null
   private bordKolom = HEADER_START_KOLOM
+  /** Bord en modules: waar elke module ligt hangt af van de andere modules in de les. */
+  private indeling: Indeling = { bordKolom: HEADER_START_KOLOM, moduleY: {} }
   /** Waar het overzicht op richt, en hoe breed het moet zijn (in gaatjes). Standaard: het hele breadboard. */
   private overzicht = { midden: new Vector3(0, -1, 1.5), breedte: 74 }
   private onderdelen = new Map<string, OnderdeelModel>()
@@ -221,14 +223,15 @@ export class Tafel {
     this.onderdelen.clear()
     if (this.bord) this.scene.remove(this.bord.groep)
     this.bordKolom = les.bordKolom ?? HEADER_START_KOLOM
+    this.indeling = indelingVan(les)
     this.bord = maakBord(this.bordKolom)
     this.scene.add(this.bord.groep)
     // Zonder breadboard (alleen modules aan de ESP32) laten we het weg en kijken we naar bord en module.
     const metBreadboard = gebruiktBreadboard(les)
     this.bb.groep.visible = metBreadboard
-    const banen = draadBanen(les.onderdelen.filter((o) => o.type === 'draad'), this.bordKolom)
+    const banen = draadBanen(les.onderdelen.filter((o) => o.type === 'draad'), this.indeling)
     for (const o of les.onderdelen) {
-      const m = maakOnderdeel(o, this.bordKolom, banen.get(o.id))
+      const m = maakOnderdeel(o, this.indeling, banen.get(o.id))
       m.groep.visible = false
       this.onderdelen.set(o.id, m)
       this.laag.add(m.groep)
@@ -355,7 +358,7 @@ export class Tafel {
     this.doelen.clear()
     if (!toon) return
     for (const p of punten) {
-      const v = punt3d(p, this.bordKolom)
+      const v = punt3d(p, this.indeling)
       const ring = new Mesh(
         new TorusGeometry(0.58, 0.05, 8, 32).rotateX(Math.PI / 2),
         new MeshBasicMaterial({ color: new Color(0.45, 1.5, 1.35), transparent: true, toneMapped: false }),
@@ -371,7 +374,7 @@ export class Tafel {
     const kleuren = { accent: ACCENT, goed: GOED, fout: FOUT }
     this.gloed.count = Math.min(lijst.length, 600)
     lijst.slice(0, 600).forEach((g, i) => {
-      const v = punt3d(g.punt, this.bordKolom)
+      const v = punt3d(g.punt, this.indeling)
       m.position.set(v.x, v.y + 0.03, v.z)
       m.updateMatrix()
       this.gloed.setMatrixAt(i, m.matrix)
@@ -548,7 +551,7 @@ export class Tafel {
     const { x, y } = this.straal(e)
     const doel = this.raak()
     if (doel?.soort === 'punt') {
-      const v = punt3d(doel.punt, this.bordKolom)
+      const v = punt3d(doel.punt, this.indeling)
       this.cursor.position.set(v.x, v.y + 0.05, v.z)
       this.cursor.visible = true
     } else this.cursor.visible = false
@@ -585,7 +588,7 @@ export class Tafel {
 
   /** Waar een aansluitpunt nu op het scherm staat (voor tests en uitleg-overlays). */
   schermPositie(punt: Aansluitpunt) {
-    const v = punt3d(punt, this.bordKolom).project(this.camera)
+    const v = punt3d(punt, this.indeling).project(this.camera)
     const r = this.canvas.getBoundingClientRect()
     return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }
   }

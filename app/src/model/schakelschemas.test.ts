@@ -146,6 +146,81 @@ const SCHAKELSCHEMAS: Record<string, Schakelschema> = {
   },
   '5.13': { bron: 'circuit_5.13_dht11.png', netten: [['3V3', 'dht1.VCC'], ['IO14', 'dht1.DATA'], ['GND', 'dht1.GND']] },
   '5.14': { bron: 'circuit_5.14_receiver.png', netten: [['IO14', 'ir1.OUT'], ['GND', 'ir1.GND'], ['3V3', 'ir1.VCC']] },
+  // De zoemerkring van 3.1, maar gestuurd vanuit IO25; elk stuk fruit aan een aanraakpin.
+  '6.1': {
+    bron: 'circuit_6.1_fruit_piano.png',
+    netten: [
+      ['IO25', 'r1.a'], ['r1.b', 't1.b'], ['3V3', 'z1.plus'], ['z1.min', 't1.c'], ['GND', 't1.e'],
+      ['IO4', 'fruit1.C4'], ['IO15', 'fruit1.D4'], ['IO13', 'fruit1.E4'], ['IO12', 'fruit1.F4'],
+      ['IO14', 'fruit1.G4'], ['IO27', 'fruit1.A4'], ['IO33', 'fruit1.B4'], ['IO32', 'fruit1.C5'],
+    ],
+    ohm: { r1: 1000 },
+  },
+  '6.2': {
+    bron: 'circuit_6.2_flowing_led.png',
+    netten: [
+      ['GND', 'strip1.GND', 'obst1.GND'], ['IO14', 'strip1.DIN'], ['5V', 'strip1.5V'],
+      ['IO25', 'obst1.OUT'], ['3V3', 'obst1.VCC'],
+    ],
+  },
+  '6.3': {
+    bron: 'circuit_6.3_light_theremin.png',
+    netten: [
+      ['GND', 'ldr1.a', 't1.e', 'led1.kathode'], ['IO35', 'ldr1.b', 'r3.a'], ['3V3', 'r3.b', 'z1.plus'],
+      ['z1.min', 't1.c'], ['IO13', 'r1.a'], ['r1.b', 't1.b'], ['IO26', 'r2.a'], ['r2.b', 'led1.anode'],
+    ],
+    ohm: { r1: 1000, r2: 220, r3: 10_000 },
+  },
+  '6.4': {
+    bron: 'circuit_6.4_reversing_aid.png',
+    netten: [
+      ['GND', 'lcd1.GND', 'us1.Gnd', 't1.e'], ['5V', 'lcd1.VCC', 'us1.Vcc', 'z1.plus'],
+      ['IO21', 'lcd1.SDA'], ['IO22', 'lcd1.SCL'], ['IO26', 'us1.Trig'], ['IO25', 'us1.Echo'],
+      ['IO14', 'r1.a'], ['r1.b', 't1.b'], ['z1.min', 't1.c'],
+    ],
+    ohm: { r1: 1000 },
+  },
+  '6.5': {
+    bron: 'circuit_6.5_color_gradient.png',
+    netten: [
+      ['3V3', 'pot1.b'], ['IO14', 'pot1.w'], ['GND', 'pot1.a', 'strip1.GND'],
+      ['IO26', 'strip1.DIN'], ['5V', 'strip1.5V'],
+    ],
+  },
+  // Het schema zet de knop tussen 3,3 V en IO13. De tekening, de tekst ("interne pull-up") en de code
+  // (IRQ_FALLING) zetten hem tussen GND en IO13; we volgen die drie (zie de les).
+  '6.6': {
+    bron: 'circuit_6.6_electronic_dice.png',
+    netten: [
+      ['3V3', 'ic1.VCC', 'ic1.MR'],
+      ['GND', 'ic1.GND', 'ic1.OE', 'r1.a', 'knop1.a1', 'knop1.a2'],
+      ['r1.b', 'seg1.com1', 'seg1.com2'],
+      ['IO25', 'ic1.DS'], ['IO27', 'ic1.STcp'], ['IO26', 'ic1.SHcp'],
+      ['ic1.Q0', 'seg1.a'], ['ic1.Q1', 'seg1.b'], ['ic1.Q2', 'seg1.c'], ['ic1.Q3', 'seg1.d'],
+      ['ic1.Q4', 'seg1.e'], ['ic1.Q5', 'seg1.f'], ['ic1.Q6', 'seg1.g'], ['ic1.Q7', 'seg1.dp'],
+      ['IO13', 'knop1.b1', 'knop1.b2'],
+    ],
+    ohm: R220('r1'),
+  },
+  '6.7': {
+    bron: 'circuit_6.7_guess_number.png',
+    netten: [
+      ['IO14', 'ir1.OUT'], ['GND', 'ir1.GND', 'lcd1.GND'], ['3V3', 'ir1.VCC'],
+      ['5V', 'lcd1.VCC'], ['IO21', 'lcd1.SDA'], ['IO22', 'lcd1.SCL'],
+    ],
+  },
+  '6.8': {
+    bron: 'circuit_6.8_plant_monitor_l293d.png',
+    netten: [
+      ['5V', 'lcd1.VCC', 'ic1.EN12', 'ic1.VCC1', 'ic1.VCC2'],
+      ['GND', 'lcd1.GND', 'dht1.GND', 'r1.b', 'vocht1.GND', 'ic1.GND4', 'ic1.GND5', 'ic1.GND12', 'ic1.GND13'],
+      ['IO21', 'lcd1.SDA'], ['IO22', 'lcd1.SCL'],
+      ['3V3', 'dht1.VCC', 'ldr1.b', 'knop1.b1', 'knop1.b2', 'vocht1.VCC'], ['IO13', 'dht1.DATA'],
+      ['IO35', 'ldr1.a', 'r1.a'], ['IO32', 'knop1.a1', 'knop1.a2'], ['IO14', 'vocht1.AOUT'],
+      ['IO27', 'ic1.1A'], ['IO26', 'ic1.2A'], ['ic1.1Y', 'p1.zwart'], ['ic1.2Y', 'p1.rood'],
+    ],
+    ohm: { r1: 10_000 },
+  },
 }
 
 /** Elk net als gesorteerde lijst; de lijst van netten ook gesorteerd, zodat de volgorde niet uitmaakt. */

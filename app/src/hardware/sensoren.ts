@@ -8,7 +8,7 @@
  * opwarmt. Hun waarde staat in de toestand (`Toestand.sensoren`), per `id.sleutel`.
  */
 import type { ModuleModel, Onderdeel, SensorModel } from '../model/types'
-import { MODULES, type ModulePinDef } from './modules'
+import { FRUIT_NOTEN, MODULES, type ModulePinDef } from './modules'
 
 export interface SensorDef {
   naam: string
@@ -82,6 +82,7 @@ const REGELAARS: Record<SensorModel | ModuleModel, Regelaar[]> = {
   grond: [schuif('vocht', 'Vocht in de aarde', 0, 100, 30, '%')],
   joystick: [schuif('x', 'Hendel links–rechts', 0, 100, 50, '%'), schuif('y', 'Hendel onder–boven', 0, 100, 50, '%'), schakelaar('knop', 'Hendel', 0, ['ingedrukt', 'los'])],
   ultrasoon: [schuif('afstand', 'Afstand tot iets', 2, 200, 30, 'cm')],
+  fruit: [{ sleutel: 'toets', label: 'Raak een stuk fruit aan', soort: 'toetsen', min: -1, max: FRUIT_NOTEN.length - 1, stap: 1, standaard: -1, toetsen: FRUIT_NOTEN }],
   lcd1602: [], ws2812: [], motor: [], pomp: [], servo: [],
 }
 

@@ -16,6 +16,7 @@ import { Knop } from '../ui/Knop'
 import { Meegroei } from '../ui/Meegroei'
 import { Segment } from '../ui/Segment'
 import { DRAAD_KLEUR } from '../weergave/kleuren'
+import { indelingVan } from '../weergave/geometrie'
 import * as geluid from './geluid'
 import { gatenInStrip, omschrijf, puntKort, puntNaam, steekplan } from './instructies'
 import { stroomLijnen } from './stroomlijnen'
@@ -45,7 +46,7 @@ function kleurVan(o: Onderdeel) {
   if (o.type === 'module') {
     return ({
       lcd1602: '#9fd13a', ws2812: '#f1f0ea', motor: '#b9bec6', pomp: '#5b5e66', servo: '#2f74e6',
-      obstakel: '#2d6fd6', lijn: '#2d6fd6', pir: '#2b8a4b', grond: '#26272b', joystick: '#26272b', ultrasoon: '#1f5fb8',
+      obstakel: '#2d6fd6', lijn: '#2d6fd6', pir: '#2b8a4b', grond: '#26272b', joystick: '#26272b', ultrasoon: '#1f5fb8', fruit: '#8a6646',
     } as const)[o.model]
   }
   if (o.type === 'sensor') return ({ kantel: '#3a3c42', ldr: '#d9a23a', thermistor: '#3a3c42', potmeter: '#2d6fd6', dht11: '#3aa0e8', ir: '#26272b' } as const)[o.model]
@@ -172,9 +173,9 @@ export default function Bouwtafel({ staat, verdieping, mini = false, bouwen, voo
     const tafel = tafelRef.current
     if (!tafel || fase === 'vallen') return
     const helder = helderheden(analyse.stroompaden)
-    const lijnen = modus === 'uit' ? [] : stroomLijnen(analyse, (o, van, naar) => tafel.model(o.id)?.doorgang(van, naar) ?? [], les.bordKolom ?? 22)
+    const lijnen = modus === 'uit' ? [] : stroomLijnen(analyse, (o, van, naar) => tafel.model(o.id)?.doorgang(van, naar) ?? [], indelingVan(les))
     tafel.zetStroom(lijnen, helder, modus !== 'uit' && kringDicht, ingedrukt, analyse.toestand.beeld)
-  }, [analyse, kringDicht, modus, fase, ingedrukt, les.bordKolom])
+  }, [analyse, kringDicht, modus, fase, ingedrukt, les])
 
   // Een zoemer die stroom krijgt, hoor je, maar alleen als de code draait ("Code"), niet bij "Aan".
   // Actief: hij maakt zijn eigen toon (± 2,3 kHz). Passief: alleen met een PWM-toon uit de code.

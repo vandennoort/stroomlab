@@ -17,16 +17,19 @@ interface Props {
   className?: string
 }
 
-/** Heeft deze les iets om te bedienen? */
 export function Sensorpaneel({ les, sensoren, zetSensor, uitvoer, stroomAan, className = '' }: Props) {
   const delen = les.onderdelen.filter((o) => regelaarsVan(o).length > 0)
   if (!delen.length) return null
   return (
     <section className={`sensorpaneel ${className}`} aria-label={t.sensor.titel}>
       {delen.flatMap((o) => regelaarsVan(o).map((r) => (
-        <RegelaarVeld key={`${o.id}.${r.sleutel}`} o={o} r={r} waarde={sensoren.get(`${o.id}.${r.sleutel}`) ?? r.standaard} zet={(v) => zetSensor(`${o.id}.${r.sleutel}`, v)} />
+        <RegelaarVeld key={`${o.id}.${r.sleutel}`} o={o} r={r} waarde={sensoren.get(`${o.id}.${r.sleutel}`) ?? r.standaard} zet={(v) => {
+          zetSensor(`${o.id}.${r.sleutel}`, v)
+          // Een toets kun je twee keer achter elkaar indrukken: tel daarom ook het aantal drukken.
+          if (r.soort === 'toetsen') zetSensor(`${o.id}.${r.sleutel}Teller`, (sensoren.get(`${o.id}.${r.sleutel}Teller`) ?? 0) + 1)
+        }} />
       )))}
-      {les.uitvoer && (
+      {(les.uitvoer || les.gedrag.soort === 'programma') && (
         <div className="sensorpaneel-shell">
           <span className="sensorpaneel-kop">{t.sensor.shell}</span>
           {stroomAan

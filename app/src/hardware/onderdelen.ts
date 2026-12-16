@@ -118,8 +118,10 @@ export function bruggenVan(o: Onderdeel, ingedrukt = true, sensoren: Map<string,
       if (isMotor(o.model)) {
         return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.${pinnen[0].naam}`, naar: `${o.id}.${pinnen[1].naam}`, richting: 'beide', ohm, draait: true }]
       }
-      const plus = pinnen.find((p) => p.soort === 'voeding')!
-      const min = pinnen.find((p) => p.soort === 'gnd')!
+      const plus = pinnen.find((p) => p.soort === 'voeding')
+      const min = pinnen.find((p) => p.soort === 'gnd')
+      // Zonder voeding (het fruit) loopt er geen stroom door de module.
+      if (!plus || !min) return []
       return [{ onderdeel: o, sleutel: o.id, van: `${o.id}.${plus.naam}`, naar: `${o.id}.${min.naam}`, richting: 'een', ohm }]
     }
     case 'transistor':

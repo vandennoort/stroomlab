@@ -153,7 +153,7 @@ export const nl = {
     module: {
       lcd1602: 'LCD-scherm (LCD1602, I2C)', ws2812: 'Ledstrip (WS2812, 8 LEDs)', motor: 'Motor met propeller', pomp: 'Waterpomp', servo: 'Servo (SG90)',
       obstakel: 'Obstakelsensor (infrarood)', lijn: 'Lijnvolger', pir: 'Bewegingssensor (PIR)', grond: 'Bodemvochtsensor',
-      joystick: 'Joystick', ultrasoon: 'Afstandssensor (HC-SR04)',
+      joystick: 'Joystick', ultrasoon: 'Afstandssensor (HC-SR04)', fruit: 'Acht stukken fruit (zelf meenemen)',
     } as Record<string, string>,
     sensor: {
       kantel: 'Kantelschakelaar', ldr: 'Lichtsensor (LDR)', thermistor: 'Thermistor (10 kΩ)', potmeter: 'Potmeter (10 kΩ)',
@@ -361,7 +361,7 @@ export const nl = {
     zoemt: 'zoemt',
     module: {
       lcd1602: 'LCD-scherm', ws2812: 'Ledstrip', motor: 'Motor', pomp: 'Pomp', servo: 'Servo',
-      obstakel: 'Obstakelsensor', lijn: 'Lijnvolger', pir: 'PIR', grond: 'Bodemvocht', joystick: 'Joystick', ultrasoon: 'HC-SR04',
+      obstakel: 'Obstakelsensor', lijn: 'Lijnvolger', pir: 'PIR', grond: 'Bodemvocht', joystick: 'Joystick', ultrasoon: 'HC-SR04', fruit: 'Fruit',
     } as Record<string, string>,
     moduleSub: 'krijgt stroom',
     draait: 'draait',

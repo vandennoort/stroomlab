@@ -326,3 +326,27 @@ schakelaar, LDR, potmeter, bodemvocht, thermistor, joystick, ultrasoon, DHT11 en
   een waarschuwing. Een `uit`- of `analoog`-signaal hoort aan een ESP32-pin; een pin die alleen
   kan inlezen (IO34–39) mag ook. Een ingang die met een `uit`-signaal of via een weerstand aan
   GND/3V3 hangt, telt niet als zwevend.
+
+## Uitbreiding (16 december): hoofdstuk 6, spelletjes en projecten
+
+Getest met **6.1 t/m 6.8**: fruitpiano, stromend licht, licht-theremin, parkeerhulp, kleurverloop,
+digitale dobbelsteen, raad het getal en plantenwachter.
+
+- **Gedragsvorm `programma`.** Voor code met een toestand (een spel, een ijkmoment, een teller):
+  `{ soort: 'programma', tikMs, start, stap(meting, geheugen, ms) }`. Elke tik meet de schakeling
+  opnieuw en geeft terug wat er hoog staat, PWM, toon, chipwaarden, wat de modules laten zien en wat
+  de code print. Het `geheugen` (getallen) blijft tussen de tikken bewaard, per les. Terug naar een
+  eerdere tik begint opnieuw. Bij "Stroom aan" laten de modules de eerste tik zien.
+- **Interne pull-up/-down.** `Signaal.intern: 'op' | 'neer'`: de ESP32 houdt de ingang zelf vast,
+  zodat een knop zonder weerstand op het breadboard niet "zweeft" (6.6 en 6.8).
+- **Meer modules in één les.** Met meer dan één module liggen ze onder elkaar naast het bord, in de
+  volgorde van de les (`indelingVan` in weergave/geometrie.ts). Met één module verandert er niets.
+  Een test controleert dat modules nooit over elkaar liggen.
+- **Fruit** (`model: 'fruit'`): acht stukken fruit als één module, elk aan een aanraakpin. De pinnen
+  heten naar hun noot (C4–C5). Geen voeding, dus geen stroompad; `Meting.verbonden(pin, sleutel)`
+  zegt of de draad naar dat stuk fruit vastzit.
+- **Bedrading.** 6.1 gebruikt het uitbreidingsbord, waar de tekening een losse ESP32 in het
+  breadboard laat zien; elektrisch is het gelijk. In 6.6 volgt de knop de tekening, de tekst en de
+  code (naar GND), niet het schakelschema (naar 3,3 V). Ingesprongen code die in de handleiding kapot
+  is (6.2, 6.8) is hersteld.
+

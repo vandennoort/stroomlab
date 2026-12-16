@@ -8,13 +8,13 @@ import { RING_HEX } from './kleuren'
 import type { Analyse, Net } from '../model/netten'
 import { CHIP_NAAM, chipGaatjes } from '../hardware/chips'
 import { SEGMENTEN, cijferGaatjes } from '../hardware/cijfer'
-import { MODULES, STRIP_PIXELS, isMotor } from '../hardware/modules'
+import { FRUIT_NOTEN, MODULES, STRIP_PIXELS, isMotor } from '../hardware/modules'
 import { draairichting, helderheden } from '../model/elektriciteit'
 import type { Aansluitpunt, Chip, Cijferdisplay, Draad, Knop, Led, Les, Module, ModuleBeeld, Onderdeel, RgbLed, Sensor, Transistor, Weerstand, Zoemer } from '../model/types'
 import { SENSOREN, sensorWaarde } from '../hardware/sensoren'
 import {
-  BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, HEADER_START_KOLOM, J3_Y, J6_Y, KANAAL_Y, P,
-  headerPositie, moduleHoek, positie, railY, rijY,
+  BORD_HOOGTE, BORD_Y, BREADBOARD_HOOGTE, HEADER_START_KOLOM, indelingVan, J3_Y, J6_Y, KANAAL_Y, P,
+  headerPositie, moduleHoek, positie, railY, rijY, type Indeling,
 } from './geometrie'
 
 const LED_KLEUR: Record<Led['kleur'], string> = {
@@ -42,7 +42,8 @@ interface Props {
 
 export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkeer, ingedrukt = new Set(), onDruk }: Props) {
   const bk = les.bordKolom ?? HEADER_START_KOLOM
-  const pos = (p: Aansluitpunt) => positie(p, bk)
+  const ind = useMemo(() => indelingVan(les), [les])
+  const pos = (p: Aansluitpunt) => positie(p, ind)
   // Welk deel van het breadboard tonen we? Alles wat gebruikt wordt plus de header, met wat marge.
   const [kMin, kMax] = useMemo(() => {
     const ks = les.onderdelen.filter((o) => o.type !== 'module').flatMap(aansluitingenVan).map((a) => positie(a.punt, bk)?.kolom ?? bk)
@@ -55,8 +56,8 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
   // Modules liggen rechts naast het bord: de tekening wordt breder (en soms hoger), het breadboard niet.
   const modules = les.onderdelen.filter((o): o is Module => o.type === 'module')
   const bbBreedte = (kMax - kMin + 3.2) * P
-  const breedte = Math.max(bbBreedte, ...modules.map((m) => x(moduleHoek(m.model, bk).kolom + MODULES[m.model].breedte) + P))
-  const hoogte = Math.max(y(BORD_Y + BORD_HOOGTE), ...modules.map((m) => y(moduleHoek(m.model, bk).y + MODULES[m.model].hoogte))) + P * 0.6
+  const breedte = Math.max(bbBreedte, ...modules.map((m) => x(moduleHoek(m.model, ind).kolom + MODULES[m.model].breedte) + P))
+  const hoogte = Math.max(y(BORD_Y + BORD_HOOGTE), ...modules.map((m) => y(moduleHoek(m.model, ind).y + MODULES[m.model].hoogte))) + P * 0.6
   // LEDs bovenin (poot in de bovenste rail) steken boven het breadboard uit: daar ruimte voor maken.
   const ledTop = Math.min(0, ...les.onderdelen.flatMap((o) => {
     if (o.type !== 'led') return []
@@ -66,7 +67,7 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
   // Zonder breadboard (alleen modules aan de ESP32): alleen het bord en de modules, strak bijgesneden.
   const metBreadboard = useMemo(() => gebruiktBreadboard(les), [les])
   const links = metBreadboard ? 0 : x(bk) - P * 2.8
-  const top = metBreadboard ? ledTop : Math.min(y(BORD_Y), ...modules.map((m) => y(moduleHoek(m.model, bk).y))) - P * 0.8
+  const top = metBreadboard ? ledTop : Math.min(y(BORD_Y), ...modules.map((m) => y(moduleHoek(m.model, ind).y))) - P * 0.8
 
   const bezet = useMemo(() => new Set(les.onderdelen.flatMap(aansluitingenVan).map((a) => a.punt)), [les])
   const stroomNetten = useMemo(
@@ -187,7 +188,7 @@ export function BreadboardSvg({ les, analyse, nieuw, stroom, markering, onMarkee
           case 'cijfer':
             return <CijferVorm key={o.id} c={o} x={x} y={y} helder={helder} {...props} />
           case 'module':
-            return <ModuleVorm key={o.id} m={o} x={x} y={y} bk={bk} aan={(helder.get(o.id) ?? 0) > 0} draai={draairichting(helder, o.id)} beeld={analyse.toestand.beeld.get(o.id)} sensoren={analyse.toestand.sensoren} {...props} />
+            return <ModuleVorm key={o.id} m={o} x={x} y={y} ind={ind} aan={(helder.get(o.id) ?? 0) > 0} draai={draairichting(helder, o.id)} beeld={analyse.toestand.beeld.get(o.id)} sensoren={analyse.toestand.sensoren} {...props} />
           case 'transistor':
             return <TransistorVorm key={o.id} tr={o} x={x} y={y} {...props} />
           case 'zoemer':
@@ -437,9 +438,9 @@ function CijferVorm({ c, x, y, pos, helder, ...g }: VormProps & { c: Cijferdispl
   )
 }
 
-function ModuleVorm({ m, x, y, pos, bk, aan, draai, beeld, sensoren, ...g }: VormProps & { m: Module; bk: number; aan: boolean; draai: number; beeld?: ModuleBeeld; sensoren: Map<string, number> }) {
+function ModuleVorm({ m, x, y, pos, ind, aan, draai, beeld, sensoren, ...g }: VormProps & { m: Module; ind: Indeling; aan: boolean; draai: number; beeld?: ModuleBeeld; sensoren: Map<string, number> }) {
   const def = MODULES[m.model]
-  const hoek = moduleHoek(m.model, bk)
+  const hoek = moduleHoek(m.model, ind)
   const [x1, y1] = [x(hoek.kolom), y(hoek.y)]
   const [b, h] = [def.breedte * P, def.hoogte * P]
   const pinnen = def.pinnen.map((p) => ({ naam: p.naam, q: pos(`mod:${m.model}:${p.naam}`)! }))
@@ -543,6 +544,9 @@ function ModuleVorm({ m, x, y, pos, bk, aan, draai, beeld, sensoren, ...g }: Vor
   )
 }
 
+/** Citroen, appel, sinaasappel, kiwi, druif, banaan, pruim, peer. */
+const FRUIT_KLEUR = ['#f2d43b', '#d8342c', '#f28c28', '#7fa83a', '#7b3fa0', '#f5d76e', '#5a2d6e', '#b5c93e']
+
 /** Een sensormodule van boven: het printje, en wat hem herkenbaar maakt. Laat ook zien wat hij nu meet. */
 function SensorModuleLijf({ m, px, py, b, h, aan, sensoren }: { m: Module; px: (k: number) => number; py: (k: number) => number; b: number; h: number; aan: boolean; sensoren: Map<string, number> }) {
   const w = (s: string) => sensorWaarde(sensoren, m, s)
@@ -618,6 +622,18 @@ function SensorModuleLijf({ m, px, py, b, h, aan, sensoren }: { m: Module; px: (
           ))}
           <text className="sensor-tekst" x={px(4.5)} y={py(4.9)}>HC-SR04</text>
           {aan && <text className="sensor-meet" x={px(14.6)} y={py(4.9)}>{`${Math.round(w('afstand'))} cm`}</text>}
+        </>
+      )
+    case 'fruit':
+      // Acht stukken fruit naast elkaar op een bordje; elk heeft een draad naar een aanraakpin.
+      return (
+        <>
+          <rect x={px(0)} y={py(0)} width={b} height={h} rx={P * 1.2} className="fruit-bord" />
+          {FRUIT_NOTEN.map((noot, i) => (
+            <g key={noot}>
+              <circle cx={px(3.4 + (i % 2) * 4.4)} cy={py(1 + i)} r={P * 0.95} fill={FRUIT_KLEUR[i]} className={`fruit${w('toets') === i ? ' fruit--aangeraakt' : ''}`} />
+            </g>
+          ))}
         </>
       )
     default:

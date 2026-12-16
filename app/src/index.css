@@ -240,6 +240,9 @@ path.raakvlak { fill: none; }
 .servo-arm { transition: transform 0.12s linear; }
 .servo-armpje { fill: #f6f6f4; stroke: #a9a69c; stroke-width: 1; }
 .sensor-print { stroke: rgb(0 0 0 / 0.35); stroke-width: 1.2; }
+.fruit-bord { fill: #8a6646; stroke: #6e5038; stroke-width: 1.2; }
+.fruit { stroke: rgb(0 0 0 / 0.25); stroke-width: 1; }
+.fruit--aangeraakt { stroke: var(--accent, #2fbf9b); stroke-width: 3; }
 .sensor-trimpot { fill: #2d6fd6; stroke: #1d4fa6; stroke-width: 1; }
 .sensor-trimknop { fill: #f2f2ee; stroke: #a9a69c; stroke-width: 0.8; }
 .sensor-lampje { fill: #3a1414; stroke: rgb(0 0 0 / 0.4); stroke-width: 0.6; transition: fill 0.15s; }
